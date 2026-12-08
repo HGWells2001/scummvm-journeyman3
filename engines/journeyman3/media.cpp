@@ -182,18 +182,31 @@ bool drawCaption(OSystem &system, const Common::Array<MovieCaption> &captions, i
 Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayback &playback,
                         const MoviePresentation &presentation) {
 	Common::ScopedPtr<Common::SeekableReadStream> file(node.createReadStream());
-	if (!file)
+	if (!file || presentation.top >= system.getHeight())
 		return invalidMedia(node);
 	Video::QuickTimeDecoder movie;
 	if (!movie.loadStream(file.release()) || !movie.getFrameCount())
 		return invalidMedia(node);
 
 	playback = MoviePlayback();
-	playback.totalFrames = movie.getFrameCount();
+	const uint32 frameCount = movie.getFrameCount();
+	playback.totalFrames = frameCount;
 	const Graphics::PixelFormat target = system.getScreenFormat();
 	movie.setOutputPixelFormat(target);
-	system.fillScreen(target.RGBToColor(0, 0, 0));
-	system.updateScreen();
+	if (presentation.lastFrame >= 0) {
+		if (presentation.firstFrame < 0 || presentation.lastFrame < presentation.firstFrame ||
+		    uint(presentation.lastFrame) >= frameCount ||
+		    (presentation.firstFrame && !movie.seekToFrame(presentation.firstFrame)))
+			return invalidMedia(node);
+		playback.totalFrames = presentation.lastFrame - presentation.firstFrame + 1;
+		if (uint(presentation.lastFrame + 1) < frameCount)
+			movie.setEndFrame(presentation.lastFrame);
+	}
+	const uint32 startTime = movie.getTime();
+	if (!presentation.preserveScreen) {
+		system.fillScreen(target.RGBToColor(0, 0, 0));
+		system.updateScreen();
+	}
 
 	Graphics::ManagedSurface captionShade;
 	bool captionWasVisible = false;
@@ -220,6 +233,9 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 			system.delayMillis(1);
 			continue;
 		}
+		if (presentation.lastFrame >= 0 &&
+		    movie.getCurFrame() != presentation.firstFrame + int(playback.shownFrames))
+			return invalidMedia(node);
 		Graphics::Surface *converted = nullptr;
 		if (frame->format != target) {
 			converted = frame->convertTo(target, frame->format.bytesPerPixel == 1 ? movie.getPalette() : nullptr);
@@ -228,7 +244,8 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 			frame = converted;
 		}
 		const int width = MIN<int>(system.getWidth(), frame->w);
-		const int height = MIN<int>(system.getHeight(), frame->h);
+		const int top = MAX<int>(presentation.top, 0);
+		const int height = MIN<int>(system.getHeight() - top, frame->h);
 		const int x = (system.getWidth() - width) / 2;
 		const int y = presentation.top < 0 ? (system.getHeight() - height) / 2 : presentation.top;
 		system.copyRectToScreen(frame->getBasePtr((frame->w - width) / 2, (frame->h - height) / 2),
@@ -243,9 +260,10 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 		}
 		++playback.shownFrames;
 	}
-	playback.elapsedMs = presentation.unpaced ? uint64(playback.shownFrames) * 1000 / 15 : movie.getTime();
+	playback.elapsedMs = presentation.unpaced ? uint64(playback.shownFrames) * 1000 / 15 : movie.getTime() - startTime;
 	movie.stop();
-	if (!playback.shownFrames && !playback.skipped && !playback.canceled)
+	if (!playback.skipped && !playback.canceled &&
+	    (!playback.shownFrames || (presentation.lastFrame >= 0 && playback.shownFrames != playback.totalFrames)))
 		return invalidMedia(node);
 	return Common::kNoError;
 }

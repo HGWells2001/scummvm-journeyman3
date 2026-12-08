@@ -42,6 +42,9 @@ struct MovieCaption {
 struct MoviePresentation {
 	int top = -1;
 	const Common::Array<MovieCaption> *captions = nullptr;
+	int firstFrame = 0;
+	int lastFrame = -1;
+	bool preserveScreen = false;
 	bool unpaced = false;
 };
 

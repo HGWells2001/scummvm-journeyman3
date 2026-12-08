@@ -1,6 +1,6 @@
 # Stato del progetto
 
-**INCOMPLETO.** Il modulo ScummVM riconosce l’edizione GOG, apre il menu principale con il suo audio e interpreta il primo pulsante. Nuova partita esegue i due filmati narrativi e raggiunge il primo nodo panoramico 2/1/1. Il motore mostra il panorama originale con quattro sovrapposizioni e quattro punti luce. Il motore mostra anche i pannelli base dell’interfaccia ed esegue tutte le azioni d’ingresso del nodo. La prima animazione interattiva richiede ancora l’azione 89.
+**INCOMPLETO.** Il modulo ScummVM riconosce l’edizione GOG, apre il menu principale con il suo audio e interpreta il primo pulsante. Nuova partita esegue i due filmati narrativi e raggiunge il primo nodo panoramico 2/1/1. Il motore mostra il panorama originale con quattro sovrapposizioni e quattro punti luce. Il motore mostra anche i pannelli base dell’interfaccia ed esegue tutte le azioni d’ingresso del nodo. L’azione 89 riproduce le prime animazioni nell’inquadratura panoramica. Lo script decide quando avviarle usando le condizioni e il timer originali.
 
 - Verificata in sola lettura l'installazione GOG inglese 1207659009. Contiene 942 file per 4.157.994.167 byte.
 - Letti e convalidati 25 indici ARC, con 873 membri JPEG e 377 membri BMP. Un controllo separato ha decodificato tutte le immagini in memoria con Pillow 11.3.0.
@@ -19,6 +19,7 @@
 - In Release, il percorso narrativo a velocità normale ha presentato gli stessi 6.896 fotogrammi e 248 fotogrammi con sovrapposizioni, con il mixer attivo sul backend simulato.
 - La proiezione inversa è stata confrontata con 7.560 punti della routine x86 originale. Il collaudo ScummVM verifica anche che la rotazione cambi il pixel centrale della vista.
 - Il collaudo con i dati GOG verifica le due fasce dell’interfaccia leggendo i pixel dallo schermo, il flag del menu di salvataggio e il riconoscimento del primo hotspot dopo la trasformazione da coordinate della vista a coordinate del panorama.
+- Letti 1.332 record di spezzoni QuickTime nelle tabelle delle stanze. Il collaudo esegue il primo spezzone (179 fotogrammi) e quello del promemoria (78), con ricerca nel MOV e verifica degli indici decodificati.
 - Zero percorsi di gioco completi verificati. Gli stati dinamici dei pannelli, la navigazione panoramica da input, gran parte degli opcode, la progressione e i salvataggi restano da implementare.
 
 L'ultimo checkpoint verificato si identifica con `git log -1 --oneline` nel checkout pulito. La corrispondenza col remoto si verifica con `git rev-parse HEAD` e `git ls-remote origin refs/heads/main`.

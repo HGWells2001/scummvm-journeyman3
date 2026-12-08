@@ -109,6 +109,12 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			return Result::kUnsupported;
 		state.setFlag(a, 1);
 		return Result::kContinue;
+	case 19:
+		// Native flag 43 releases the interaction latch after its blocking actions.
+		if (a != 43)
+			return Result::kUnsupported;
+		state.setFlag(a, 0);
+		return Result::kContinue;
 	case 32:
 		if (action.arity() != 2)
 			return Result::kInvalid;
@@ -177,6 +183,8 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		--_depth;
 		return result;
 	}
+	case 89:
+		return playMovieSegment(action);
 	case 115:
 		if (!_selectingAmbience || action.arity() != 2 || b < 0 || b > 100 || _ambientPlan.size() >= 2)
 			return Result::kUnsupported;
@@ -409,6 +417,15 @@ GogRuntime::Result GogRuntime::hover(const Node &node) {
 	return Result::kContinue;
 }
 
+GogRuntime::Result GogRuntime::tickPanorama(const Node &node, uint32 second) {
+	if (_lastScriptSecond != second) {
+		_lastScriptSecond = second;
+		if (_state.flag(13) > 0)
+			_state.setFlag(13, _state.flag(13) - 1);
+	}
+	return hover(node);
+}
+
 const Interaction *GogRuntime::hitTest(const Node &node) {
 	Common::Point position = _mouse;
 	if (_panorama.getPixels()) {
@@ -469,6 +486,7 @@ bool GogRuntime::waitForInputOrTime(uint32 millis, bool waitForMouseRelease) {
 }
 
 Common::Error GogRuntime::runMenu() {
+	uint32 lastPanoramaTick = 0;
 	while (!Engine::shouldQuit()) {
 		Common::Event event;
 		while (_system.getEventManager()->pollEvent(event)) {
@@ -479,13 +497,27 @@ Common::Error GogRuntime::runMenu() {
 			if (_inputLocks > 0)
 				continue;
 			Result result = Result::kContinue;
-			if (event.type == Common::EVENT_MOUSEMOVE)
+			if (event.type == Common::EVENT_MOUSEMOVE && !_panorama.getPixels())
 				result = hover(*node);
 			else if (event.type == Common::EVENT_LBUTTONDOWN) {
 				const Interaction *hit = hitTest(*node);
 				if (hit)
 					result = dispatchInteraction(*hit);
 			}
+			if (result == Result::kHalt)
+				return Common::kNoError;
+			if (result != Result::kContinue)
+				return Common::Error(Common::kReadingFailed, Common::String::format(
+				    "Scene %d/%d/%d stopped at action %u", _room->group, _room->key, _node, _unsupported));
+			present();
+		}
+		const uint32 now = _system.getMillis();
+		if (_panorama.getPixels() && _inputLocks <= 0 && now - lastPanoramaTick >= 33) {
+			lastPanoramaTick = now;
+			const Node *node = _room ? findNode(*_room, _node) : nullptr;
+			if (!node)
+				return Common::Error(Common::kReadingFailed, "Panorama node");
+			const Result result = tickPanorama(*node, (now - _timeOrigin) / 1000);
 			if (result == Result::kHalt)
 				return Common::kNoError;
 			if (result != Result::kContinue)
@@ -603,6 +635,57 @@ GogRuntime::Result GogRuntime::playLogo(const Action &action) {
 	      opcode, name, playback.shownFrames, playback.totalFrames, playback.elapsedMs,
 	      playback.skipped, playback.canceled);
 	return playback.canceled ? Result::kHalt : Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
+	if (action.arity() != 1 || !_room)
+		return Result::kInvalid;
+	const MovieSegment *segment = nullptr;
+	for (const MovieSegment &entry : _room->movieSegments) {
+		if (entry.key == action.words[0]) {
+			segment = &entry;
+			break;
+		}
+	}
+	if (!segment)
+		return Result::kInvalid;
+	const bool panoramic = _panorama.getPixels() != nullptr;
+	if (panoramic && (segment->startPitch >= 1000 || segment->endPitch >= 1000 ||
+	                  segment->startPitch <= -1000 || segment->endPitch <= -1000 ||
+	                  segment->startYaw >= 1000 || segment->endYaw >= 1000 ||
+	                  segment->startYaw < 0 || segment->endYaw < 0))
+		return Result::kUnsupported;
+
+	if (panoramic) {
+		_pitch = segment->startPitch;
+		_yaw = segment->startYaw;
+		present();
+	}
+	const Common::String name = Common::String::format("%s%s.mov", _room->archiveTag,
+	                                                 segment->key >= 1000 ? "anim" : "walk");
+	const auto directory = _root.getChild("data").getChild(_room->archiveTag);
+	MoviePresentation presentation;
+	presentation.top = panoramic ? kViewportTop : -1;
+	presentation.preserveScreen = panoramic;
+	presentation.firstFrame = segment->firstFrame;
+	presentation.lastFrame = segment->lastFrame;
+	MoviePlayback playback;
+	const Common::Error error = playMovie(directory.getChild(name), _system, playback, presentation);
+	if (error.getCode() != Common::kNoError) {
+		warning("Journeyman 3: %s", error.getDesc().c_str());
+		return Result::kInvalid;
+	}
+	if (playback.canceled)
+		return Result::kHalt;
+	if (panoramic) {
+		_pitch = segment->endPitch;
+		_yaw = segment->endYaw;
+		present();
+	}
+	debug("Journeyman 3 action 89: %s, segment %d, range %u-%u, %u/%u frames, skipped=%d",
+	      name.c_str(), segment->key, segment->firstFrame, segment->lastFrame,
+	      playback.shownFrames, playback.totalFrames, playback.skipped);
+	return Result::kContinue;
 }
 
 GogRuntime::Result GogRuntime::playNarrative(const Action &action) {
@@ -743,6 +826,18 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 			if (before == _panoramaView.getPixel(320, 140))
 				return Common::Error(Common::kReadingFailed, "Panorama yaw");
 			debug("Journeyman 3 panorama check: 1536x768, 640x280 viewport, 4 overlays, 4 light cues");
+			_yaw -= 180;
+			if (tickPanorama(panorama, 0) != Result::kContinue || _state.flag(3) != 1 ||
+			    _state.flag(13) != 10 || _state.flag(43) != 0)
+				return Common::Error(Common::kReadingFailed, "First panoramic movie and script state");
+			if (unpacedNarrative) {
+				for (uint32 second = 1; second <= 10; ++second) {
+					if (tickPanorama(panorama, second) != Result::kContinue)
+						return Common::Error(Common::kReadingFailed, "Panoramic script timer");
+				}
+				if (_state.flag(13) != 20)
+					return Common::Error(Common::kReadingFailed, "Panoramic reminder script state");
+			}
 			return Common::kNoError;
 		}
 	}

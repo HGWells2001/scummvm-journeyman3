@@ -121,6 +121,17 @@ foreach ($nis in @(
     Write-Output "Journeyman 3 NIS $nis"
 }
 
+foreach ($segment in @(
+    '1001, range 0-178, 179/179 frames, skipped=0',
+    '1004, range 717-794, 78/78 frames, skipped=0'
+)) {
+    $segmentReport = "Journeyman 3 action 89: TDanim.mov, segment $segment"
+    if (!$startup.Contains($segmentReport)) {
+        throw "ScummVM did not play the scripted animation segment. Log directory: $scratch`n$startup"
+    }
+    Write-Output $segmentReport
+}
+
 $movies = Invoke-ScummVM -TimeoutMs 60000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=3', '-d1', $target.Groups[1].Value

@@ -128,6 +128,25 @@ bool readAmbience(WordStream &stream, Room &room) {
 	}
 }
 
+bool readMovieSegments(const DataSection &data, uint32 address, Room &room) {
+	while (address) {
+		const byte *record = data.at(address, 24);
+		if (!record)
+			return false;
+		if (!READ_LE_INT16(record))
+			return true;
+		const MovieSegment segment = {READ_LE_INT16(record + 4), READ_LE_INT16(record + 6),
+			READ_LE_INT16(record + 12), READ_LE_INT16(record + 14),
+			READ_LE_UINT16(record + 16), READ_LE_UINT16(record + 18),
+			READ_LE_INT16(record + 20), READ_LE_INT16(record + 22)};
+		if (segment.key <= 0 || segment.lastFrame < segment.firstFrame)
+			return false;
+		room.movieSegments.push_back(segment);
+		address += 24;
+	}
+	return true;
+}
+
 bool readNarrativeCues(const DataSection &data, Common::Array<NarrativeCue> &cues) {
 	for (uint32 address = 0x44e520;; address += 12) {
 		const byte *record = data.at(address, 12);
@@ -223,7 +242,7 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 		if (!pointers)
 			return false;
 		for (int i = 0; i < count; ++i) {
-			const byte *record = data.at(READ_LE_UINT32(pointers + i * 4), 12);
+			const byte *record = data.at(READ_LE_UINT32(pointers + i * 4), 16);
 			if (!record)
 				return false;
 			const uint32 start = READ_LE_UINT32(record + 4);
@@ -237,7 +256,7 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 			if (room.archiveTag[0] < 'A' || room.archiveTag[0] > 'Z' ||
 			    room.archiveTag[1] < 'A' || room.archiveTag[1] > 'Z')
 				return false;
-			if (!readNodes(stream, room))
+			if (!readNodes(stream, room) || !readMovieSegments(data, READ_LE_UINT32(record + 12), room))
 				return false;
 			const uint32 ambient = READ_LE_UINT32(record + 8);
 			if (ambient) {

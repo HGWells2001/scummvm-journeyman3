@@ -59,12 +59,21 @@ struct SoundResource {
 	Common::String stem;
 };
 
+struct MovieSegment {
+	int16 startPitch, startYaw;
+	int16 endPitch, endYaw;
+	uint16 firstFrame, lastFrame;
+	int16 viewVariant;
+	int16 key;
+};
+
 struct Room {
 	int16 group;
 	int16 key;
 	char archiveTag[3];
 	Common::Array<Node> nodes;
 	Common::Array<AmbientEntry> ambience;
+	Common::Array<MovieSegment> movieSegments;
 };
 
 const Room *findRoom(const Common::Array<Room> &rooms, int16 group, int16 room);

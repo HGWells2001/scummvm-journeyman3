@@ -64,6 +64,12 @@ La routine x86 a `0x41ddb0` converte le coordinate della vista in coordinate del
 
 L’azione 1 apre il JPEG originale. L’azione 5 usa i campi ai byte 14 e 16 dell’indice ARC per leggere il numero di fotogrammi affiancati e la frequenza. Gli ultimi due byte della voce restano da identificare. L’azione 13 registra le coordinate e l’intensità dei punti luce e l’azione 32 imposta inclinazione e rotazione. Il primo nodo combina sfondo, quattro sovrapposizioni e quattro punti luce prima di richiedere i pannelli con l’azione 146.
 
+## Spezzoni QuickTime e timer panoramico
+
+La routine `0x40c380` legge il puntatore a +12 nel record della stanza e scorre record da 24 byte fino allo zero nella prima parola. La chiave a +22 seleziona lo spezzone. `0x40f8e0` sceglie il suffisso `walk.mov` per chiavi sotto 1000 e `anim.mov` da 1000. Le parole a +16 e +18 descrivono il primo e l’ultimo fotogramma incluso sul clock a 15 Hz. La riproduzione nativa applica un piccolo scarto d’inizio di 10 unità QuickTime. Il runtime usa gli indici di fotogramma del decoder condiviso ScummVM. Le parole a +4/+6 e +12/+14 forniscono gli angoli prima e dopo lo spezzone. La routine `0x40d6e0` interpreta anche valori angolari codificati. Quella variante e le transizioni in `TDwalk.mov` restano da verificare.
+
+Il ciclo principale originale richiama `0x4090d0` durante l’esplorazione. A un nuovo secondo decrementa il flag 13, se positivo. La scansione di `0x409400` abilita i comandi automatici preceduti dal valore -1. Nel nodo 2/1/1 i comandi usano il flag 13 per avviare gli spezzoni 1001 e 1004. L’azione 19 con indice 43 rilascia anche lo stato d’interazione usato dall’interfaccia originale.
+
 ## Pannelli e coordinate delle interazioni
 
 La routine `0x419790` carica nell’atlante dell’interfaccia i membri 30 e 31 di `graph.arc` a (0, 0) e (0, 64). L’azione 146 copia i rettangoli di schermo Y=0–63 e Y=344–479 dalla superficie di composizione. Il motore disegna le due immagini base originali negli stessi rettangoli. Le sovrascritture dinamiche della superficie restano da implementare. L’azione 18 con indice 30 imposta il flag e chiama `EnableMenuItem` per l’identificatore 40008, che la risorsa MENU 101 associa al salvataggio.

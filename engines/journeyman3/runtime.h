@@ -62,12 +62,14 @@ private:
 	Result loadImage(const Action &action);
 	Result playLogo(const Action &action);
 	Result playNarrative(const Action &action);
+	Result playMovieSegment(const Action &action);
 	Result setAmbience(int level, uint32 duration);
 	Result selectAmbience(int16 key);
 	void updateAmbience();
 	Result dispatchRules(const Node &node);
 	Result dispatchInteraction(const Interaction &interaction);
 	Result hover(const Node &node);
+	Result tickPanorama(const Node &node, uint32 second);
 	const Interaction *hitTest(const Node &node);
 	Common::Error runMenu();
 	void trackInput(const Common::Event &event);
@@ -91,6 +93,7 @@ private:
 	bool _previousCursorVisible;
 	int16 _backgroundKey = 0;
 	uint32 _timeOrigin = 0;
+	uint32 _lastScriptSecond = 0;
 	uint32 _randomSeed = 0;
 	Common::Array<int16> _inventory;
 	Common::Array<Overlay> _overlays;
