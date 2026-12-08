@@ -20,3 +20,4 @@
 !/patches/
 !/patches/scummvm-cinepak-trailer.patch
 !/tests/compare_native_panorama.py
+!/tests/compare_native_white_fade.py

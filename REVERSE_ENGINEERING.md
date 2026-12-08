@@ -112,6 +112,8 @@ L’hotspot in 11/1/22 riproduce il segmento 1011 di `ASanim.mov`, fotogrammi 13
 
 L’azione 81 a `0x40b24b` richiama `0x415ee0`, che avvia l’effetto sonoro 1055 (`FXFlyIn`) e usa `0x415bd0` per la dissolvenza nella modalità panoramica. Il riquadro ha coordinate X=0–639 e Y=64–343. `0x403230` miscela i pixel del panorama con il bianco usando una tabella costruita per il formato RGB corrente. L’azione 112 passa a `0x409d60` la percentuale del volume ambiente e la durata della variazione. `0x40b995` azzera i due riferimenti alle voci usati nelle routine di Arthur e riallinea l’identità nel pannello tramite `0x413aa0`.
 
+L’emulazione di `0x403230` in RGB565 ha verificato il calcolo su tutti i 65.536 valori pixel a nove percentuali. Per ciascun canale la routine somma il valore del canale scalato per `100 - percentuale` alla differenza tra il massimo del canale e lo stesso massimo scalato. Entrambi i prodotti vengono troncati separatamente. La chiamata di partenza `0x415bd0(0, 100, 10)` presenta i livelli 0, 10 e successivi fino a 90. La chiamata di arrivo `0x415bd0(90, 0, -5)` presenta 90 e 0. La sequenza è stata verificata con un orologio sintetico.
+
 ## Prima destinazione temporale
 
 L’azione 156 blocca la visualizzazione del pannello superiore. La routine `0x418c50` seleziona il riquadro a partire dall’epoca. Nell’epoca 2 o 3 il riquadro proviene dal membro 110 di `graph.arc` e viene copiato a (128, 40). La routine `0x418700` imposta il flag 37 quando il puntatore lascia il pannello dopo averlo premuto. Lo script usa quel flag per completare la partenza. L’azione 44 rimuove l’oggetto dall’inventario. Il flag di acquisizione resta disponibile per gli script.

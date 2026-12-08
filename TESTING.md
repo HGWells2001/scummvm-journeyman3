@@ -24,6 +24,14 @@ py -3 -c "import sys, runpy; sys.argv[0]='tests/compare_native_conditions.py'; r
 
 L'emulatore legge il campione GOG, carica la routine di confronto, la tabella di salti e le sei piccole routine delle variabili calcolate. Sono stati superati 1.241.517 confronti ordinari e 4.608 calcolati. I test calcolati usano una tabella sintetica al posto della risposta Windows e due campi di stato sintetici. La suite standard include cinque test aggiuntivi per il valutatore, per un totale di 14.
 
+Con le stesse dipendenze si può verificare anche la dissolvenza bianca utilizzata dall’originale.
+
+```powershell
+py -3 -c "import sys, runpy; sys.argv[0]='tests/compare_native_white_fade.py'; runpy.run_path(sys.argv[0],run_name='__main__')" 'C:\Program Files (x86)\GOG Galaxy\Games\Journeyman Project 3\Legacy.exe'
+```
+
+La prova confronta 589.824 combinazioni di pixel RGB565 e percentuale e controlla i livelli resi dalle due chiamate originali alla routine. Sostituisce DirectDraw e l’orologio con fixture sintetiche. Resta da integrare la dissolvenza nel percorso ScummVM.
+
 ### Build ScummVM su Windows
 
 Checkout ScummVM `93e4d4f1c214a08fc50dc4847b918e7e63d531c1`. Copiare `engines/journeyman3` nella directory `engines` del checkout di prova e applicare `patches/scummvm-cinepak-trailer.patch` dalla radice del checkout ScummVM con `git apply` e il percorso assoluto della patch. Da MSYS2 in modalità MINGW64, in una directory di build accanto a `scummvm`:
