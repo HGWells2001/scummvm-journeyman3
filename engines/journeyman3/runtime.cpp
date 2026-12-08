@@ -32,6 +32,8 @@ const int kViewportHeight = 280;
 const int kViewportBottom = kViewportTop + kViewportHeight;
 const Common::Rect kViewport(0, kViewportTop, kScreenWidth, kViewportBottom);
 const Common::Rect kItemPreview(248, 364, 423, 471);
+const Common::Rect kTimePanel(128, 40, 512, 64);
+const double kRadians = 3.14159265358979323846 / 180.0;
 
 bool loadGraphBitmap(ImageArchive &archive, Common::SeekableReadStream &file, uint member,
                      const Graphics::PixelFormat &format, Graphics::ManagedSurface &image) {
@@ -53,15 +55,17 @@ void initGameScreen() {
 } // namespace
 
 GogRuntime::GogRuntime(const Common::FSNode &root, OSystem &system, const Common::Array<Room> &rooms,
-                       const Common::Array<SoundResource> &sounds, const Common::Array<NarrativeCue> &narrativeCues)
+                       const Common::Array<SoundResource> &sounds, const Common::Array<NarrativeCue> &narrativeCues,
+                       const Common::Array<TimePosition> &timePositions)
 	: _root(root), _system(system), _rooms(rooms), _sounds(sounds), _narrativeCues(narrativeCues),
+	  _timePositions(timePositions),
 	  _previousCursorVisible(CursorMan.isVisible()) {}
 
 GogRuntime::~GogRuntime() {
 	for (const AmbientTrack &track : _ambientTracks)
 		if (track.key)
 			_system.getMixer()->stopHandle(track.handle);
-	_system.getMixer()->stopHandle(_pickupSound);
+	_system.getMixer()->stopHandle(_effectSound);
 	CursorMan.showMouse(_previousCursorVisible);
 }
 
@@ -74,6 +78,8 @@ GogRuntime::Result GogRuntime::enter(int16 group, int16 room, int16 node) {
 		return Result::kInvalid;
 
 	_panning = false;
+	_timePanelHeld = false;
+	_swayPeriod = 0;
 	_room = destination;
 	_node = node;
 	_overlays.clear();
@@ -106,6 +112,14 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			return Result::kInvalid;
 		if (_lightCues.size() < 5)
 			_lightCues.push_back(LightCue{a, b, c});
+		return Result::kContinue;
+	case 14:
+		if (action.arity() != 3 || c < 0 || (c > 0 && c < 7))
+			return Result::kInvalid;
+		_swayAmplitude = a / 100.0;
+		_swayDirection = b;
+		_swayPeriod = c ? c * 15 / 100 : 86;
+		_swayStart = _system.getMillis();
 		return Result::kContinue;
 	case 18:
 		// Native flag 30 controls availability of the Save Game command.
@@ -144,6 +158,16 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 	case 42:
 	case 43:
 		return action.arity() == 1 ? collectItem(a, code == 43) : Result::kInvalid;
+	case 44:
+		if (action.arity() != 1)
+			return Result::kInvalid;
+		for (uint index = 0; index < _inventory.size(); ++index) {
+			if (_inventory[index] == a) {
+				_inventory.remove_at(index);
+				break;
+			}
+		}
+		return Result::kContinue;
 	case 60:
 		if (action.arity() != 4)
 			return Result::kInvalid;
@@ -166,6 +190,8 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			return Result::kUnsupported;
 		return enter(group, room, node ? node : _node);
 	}
+	case 79:
+		return action.arity() == 1 ? jumpToTimeZone(a) : Result::kInvalid;
 	case 83:
 	case 84:
 		if (action.arity() != (code == 83 ? 1u : 0u) || a < 0)
@@ -232,6 +258,10 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		_inputLocks += code == 151 ? 1 : -1;
 		CursorMan.showMouse(_inputLocks <= 0);
 		return Result::kContinue;
+	case 156:
+		if (action.arity() || !_room)
+			return Result::kInvalid;
+		return showTimeBanner();
 	case 158:
 		return playNarrative(action);
 	case 160:
@@ -327,6 +357,22 @@ Common::String GogRuntime::soundFilename(int16 key) const {
 	return Common::String();
 }
 
+bool GogRuntime::playEffect(int16 key) {
+	const Common::String name = soundFilename(key);
+	if (name.empty())
+		return false;
+	Common::SeekableReadStream *file = _root.getChild("J3data").getChild(name).createReadStream();
+	if (!file)
+		return false;
+	Audio::RewindableAudioStream *sound = Audio::makeAIFFStream(file, DisposeAfterUse::YES);
+	if (!sound)
+		return false;
+	Audio::Mixer *mixer = _system.getMixer();
+	mixer->stopHandle(_effectSound);
+	mixer->playStream(Audio::Mixer::kSFXSoundType, &_effectSound, sound);
+	return true;
+}
+
 GogRuntime::Result GogRuntime::collectItem(int16 item, bool showPickup) {
 	if (item < 0 || item > 20 || _inventory.size() >= 21)
 		return Result::kInvalid;
@@ -351,18 +397,8 @@ GogRuntime::Result GogRuntime::collectItem(int16 item, bool showPickup) {
 				return Result::kInvalid;
 		}
 
-		const Common::String soundName = soundFilename(1053);
-		if (soundName.empty())
+		if (!playEffect(1053))
 			return Result::kInvalid;
-		Common::SeekableReadStream *fileStream = _root.getChild("J3data").getChild(soundName).createReadStream();
-		if (!fileStream)
-			return Result::kInvalid;
-		Audio::RewindableAudioStream *sound = Audio::makeAIFFStream(fileStream, DisposeAfterUse::YES);
-		if (!sound)
-			return Result::kInvalid;
-		Audio::Mixer *mixer = _system.getMixer();
-		mixer->stopHandle(_pickupSound);
-		mixer->playStream(Audio::Mixer::kSFXSoundType, &_pickupSound, sound);
 	}
 	_inventory.push_back(item);
 	_state.setFlag(97 + item, 1);
@@ -400,6 +436,72 @@ GogRuntime::Result GogRuntime::collectItem(int16 item, bool showPickup) {
 	debug("Journeyman 3 pickup: item %d, flag %d, sound 1053, inventory count %u",
 	      item, 97 + item, _inventory.size());
 	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::showTimeBanner() {
+	int member;
+	switch (_room->group) {
+	case 2:
+	case 3:
+		member = 110;
+		break;
+	case 11:
+	case 12:
+	case 13:
+	case 21:
+	case 22:
+	case 23:
+		member = 104 + (_room->group % 10 - 1) * 2;
+		break;
+	default:
+		return Result::kUnsupported;
+	}
+	Common::File file;
+	ImageArchive archive;
+	if (!file.open(_root.getChild("graph.arc")) || !archive.readIndex(file, ImageKind::kBitmap) ||
+	    !loadGraphBitmap(archive, file, member, _system.getScreenFormat(), _timeBanner) ||
+	    _timeBanner.w != kTimePanel.width() || _timeBanner.h != kTimePanel.height())
+		return Result::kInvalid;
+	present();
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::jumpToTimeZone(int16 slot) {
+	if (!_room || slot < 0 || slot > 4)
+		return Result::kInvalid;
+	const int16 group = _state.flag(31 + slot);
+	TimePosition *source = nullptr;
+	const TimePosition *destination = nullptr;
+	for (TimePosition &position : _timePositions) {
+		if (position.group == _room->group)
+			source = &position;
+		if (position.group == group)
+			destination = &position;
+	}
+	if (!source || !destination)
+		return Result::kInvalid;
+	const Room *room = findRoom(_rooms, group, destination->room);
+	if (!room || !findNode(*room, destination->node))
+		return Result::kInvalid;
+
+	*source = TimePosition{source->group, _room->key, _node, float(_pitch), float(_yaw), _state.flag(45)};
+	_timeBanner.free();
+	if (!playEffect(1055))
+		return Result::kInvalid;
+	const Result result = setAmbience(0, 15 * 1000 / 30);
+	if (result != Result::kContinue)
+		return result;
+
+	_state.setFlag(45, destination->selectedItem);
+	const Result arrival = enter(group, destination->room, destination->node);
+	if (arrival != Result::kContinue)
+		return arrival;
+	_pitch = destination->pitch;
+	_yaw = destination->yaw;
+	present();
+	debug("Journeyman 3 time jump: slot %d, scene %d/%d/%d, pitch %.1f, yaw %.1f",
+	      slot, _room->group, _room->key, _node, _pitch, _yaw);
+	return setAmbience(100, 15 * 1000 / 30);
 }
 
 GogRuntime::Result GogRuntime::setAmbience(int level, uint32 duration) {
@@ -498,11 +600,21 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 	trackInput(event);
 	if (_inputLocks > 0)
 		return Result::kContinue;
-	if (event.type == Common::EVENT_MOUSEMOVE && !_panorama.getPixels())
-		return hover(node);
+	if (event.type == Common::EVENT_MOUSEMOVE) {
+		if (!_panorama.getPixels())
+			return hover(node);
+		if (_timePanelHeld && !kTimePanel.contains(_mouse)) {
+			_timePanelHeld = false;
+			_state.setFlag(37, 1);
+		}
+	}
 	if (event.type != Common::EVENT_LBUTTONDOWN)
 		return Result::kContinue;
 
+	if (_timeBanner.getPixels() && kTimePanel.contains(_mouse) && !_state.flag(46)) {
+		_timePanelHeld = true;
+		return Result::kContinue;
+	}
 	const Interaction *hit = hitTest(node);
 	if (hit)
 		return dispatchInteraction(*hit);
@@ -532,8 +644,7 @@ const Interaction *GogRuntime::hitTest(const Node &node) {
 	if (_panorama.getPixels()) {
 		if (!kViewport.contains(position))
 			return nullptr;
-		const PanoramaProjection projection(_panorama.w, _panorama.h,
-		                                    _panoramaView.w, _panoramaView.h, _pitch, _yaw, 90);
+		const PanoramaProjection projection = panoramaProjection();
 		const ProjectionPoint point = projection.texturePoint(position.x, position.y - kViewportTop);
 		position = Common::Point(int(point.x + 0.5) % _panorama.w, int(point.y + 0.5));
 	}
@@ -560,8 +671,10 @@ void GogRuntime::trackInput(const Common::Event &event) {
 		_mouse = event.mouse;
 	if (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_LBUTTONUP) {
 		_mouseDown = event.type == Common::EVENT_LBUTTONDOWN;
-		if (!_mouseDown)
+		if (!_mouseDown) {
 			_panning = false;
+			_timePanelHeld = false;
+		}
 		_state.setInput(ScriptState::Input::kLeftMouse, _mouseDown);
 	}
 	if (event.type == Common::EVENT_KEYDOWN || event.type == Common::EVENT_KEYUP) {
@@ -665,6 +778,22 @@ bool GogRuntime::loadInterfacePanels() {
 	return true;
 }
 
+PanoramaProjection GogRuntime::panoramaProjection() const {
+	double pitch = _pitch;
+	double roll = 0;
+	if (_swayPeriod) {
+		const uint32 elapsed = _system.getMillis() - _swayStart;
+		const uint32 ticks = uint64(elapsed) * 30 / 1000;
+		const double phase = ((2 * ticks) % _swayPeriod) * 6.2831852 / _swayPeriod;
+		const double offset = sin(phase) * _swayAmplitude;
+		const double direction = (_swayDirection - _yaw) * kRadians;
+		pitch -= sin(direction) * offset;
+		roll = cos(direction) * offset;
+	}
+	return PanoramaProjection(_panorama.w, _panorama.h, _panoramaView.w, _panoramaView.h,
+	                          pitch, _yaw, 90, roll);
+}
+
 void GogRuntime::presentPanorama() {
 	Graphics::ManagedSurface source;
 	source.copyFrom(_panorama);
@@ -685,7 +814,7 @@ void GogRuntime::presentPanorama() {
 			                Common::Point(0, overlay.position.y));
 	}
 
-	PanoramaProjection projection(source.w, source.h, _panoramaView.w, _panoramaView.h, _pitch, _yaw, 90);
+	const PanoramaProjection projection = panoramaProjection();
 	int brightness = 100;
 	double closest = 120.0;
 	for (const LightCue &cue : _lightCues) {
@@ -708,6 +837,9 @@ void GogRuntime::presentPanorama() {
 		_system.copyRectToScreen(_bottomPanel.getPixels(), _bottomPanel.pitch, 0, kViewportBottom,
 		                         _bottomPanel.w, _bottomPanel.h);
 	}
+	if (_timeBanner.getPixels())
+		_system.copyRectToScreen(_timeBanner.getPixels(), _timeBanner.pitch, kTimePanel.left, kTimePanel.top,
+		                         kTimePanel.width() - 1, kTimePanel.height() - 1);
 	_system.updateScreen();
 }
 
@@ -902,6 +1034,47 @@ GogRuntime::Result GogRuntime::verifyPanoramaPickup(const Node &panorama, const 
 	return Result::kContinue;
 }
 
+GogRuntime::Result GogRuntime::verifyFirstTimeJump(const Node &departure) {
+	if (tickPanorama(departure, 10) != Result::kContinue ||
+	    !_timeBanner.getPixels() || _state.flag(4) != 1 || _state.flag(37) != 0)
+		return Result::kInvalid;
+
+	Common::Event event;
+	event.type = Common::EVENT_LBUTTONUP;
+	if (handleInput(departure, event) != Result::kContinue)
+		return Result::kInvalid;
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = Common::Point(kTimePanel.left + 5, kTimePanel.top + 5);
+	if (handleInput(departure, event) != Result::kContinue || !_timePanelHeld)
+		return Result::kInvalid;
+	event.type = Common::EVENT_MOUSEMOVE;
+	event.mouse.y = kTimePanel.bottom;
+	if (handleInput(departure, event) != Result::kContinue || _timePanelHeld || _state.flag(37) != 1)
+		return Result::kInvalid;
+	event.type = Common::EVENT_LBUTTONUP;
+	if (handleInput(departure, event) != Result::kContinue)
+		return Result::kInvalid;
+
+	if (tickPanorama(departure, 10) != Result::kContinue || _room->group != 11 || _room->key != 1 || _node != 9 ||
+	    _pitch != 0 || _yaw != 270 || _panorama.w != 1536 || _swayPeriod != 86 ||
+	    _inventory.size() != 1 || _state.flag(117) != 1 || _state.flag(36) != 0 ||
+	    _inputLocks != 0 || _timeBanner.getPixels() || _ambientTracks[0].key != 1024)
+		return Result::kInvalid;
+
+	const PanoramaProjection projection = panoramaProjection();
+	const Node &arrival = *findNode(*_room, _node);
+	const int16 *rect = &arrival.interactions.front().spatialWords[0];
+	ProjectionPoint target;
+	if (!projection.screenPoint((rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0, target))
+		return Result::kInvalid;
+	_mouse = Common::Point(int(target.x + 0.5), int(target.y + 0.5) + kViewport.top);
+	if (!hitTest(arrival))
+		return Result::kInvalid;
+
+	debug("Journeyman 3 arrival check: scene 11/1/9, ambient cue 1024, sway and navigation hotspot");
+	return Result::kContinue;
+}
+
 Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 	_unpacedNarrative = unpacedNarrative;
 	initGameScreen();
@@ -992,6 +1165,8 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 				const Result pickup = verifyPanoramaPickup(panorama, *hotspot);
 				if (pickup != Result::kContinue)
 					return Common::Error(Common::kReadingFailed, "First panoramic pickup");
+				if (verifyFirstTimeJump(panorama) != Result::kContinue)
+					return Common::Error(Common::kReadingFailed, "First scripted time jump");
 			}
 			return Common::kNoError;
 		}

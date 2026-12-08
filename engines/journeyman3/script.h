@@ -67,6 +67,15 @@ struct MovieSegment {
 	int16 key;
 };
 
+struct TimePosition {
+	int16 group;
+	int16 room;
+	int16 node;
+	float pitch;
+	float yaw;
+	int16 selectedItem;
+};
+
 struct Room {
 	int16 group;
 	int16 key;
@@ -80,7 +89,8 @@ const Room *findRoom(const Common::Array<Room> &rooms, int16 group, int16 room);
 const Node *findNode(const Room &room, int16 node);
 bool testScriptInterpreter();
 bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
-                    Common::Array<SoundResource> &sounds, Common::Array<NarrativeCue> &narrativeCues);
+                    Common::Array<SoundResource> &sounds, Common::Array<NarrativeCue> &narrativeCues,
+                    Common::Array<TimePosition> &timePositions);
 
 class ScriptState {
 public:

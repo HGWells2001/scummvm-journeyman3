@@ -19,7 +19,7 @@ struct ProjectionPoint {
 class PanoramaProjection {
 public:
 	PanoramaProjection(int sourceWidth, int sourceHeight, int viewWidth, int viewHeight,
-	                   double pitch, double yaw, double fov);
+	                   double pitch, double yaw, double fov, double roll = 0);
 
 	ProjectionPoint texturePoint(double x, double y) const;
 	bool screenPoint(double u, double v, ProjectionPoint &point) const;
@@ -35,6 +35,8 @@ private:
 	double _yaw;
 	double _cosPitch;
 	double _sinPitch;
+	double _cosRoll;
+	double _sinRoll;
 };
 
 bool testPanoramaProjection();

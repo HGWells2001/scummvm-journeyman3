@@ -70,6 +70,14 @@ Il ramo `WM_LBUTTONDOWN` a `0x41c9a1` prova le interazioni spaziali e attiva la 
 
 L’azione 43 aggiunge l’oggetto attraverso `0x409c80`, imposta il flag a indice oggetto +97, individua il suono 1053 nella tabella e presenta tre sfumature nella finestra X=248, Y=364. `0x413070` riferisce i membri `60 + oggetto` e `39 + oggetto` di `graph.arc` per le due varianti del riquadro di 176 × 108. Il motore compone le immagini lette dall’archivio usando gli incrementi 5, 10 e 25 della routine originale. La quantizzazione DirectDraw resta da confrontare.
 
+## Prima destinazione temporale
+
+L’azione 156 blocca la visualizzazione del pannello superiore. La routine `0x418c50` seleziona il riquadro a partire dall’epoca. Nell’epoca 2 o 3 il riquadro proviene dal membro 110 di `graph.arc` e viene copiato a (128, 40). La routine `0x418700` imposta il flag 37 quando il puntatore lascia il pannello dopo averlo premuto. Lo script usa quel flag per completare la partenza. L’azione 44 rimuove l’oggetto dall’inventario. Il flag di acquisizione resta disponibile per gli script.
+
+L’azione 79 legge la destinazione dal flag `31 + slot`. `0x408fe0` salva la posizione corrente dell’epoca e recupera quella della destinazione. Le posizioni iniziali provengono dai 16 byte a +16 dei record della tabella a `0x44c4a0`. Ogni posizione include stanza, nodo, inclinazione, rotazione e oggetto selezionato. Il primo salto usa il gruppo 11, stanza 1, nodo 9 e orientamento (0°, 270°). L’effetto di transizione del lettore originale resta da implementare.
+
+L’azione 14 imposta un’oscillazione sinusoidale della visuale a partire dai tre operandi. `0x404275` calcola la fase sul doppio dei tick di gioco e `0x411ad0` applica la fase, l’ampiezza e l’azimut a inclinazione e rollio. La proiezione con rollio è stata confrontata con la routine x86 su 22.680 combinazioni di coordinate e angoli, con tolleranza 0,002 pixel di origine.
+
 ## Spezzoni QuickTime e timer panoramico
 
 La routine `0x40c380` legge il puntatore a +12 nel record della stanza e scorre record da 24 byte fino allo zero nella prima parola. La chiave a +22 seleziona lo spezzone. `0x40f8e0` sceglie il suffisso `walk.mov` per chiavi sotto 1000 e `anim.mov` da 1000. Le parole a +16 e +18 descrivono il primo e l’ultimo fotogramma incluso sul clock a 15 Hz. La riproduzione nativa applica un piccolo scarto d’inizio di 10 unità QuickTime. Il runtime usa gli indici di fotogramma del decoder condiviso ScummVM. Le parole a +4/+6 e +12/+14 forniscono gli angoli prima e dopo lo spezzone. La routine `0x40d6e0` interpreta anche valori angolari codificati. Quella variante e le transizioni in `TDwalk.mov` restano da verificare.

@@ -14,9 +14,12 @@ from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EIP, UC
 from tools.archive_audit import REFERENCE
 
 
-def camera_point(x, y, pitch, yaw, fov):
+def camera_point(x, y, pitch, yaw, fov, roll):
     dx = x - 320
     dy = y - 140
+    roll_angle = math.radians(roll)
+    cos_roll, sin_roll = math.cos(roll_angle), math.sin(roll_angle)
+    dx, dy = cos_roll * dx - sin_roll * dy, sin_roll * dx + cos_roll * dy
     focal = 320 / math.tan(math.radians(fov / 2))
     angle = math.radians(pitch)
     vertical = math.cos(angle) * dy + math.sin(angle) * focal
@@ -50,12 +53,13 @@ def compare(path):
     arguments = struct.pack("<6I", stop, viewport, source, camera, xy, xy + 8)
 
     checks = 0
-    for pitch, yaw, fov in product(
+    for pitch, yaw, fov, roll in product(
         (-80, -40, 0, 20, 45, 80),
         (-90, 0, 30, 90, 92, 180, 270, 360, 450),
         (45, 75, 90, 130),
+        (0, 3, -3),
     ):
-        mem.mem_write(camera, struct.pack("<5d", 90 - yaw, -pitch, 0, fov, 0))
+        mem.mem_write(camera, struct.pack("<5d", 90 - yaw, -pitch, roll, fov, 0))
         for x, y in product((0, 80, 319, 320, 321, 560, 639), (0, 40, 140, 240, 279)):
             mem.mem_write(xy, struct.pack("<2d", x, y))
             mem.mem_write(stack, arguments)
@@ -65,7 +69,7 @@ def compare(path):
             if mem.reg_read(UC_X86_REG_EIP) != stop or mem.reg_read(UC_X86_REG_EAX) & 0xFFFF:
                 raise AssertionError("Native projection failed to return successfully")
             native_u, native_v = struct.unpack("<2d", mem.mem_read(xy, 16))
-            u, v = camera_point(x, y, pitch, yaw, fov)
+            u, v = camera_point(x, y, pitch, yaw, fov, roll)
             u_error = (native_u - u + 768) % 1536 - 768
             if abs(u_error) > 2e-3 or abs(native_v - v) > 2e-3:
                 raise AssertionError((pitch, yaw, fov, x, y, native_u, native_v, u, v))

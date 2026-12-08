@@ -202,7 +202,8 @@ bool readNodes(WordStream &stream, Room &room) {
 } // namespace
 
 bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
-                    Common::Array<SoundResource> &sounds, Common::Array<NarrativeCue> &narrativeCues) {
+                    Common::Array<SoundResource> &sounds, Common::Array<NarrativeCue> &narrativeCues,
+                    Common::Array<TimePosition> &timePositions) {
 	if (exe.size() != 443904 || !exe.seek(0) ||
 	    Common::computeStreamMD5AsString(exe) != "0a16615d63426eaa3efc31743259e293" || !exe.seek(0))
 		return false;
@@ -231,12 +232,16 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 	if (!readSounds(data, loadedSounds) || !readNarrativeCues(data, loadedCues))
 		return false;
 	Common::Array<Room> loaded;
+	Common::Array<TimePosition> positions;
 	struct Span { uint32 begin, end; };
 	Common::Array<Span> spans;
 	for (uint row = 0; row < 9; ++row) {
-		const byte *outer = data.at(0x44c4a0 + row * 36, 12);
+		const byte *outer = data.at(0x44c4a0 + row * 36, 32);
 		if (!outer)
 			return false;
+		const int16 group = READ_LE_INT16(outer);
+		positions.push_back(TimePosition{group, READ_LE_INT16(outer + 16), READ_LE_INT16(outer + 18),
+			READ_LE_FLOAT32(outer + 20), READ_LE_FLOAT32(outer + 24), READ_LE_INT16(outer + 28)});
 		const int16 count = READ_LE_INT16(outer + 4);
 		const byte *pointers = count >= 0 ? data.at(READ_LE_UINT32(outer + 8), count * 4) : nullptr;
 		if (!pointers)
@@ -248,7 +253,7 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 			const uint32 start = READ_LE_UINT32(record + 4);
 			WordStream stream(data, start);
 			Room room;
-			room.group = READ_LE_INT16(outer);
+			room.group = group;
 			room.key = READ_LE_INT16(record);
 			room.archiveTag[0] = record[2];
 			room.archiveTag[1] = record[3];
@@ -275,6 +280,7 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 	rooms.swap(loaded);
 	sounds.swap(loadedSounds);
 	narrativeCues.swap(loadedCues);
+	timePositions.swap(positions);
 	return true;
 }
 

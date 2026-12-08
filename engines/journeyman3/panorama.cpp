@@ -17,15 +17,18 @@ const double kRadians = kPi / 180.0;
 } // namespace
 
 PanoramaProjection::PanoramaProjection(int sourceWidth, int sourceHeight, int viewWidth, int viewHeight,
-                                       double pitch, double yaw, double fov)
+                                       double pitch, double yaw, double fov, double roll)
     : _sourceWidth(sourceWidth), _sourceHeight(sourceHeight),
       _halfWidth(viewWidth / 2), _halfHeight(viewHeight / 2),
       _focal(viewWidth / (2 * tan(fov * kRadians / 2))), _yaw((yaw - 90) * kRadians),
-      _cosPitch(cos(pitch * kRadians)), _sinPitch(sin(pitch * kRadians)) {}
+      _cosPitch(cos(pitch * kRadians)), _sinPitch(sin(pitch * kRadians)),
+      _cosRoll(cos(roll * kRadians)), _sinRoll(sin(roll * kRadians)) {}
 
 ProjectionPoint PanoramaProjection::texturePoint(double x, double y) const {
-	const double dx = x - _halfWidth;
-	const double dy = y - _halfHeight;
+	const double centeredX = x - _halfWidth;
+	const double centeredY = y - _halfHeight;
+	const double dx = _cosRoll * centeredX - _sinRoll * centeredY;
+	const double dy = _sinRoll * centeredX + _cosRoll * centeredY;
 	const double vertical = _cosPitch * dy + _sinPitch * _focal;
 	const double forward = _cosPitch * _focal - _sinPitch * dy;
 	const double longitude = _yaw + atan2(dx, forward);
@@ -45,7 +48,8 @@ bool PanoramaProjection::screenPoint(double u, double v, ProjectionPoint &point)
 	const double forward = _sinPitch * y + _cosPitch * z;
 	if (forward <= 0.0)
 		return false;
-	point = ProjectionPoint{_halfWidth + _focal * x / forward, _halfHeight + _focal * vertical / forward};
+	point = ProjectionPoint{_halfWidth + _focal * (_cosRoll * x + _sinRoll * vertical) / forward,
+	                        _halfHeight + _focal * (_cosRoll * vertical - _sinRoll * x) / forward};
 	return true;
 }
 
@@ -83,6 +87,12 @@ bool testPanoramaProjection() {
 	ProjectionPoint restored;
 	if (!projection.screenPoint(edge.x, edge.y, restored) ||
 	    fabs(restored.x) > 0.001 || fabs(restored.y - 140) > 0.001)
+		return false;
+	const PanoramaProjection tilted(1536, 768, 640, 280, -80, -90, 45, 3);
+	const ProjectionPoint corner = tilted.texturePoint(0, 0);
+	if (fabs(corner.x - 1136.342529) > 0.002 || fabs(corner.y - 92.397461) > 0.002 ||
+	    !tilted.screenPoint(corner.x, corner.y, restored) ||
+	    fabs(restored.x) > 0.001 || fabs(restored.y) > 0.001)
 		return false;
 	const PanoramaProjection seam(1536, 768, 640, 280, 20, 270, 90);
 	return seam.texturePoint(319, 140).x > 1534 && seam.texturePoint(321, 140).x < 2;

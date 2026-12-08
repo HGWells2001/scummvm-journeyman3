@@ -19,10 +19,13 @@ struct Event;
 
 namespace Journeyman3 {
 
+class PanoramaProjection;
+
 class GogRuntime final : public ScriptState::Host {
 public:
 	GogRuntime(const Common::FSNode &root, OSystem &system, const Common::Array<Room> &rooms,
-	           const Common::Array<SoundResource> &sounds, const Common::Array<NarrativeCue> &narrativeCues);
+	           const Common::Array<SoundResource> &sounds, const Common::Array<NarrativeCue> &narrativeCues,
+	           const Common::Array<TimePosition> &timePositions);
 	~GogRuntime() override;
 
 	Common::Error playLogoActions();
@@ -62,6 +65,9 @@ private:
 	Result loadImage(const Action &action);
 	Result collectItem(int16 item, bool showPickup);
 	Common::String soundFilename(int16 key) const;
+	bool playEffect(int16 key);
+	Result showTimeBanner();
+	Result jumpToTimeZone(int16 slot);
 	Result playLogo(const Action &action);
 	Result playNarrative(const Action &action);
 	Result playMovieSegment(const Action &action);
@@ -74,12 +80,14 @@ private:
 	Result tickPanorama(const Node &node, uint32 second);
 	Result handleInput(const Node &node, const Common::Event &event);
 	Result verifyPanoramaPickup(const Node &node, const Interaction &hotspot);
+	Result verifyFirstTimeJump(const Node &departure);
 	const Interaction *hitTest(const Node &node);
 	Common::Error runMenu();
 	void trackInput(const Common::Event &event);
 	bool waitForInputOrTime(uint32 millis, bool waitForMouseRelease);
 	void present();
 	void presentPanorama();
+	PanoramaProjection panoramaProjection() const;
 	bool loadInterfacePanels();
 
 	const Common::FSNode _root;
@@ -87,6 +95,7 @@ private:
 	const Common::Array<Room> &_rooms;
 	const Common::Array<SoundResource> &_sounds;
 	const Common::Array<NarrativeCue> &_narrativeCues;
+	Common::Array<TimePosition> _timePositions;
 	ScriptState _state;
 	const Room *_room = nullptr;
 	int16 _node = 0;
@@ -105,16 +114,22 @@ private:
 	double _pitch = 0;
 	double _yaw = 90;
 	uint32 _panoramaStart = 0;
+	uint32 _swayStart = 0;
+	uint32 _swayPeriod = 0;
+	double _swayAmplitude = 0;
+	double _swayDirection = 0;
 	Graphics::ManagedSurface _panorama;
 	Graphics::ManagedSurface _panoramaView;
 	Graphics::ManagedSurface _topPanel;
 	Graphics::ManagedSurface _bottomPanel;
+	Graphics::ManagedSurface _timeBanner;
 	Common::Array<AmbientCue> _ambientPlan;
 	AmbientTrack _ambientTracks[2];
 	Common::Point _mouse;
-	Audio::SoundHandle _pickupSound;
+	Audio::SoundHandle _effectSound;
 	bool _mouseDown = false;
 	bool _panning = false;
+	bool _timePanelHeld = false;
 	bool _pictureEnabled = true;
 	bool _selectingAmbience = false;
 	bool _unpacedNarrative = false;

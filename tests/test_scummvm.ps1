@@ -132,13 +132,25 @@ foreach ($nis in @(
 
 foreach ($segment in @(
     '1001, range 0-178, 179/179 frames, skipped=0',
-    '1004, range 717-794, 78/78 frames, skipped=0'
+    '1004, range 717-794, 78/78 frames, skipped=0',
+    '1002, range 192-600, 409/409 frames, skipped=0',
+    '1003, range 625-716, 92/92 frames, skipped=0'
 )) {
     $segmentReport = "Journeyman 3 action 89: TDanim.mov, segment $segment"
     if (!$startup.Contains($segmentReport)) {
         throw "ScummVM did not play the scripted animation segment. Log directory: $scratch`n$startup"
     }
     Write-Output $segmentReport
+}
+
+foreach ($report in @(
+    'Journeyman 3 time jump: slot 0, scene 11/1/9, pitch 0.0, yaw 270.0',
+    'Journeyman 3 arrival check: scene 11/1/9, ambient cue 1024, sway and navigation hotspot'
+)) {
+    if (!$startup.Contains($report)) {
+        throw "ScummVM did not complete the first time jump. Log directory: $scratch`n$startup"
+    }
+    Write-Output $report
 }
 
 $movies = Invoke-ScummVM -TimeoutMs 60000 -Arguments @(
