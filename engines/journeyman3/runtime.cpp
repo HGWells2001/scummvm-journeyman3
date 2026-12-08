@@ -30,6 +30,8 @@ const int kScreenHeight = 480;
 const int kViewportTop = 64;
 const int kViewportHeight = 280;
 const int kViewportBottom = kViewportTop + kViewportHeight;
+const Common::Rect kViewport(0, kViewportTop, kScreenWidth, kViewportBottom);
+const Common::Rect kItemPreview(248, 364, 423, 471);
 
 bool loadGraphBitmap(ImageArchive &archive, Common::SeekableReadStream &file, uint member,
                      const Graphics::PixelFormat &format, Graphics::ManagedSurface &image) {
@@ -59,6 +61,7 @@ GogRuntime::~GogRuntime() {
 	for (const AmbientTrack &track : _ambientTracks)
 		if (track.key)
 			_system.getMixer()->stopHandle(track.handle);
+	_system.getMixer()->stopHandle(_pickupSound);
 	CursorMan.showMouse(_previousCursorVisible);
 }
 
@@ -70,6 +73,7 @@ GogRuntime::Result GogRuntime::enter(int16 group, int16 room, int16 node) {
 	if (!entry)
 		return Result::kInvalid;
 
+	_panning = false;
 	_room = destination;
 	_node = node;
 	_overlays.clear();
@@ -113,6 +117,7 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		// Native flag 43 releases the interaction latch after its blocking actions.
 		if (a != 43)
 			return Result::kUnsupported;
+		_panning = false;
 		state.setFlag(a, 0);
 		return Result::kContinue;
 	case 32:
@@ -137,14 +142,8 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		state.setFlag(a, _node / 100);
 		return Result::kContinue;
 	case 42:
-		if (action.arity() != 1 || a < 0 || a + 97 >= 2048 || _inventory.size() >= 21)
-			return Result::kInvalid;
-		for (int16 item : _inventory)
-			if (item == a)
-				return Result::kInvalid;
-		_inventory.push_back(a);
-		state.setFlag(a + 97, 1);
-		return Result::kContinue;
+	case 43:
+		return action.arity() == 1 ? collectItem(a, code == 43) : Result::kInvalid;
 	case 60:
 		if (action.arity() != 4)
 			return Result::kInvalid;
@@ -317,6 +316,92 @@ GogRuntime::Result GogRuntime::selectAmbience(int16 key) {
 	return Result::kContinue;
 }
 
+Common::String GogRuntime::soundFilename(int16 key) const {
+	for (const SoundResource &sound : _sounds) {
+		if (sound.key != key)
+			continue;
+		Common::String name = sound.stem;
+		name.toLowercase();
+		return name + ".aif";
+	}
+	return Common::String();
+}
+
+GogRuntime::Result GogRuntime::collectItem(int16 item, bool showPickup) {
+	if (item < 0 || item > 20 || _inventory.size() >= 21)
+		return Result::kInvalid;
+	for (int16 collected : _inventory)
+		if (collected == item)
+			return Result::kInvalid;
+
+	Graphics::ManagedSurface previews[4];
+	if (showPickup) {
+		const int16 previous = _state.flag(45);
+		Common::File file;
+		ImageArchive archive;
+		if (previous < 0 || previous > 20 ||
+		    !file.open(_root.getChild("graph.arc")) || !archive.readIndex(file, ImageKind::kBitmap))
+			return Result::kInvalid;
+
+		// 0x413070 selects three successive transitions in the native preview pane.
+		const uint members[] = {60u + previous, 60u + item, 39u + item, 39u + previous};
+		for (uint i = 0; i < ARRAYSIZE(members); ++i) {
+			if (!loadGraphBitmap(archive, file, members[i], _system.getScreenFormat(), previews[i]) ||
+			    previews[i].w < kItemPreview.width() || previews[i].h < kItemPreview.height())
+				return Result::kInvalid;
+		}
+
+		const Common::String soundName = soundFilename(1053);
+		if (soundName.empty())
+			return Result::kInvalid;
+		Common::SeekableReadStream *fileStream = _root.getChild("J3data").getChild(soundName).createReadStream();
+		if (!fileStream)
+			return Result::kInvalid;
+		Audio::RewindableAudioStream *sound = Audio::makeAIFFStream(fileStream, DisposeAfterUse::YES);
+		if (!sound)
+			return Result::kInvalid;
+		Audio::Mixer *mixer = _system.getMixer();
+		mixer->stopHandle(_pickupSound);
+		mixer->playStream(Audio::Mixer::kSFXSoundType, &_pickupSound, sound);
+	}
+	_inventory.push_back(item);
+	_state.setFlag(97 + item, 1);
+	_panning = false;
+
+	if (!showPickup)
+		return Result::kContinue;
+	const int steps[] = {5, 10, 25};
+	const Common::Rect srcRect(kItemPreview.width(), kItemPreview.height());
+	Graphics::ManagedSurface frame(srcRect.width(), srcRect.height(), _system.getScreenFormat());
+	for (uint phase = 0; phase < ARRAYSIZE(steps); ++phase) {
+		for (int amount = 0; amount <= 100; amount += steps[phase]) {
+			Common::Event event;
+			while (_system.getEventManager()->pollEvent(event))
+				trackInput(event);
+			if (Engine::shouldQuit())
+				return Result::kHalt;
+			for (int y = 0; y < frame.h; ++y) {
+				for (int x = 0; x < frame.w; ++x) {
+					byte r0, g0, b0, r1, g1, b1;
+					frame.format.colorToRGB(previews[phase].getPixel(x, y), r0, g0, b0);
+					frame.format.colorToRGB(previews[phase + 1].getPixel(x, y), r1, g1, b1);
+					frame.setPixel(x, y, frame.format.RGBToColor(
+					    (r0 * (100 - amount) + r1 * amount) / 100,
+					    (g0 * (100 - amount) + g1 * amount) / 100,
+					    (b0 * (100 - amount) + b1 * amount) / 100));
+				}
+			}
+			_system.copyRectToScreen(frame.getPixels(), frame.pitch, kItemPreview.left, kItemPreview.top,
+			                         frame.w, frame.h);
+			_system.updateScreen();
+			_system.delayMillis(2 * 1000 / 30);
+		}
+	}
+	debug("Journeyman 3 pickup: item %d, flag %d, sound 1053, inventory count %u",
+	      item, 97 + item, _inventory.size());
+	return Result::kContinue;
+}
+
 GogRuntime::Result GogRuntime::setAmbience(int level, uint32 duration) {
 	if (!_room || _selectingAmbience)
 		return Result::kInvalid;
@@ -336,18 +421,10 @@ GogRuntime::Result GogRuntime::setAmbience(int level, uint32 duration) {
 		const AmbientCue cue = index < _ambientPlan.size() ? _ambientPlan[index] : AmbientCue{0, 0};
 		const int target = Audio::Mixer::kMaxChannelVolume * level * cue.volume / 10000;
 		if (cue.key != track.key && target) {
-			const SoundResource *resource = nullptr;
-			for (const SoundResource &sound : _sounds)
-				if (sound.key == cue.key) {
-					resource = &sound;
-					break;
-				}
-			if (!resource)
+			const Common::String soundName = soundFilename(cue.key);
+			if (soundName.empty())
 				return Result::kInvalid;
-			Common::String name = resource->stem;
-			name.toLowercase();
-			name += ".aif";
-			const auto path = _root.getChild("J3data").getChild(name);
+			const Common::FSNode path = _root.getChild("J3data").getChild(soundName);
 			Common::SeekableReadStream *file = path.createReadStream();
 			if (!file)
 				return Result::kUnsupported;
@@ -417,11 +494,35 @@ GogRuntime::Result GogRuntime::hover(const Node &node) {
 	return Result::kContinue;
 }
 
+GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event &event) {
+	trackInput(event);
+	if (_inputLocks > 0)
+		return Result::kContinue;
+	if (event.type == Common::EVENT_MOUSEMOVE && !_panorama.getPixels())
+		return hover(node);
+	if (event.type != Common::EVENT_LBUTTONDOWN)
+		return Result::kContinue;
+
+	const Interaction *hit = hitTest(node);
+	if (hit)
+		return dispatchInteraction(*hit);
+	_panning = _panorama.getPixels() && kViewport.contains(_mouse);
+	return Result::kContinue;
+}
+
 GogRuntime::Result GogRuntime::tickPanorama(const Node &node, uint32 second) {
 	if (_lastScriptSecond != second) {
 		_lastScriptSecond = second;
 		if (_state.flag(13) > 0)
 			_state.setFlag(13, _state.flag(13) - 1);
+	}
+	if (_panning) {
+		// Legacy.exe integrates the offset from the native viewport center.
+		_yaw = fmod(_yaw + (_mouse.x - kViewport.width() / 2) / 64.0, 360.0);
+		if (_yaw < 0)
+			_yaw += 360;
+		_pitch = CLIP<double>(_pitch + (_mouse.y - kViewport.top - kViewport.height() / 2) / 64.0,
+		                      -80.0, 60.0);
 	}
 	return hover(node);
 }
@@ -429,7 +530,7 @@ GogRuntime::Result GogRuntime::tickPanorama(const Node &node, uint32 second) {
 const Interaction *GogRuntime::hitTest(const Node &node) {
 	Common::Point position = _mouse;
 	if (_panorama.getPixels()) {
-		if (!Common::Rect(0, kViewportTop, kScreenWidth, kViewportBottom).contains(position))
+		if (!kViewport.contains(position))
 			return nullptr;
 		const PanoramaProjection projection(_panorama.w, _panorama.h,
 		                                    _panoramaView.w, _panoramaView.h, _pitch, _yaw, 90);
@@ -459,6 +560,8 @@ void GogRuntime::trackInput(const Common::Event &event) {
 		_mouse = event.mouse;
 	if (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_LBUTTONUP) {
 		_mouseDown = event.type == Common::EVENT_LBUTTONDOWN;
+		if (!_mouseDown)
+			_panning = false;
 		_state.setInput(ScriptState::Input::kLeftMouse, _mouseDown);
 	}
 	if (event.type == Common::EVENT_KEYDOWN || event.type == Common::EVENT_KEYUP) {
@@ -490,20 +593,10 @@ Common::Error GogRuntime::runMenu() {
 	while (!Engine::shouldQuit()) {
 		Common::Event event;
 		while (_system.getEventManager()->pollEvent(event)) {
-			trackInput(event);
 			const Node *node = _room ? findNode(*_room, _node) : nullptr;
 			if (!node)
-				return Common::Error(Common::kReadingFailed, "Menu node");
-			if (_inputLocks > 0)
-				continue;
-			Result result = Result::kContinue;
-			if (event.type == Common::EVENT_MOUSEMOVE && !_panorama.getPixels())
-				result = hover(*node);
-			else if (event.type == Common::EVENT_LBUTTONDOWN) {
-				const Interaction *hit = hitTest(*node);
-				if (hit)
-					result = dispatchInteraction(*hit);
-			}
+				return Common::Error(Common::kReadingFailed, "Current node");
+			const Result result = handleInput(*node, event);
 			if (result == Result::kHalt)
 				return Common::kNoError;
 			if (result != Result::kContinue)
@@ -750,6 +843,65 @@ Common::Error GogRuntime::playLogoActions() {
 	return movies == 2 ? Common::kNoError : Common::Error(Common::kReadingFailed, "QuickTime logo actions missing");
 }
 
+GogRuntime::Result GogRuntime::verifyPanoramaPickup(const Node &panorama, const Interaction &hotspot) {
+	Common::Event event;
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = Common::Point(kViewport.right - 1, kViewport.top + kViewport.height() / 2);
+	if (handleInput(panorama, event) != Result::kContinue || !_panning)
+		return Result::kInvalid;
+
+	const double initialYaw = _yaw;
+	const double initialPitch = _pitch;
+	bool crossedSeam = false;
+	for (uint i = 0; i < 90; ++i) {
+		const double previousYaw = _yaw;
+		if (tickPanorama(panorama, 10) != Result::kContinue)
+			return Result::kInvalid;
+		crossedSeam |= _yaw < previousYaw;
+	}
+	if (!crossedSeam || fabs(_yaw - fmod(initialYaw + 90 * 319.0 / 64, 360.0)) > 0.001)
+		return Result::kInvalid;
+
+	event.type = Common::EVENT_MOUSEMOVE;
+	event.mouse = Common::Point(kViewport.width() / 2, kViewport.bottom - 1);
+	if (handleInput(panorama, event) != Result::kContinue)
+		return Result::kInvalid;
+	const double previousYaw = _yaw;
+	for (uint i = 0; i < 24; ++i)
+		if (tickPanorama(panorama, 10) != Result::kContinue)
+			return Result::kInvalid;
+	if (_pitch != 60 || _yaw != previousYaw)
+		return Result::kInvalid;
+
+	event.mouse.y = kViewport.top + kViewport.height() / 2 - 128;
+	if (handleInput(panorama, event) != Result::kContinue)
+		return Result::kInvalid;
+	for (uint i = 0; i < 20; ++i)
+		if (tickPanorama(panorama, 10) != Result::kContinue)
+			return Result::kInvalid;
+	if (_pitch != initialPitch)
+		return Result::kInvalid;
+
+	event.type = Common::EVENT_LBUTTONUP;
+	if (handleInput(panorama, event) != Result::kContinue || _panning)
+		return Result::kInvalid;
+
+	const int16 *rect = &hotspot.spatialWords[0];
+	const PanoramaProjection projection(_panorama.w, _panorama.h,
+	                                     _panoramaView.w, _panoramaView.h, _pitch, _yaw, 90);
+	ProjectionPoint target;
+	if (!projection.screenPoint((rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0, target))
+		return Result::kInvalid;
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = Common::Point(int(target.x + 0.5), int(target.y + 0.5) + kViewport.top);
+	const uint count = _inventory.size();
+	if (handleInput(panorama, event) != Result::kContinue || _inventory.size() != count + 1 ||
+	    _state.flag(97 + _inventory.back()) != 1 || hitTest(panorama) == &hotspot)
+		return Result::kInvalid;
+	debug("Journeyman 3 pan check: full rotation, pitch limit, projected click");
+	return Result::kContinue;
+}
+
 Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 	_unpacedNarrative = unpacedNarrative;
 	initGameScreen();
@@ -837,6 +989,9 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 				}
 				if (_state.flag(13) != 20)
 					return Common::Error(Common::kReadingFailed, "Panoramic reminder script state");
+				const Result pickup = verifyPanoramaPickup(panorama, *hotspot);
+				if (pickup != Result::kContinue)
+					return Common::Error(Common::kReadingFailed, "First panoramic pickup");
 			}
 			return Common::kNoError;
 		}

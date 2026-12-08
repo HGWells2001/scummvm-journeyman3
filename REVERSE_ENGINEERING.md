@@ -64,6 +64,12 @@ La routine x86 a `0x41ddb0` converte le coordinate della vista in coordinate del
 
 L’azione 1 apre il JPEG originale. L’azione 5 usa i campi ai byte 14 e 16 dell’indice ARC per leggere il numero di fotogrammi affiancati e la frequenza. Gli ultimi due byte della voce restano da identificare. L’azione 13 registra le coordinate e l’intensità dei punti luce e l’azione 32 imposta inclinazione e rotazione. Il primo nodo combina sfondo, quattro sovrapposizioni e quattro punti luce prima di richiedere i pannelli con l’azione 146.
 
+## Controlli del panorama e raccolta
+
+Il ramo `WM_LBUTTONDOWN` a `0x41c9a1` prova le interazioni spaziali e attiva la panoramica nello spazio libero. `WM_LBUTTONUP` a `0x41cac6` interrompe il movimento. Il caso ordinario di `0x41aead` divide per 64 lo scarto del puntatore dal centro della vista (320, 204). Il risultato si somma alla rotazione e all’inclinazione, con avvolgimento a 360° e limiti verticali -80° / 60°. Il motore elabora il movimento a 30 Hz tra pressione e rilascio.
+
+L’azione 43 aggiunge l’oggetto attraverso `0x409c80`, imposta il flag a indice oggetto +97, individua il suono 1053 nella tabella e presenta tre sfumature nella finestra X=248, Y=364. `0x413070` riferisce i membri `60 + oggetto` e `39 + oggetto` di `graph.arc` per le due varianti del riquadro di 176 × 108. Il motore compone le immagini lette dall’archivio usando gli incrementi 5, 10 e 25 della routine originale. La quantizzazione DirectDraw resta da confrontare.
+
 ## Spezzoni QuickTime e timer panoramico
 
 La routine `0x40c380` legge il puntatore a +12 nel record della stanza e scorre record da 24 byte fino allo zero nella prima parola. La chiave a +22 seleziona lo spezzone. `0x40f8e0` sceglie il suffisso `walk.mov` per chiavi sotto 1000 e `anim.mov` da 1000. Le parole a +16 e +18 descrivono il primo e l’ultimo fotogramma incluso sul clock a 15 Hz. La riproduzione nativa applica un piccolo scarto d’inizio di 10 unità QuickTime. Il runtime usa gli indici di fotogramma del decoder condiviso ScummVM. Le parole a +4/+6 e +12/+14 forniscono gli angoli prima e dopo lo spezzone. La routine `0x40d6e0` interpreta anche valori angolari codificati. Quella variante e le transizioni in `TDwalk.mov` restano da verificare.

@@ -60,6 +60,8 @@ private:
 	Result enter(int16 group, int16 room, int16 node);
 	Result executeHostAction(const Action &action, ScriptState &state) override;
 	Result loadImage(const Action &action);
+	Result collectItem(int16 item, bool showPickup);
+	Common::String soundFilename(int16 key) const;
 	Result playLogo(const Action &action);
 	Result playNarrative(const Action &action);
 	Result playMovieSegment(const Action &action);
@@ -70,6 +72,8 @@ private:
 	Result dispatchInteraction(const Interaction &interaction);
 	Result hover(const Node &node);
 	Result tickPanorama(const Node &node, uint32 second);
+	Result handleInput(const Node &node, const Common::Event &event);
+	Result verifyPanoramaPickup(const Node &node, const Interaction &hotspot);
 	const Interaction *hitTest(const Node &node);
 	Common::Error runMenu();
 	void trackInput(const Common::Event &event);
@@ -108,7 +112,9 @@ private:
 	Common::Array<AmbientCue> _ambientPlan;
 	AmbientTrack _ambientTracks[2];
 	Common::Point _mouse;
+	Audio::SoundHandle _pickupSound;
 	bool _mouseDown = false;
+	bool _panning = false;
 	bool _pictureEnabled = true;
 	bool _selectingAmbience = false;
 	bool _unpacedNarrative = false;

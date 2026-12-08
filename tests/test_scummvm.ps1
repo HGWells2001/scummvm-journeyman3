@@ -111,6 +111,15 @@ if (!$startup.Contains($interfaceReport)) {
     throw "ScummVM did not pass the panoramic interface checkpoint. Log directory: $scratch`n$startup"
 }
 Write-Output $interfaceReport
+foreach ($report in @(
+    'Journeyman 3 pickup: item 20, flag 117, sound 1053, inventory count 2',
+    'Journeyman 3 pan check: full rotation, pitch limit, projected click'
+)) {
+    if (!$startup.Contains($report)) {
+        throw "ScummVM did not navigate to and collect the first object. Log directory: $scratch`n$startup"
+    }
+    Write-Output $report
+}
 foreach ($nis in @(
     '3: TDNIS_03.mov, 1797/1797 frames, 109 caption frames, skipped=0, canceled=0',
     '4: TDNIS_04.mov, 5099/5099 frames, 139 caption frames, skipped=0, canceled=0'
