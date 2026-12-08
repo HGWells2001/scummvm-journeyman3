@@ -50,6 +50,8 @@ bool ImageArchive::readIndex(Common::SeekableReadStream &file, ImageKind kind) {
 			image.key = file.readSint16LE();
 			image.x = file.readSint16LE();
 			image.y = file.readSint16LE();
+			image.frames = file.readSint16LE();
+			image.frameRate = file.readSint16LE();
 			if (file.err())
 				return false;
 		}

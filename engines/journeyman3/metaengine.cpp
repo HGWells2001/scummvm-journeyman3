@@ -15,6 +15,7 @@
 #include "image/jpeg.h"
 #include "journeyman3/archive.h"
 #include "journeyman3/media.h"
+#include "journeyman3/panorama.h"
 #include "journeyman3/runtime.h"
 #include "journeyman3/script.h"
 
@@ -88,7 +89,7 @@ public:
 			return Common::Error(Common::kUnsupportedGameidError,
 				"Journeyman 3 is under development. Use --boot-param=1 to verify the original data.");
 
-		if (!testScriptInterpreter())
+		if (!testScriptInterpreter() || !testPanoramaProjection())
 			return Common::Error(Common::kUnknownError, "Journeyman 3 interpreter self-test");
 
 		uint bmps = 0, jpegs = 0;

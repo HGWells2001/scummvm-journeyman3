@@ -58,6 +58,12 @@ L’originale usa `0x40c6a0` per le aree rettangolari. La voce con selettore -1 
 
 L’azione 158 passa l’identificatore a `0x40e590`. Il nome viene formato dal tag di stanza e dalla stringa `NIS_xx` in `Legacy.exe`. La callback `0x40e3e0` cerca sette record da 12 byte a `0x44e520`. Ogni record contiene l’identificatore del filmato, la bitmap e le durate per comparsa, permanenza e scomparsa alla frequenza di riferimento di 15 Hz calcolata in `0x40f920`. La routine `0x414bd0` usa gli indici `307 + bitmap` in `graph.arc`. I riferimenti verificati puntano a immagini da 396 × 28. Il compositor nativo copia il video da Y=64 e le sovrapposizioni da X=0, Y=344. Il motore apre i MOV e le bitmap originali in sola lettura, calcola l’intensità con le durate nel record e riprende lo script dopo la fine del filmato. Esc imposta la variabile 24, che governa la riproduzione del secondo filmato. La corrispondenza pixel per pixel della luminosità con DirectDraw resta da misurare.
 
+## Proiezione panoramica
+
+La routine x86 a `0x41ddb0` converte le coordinate della vista in coordinate della texture equirettangolare. La vista usa il centro (320, 140), la rotazione orizzontale riferita a 90° e il rettangolo 640 × 280 a X=0 e Y=64. Il confronto con la routine emulata copre 7.560 punti sintetici con una tolleranza di 0,002 pixel di origine. Resta da confrontare l’uscita video con DirectDraw.
+
+L’azione 1 apre il JPEG originale. L’azione 5 usa i campi ai byte 14 e 16 dell’indice ARC per leggere il numero di fotogrammi affiancati e la frequenza. Gli ultimi due byte della voce restano da identificare. L’azione 13 registra le coordinate e l’intensità dei punti luce e l’azione 32 imposta inclinazione e rotazione. Il primo nodo combina sfondo, quattro sovrapposizioni e quattro punti luce prima di richiedere i pannelli con l’azione 146.
+
 ## Confronto ScummVM
 
 Upstream ispezionato alla revisione `93e4d4f1c214a08fc50dc4847b918e7e63d531c1`. I moduli `pegasus` e `buried` sono dedicati ai giochi precedenti. `myst3` è un riferimento per panorama, gestione dei renderer e JPEG. Le classi comuni JPEG/BMP, QuickTime, Cinepak e AIFF sono candidate al riuso. La presenza dei decoder upstream non dimostra l'integrazione con i file GOG.

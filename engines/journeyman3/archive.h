@@ -27,6 +27,8 @@ struct NodeImage {
 	int16 key;
 	int16 x;
 	int16 y;
+	int16 frames;
+	int16 frameRate;
 };
 
 Common::FSNode gogNodeArchive(const Common::FSNode &root, const char *roomTag);

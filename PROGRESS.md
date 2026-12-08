@@ -1,6 +1,6 @@
 # Stato del progetto
 
-**INCOMPLETO.** Il modulo ScummVM riconosce l’edizione GOG, apre il menu principale con il suo audio e interpreta il primo pulsante. Nuova partita esegue i due filmati narrativi e raggiunge il primo nodo panoramico 2/1/1. Il percorso si arresta sulla richiesta di visualizzazione panoramica.
+**INCOMPLETO.** Il modulo ScummVM riconosce l’edizione GOG, apre il menu principale con il suo audio e interpreta il primo pulsante. Nuova partita esegue i due filmati narrativi e raggiunge il primo nodo panoramico 2/1/1. Il motore mostra il panorama originale con quattro sovrapposizioni e quattro punti luce. Il percorso si arresta all’azione 146, che richiede i pannelli dell’interfaccia.
 
 - Verificata in sola lettura l'installazione GOG inglese 1207659009. Contiene 942 file per 4.157.994.167 byte.
 - Letti e convalidati 25 indici ARC, con 873 membri JPEG e 377 membri BMP. Un controllo separato ha decodificato tutte le immagini in memoria con Pillow 11.3.0.
@@ -16,6 +16,8 @@
 - Nei test delle azioni QuickTime originali 160 e 161, entrambe le build hanno presentato tutti i 281 fotogrammi di RedOrb.mov e i 240 di Presto.mov con il clock multimediale. Il collaudo utilizza un backend video e audio simulato e non certifica la sincronizzazione percepibile.
 - Il collaudo del menu carica 775 riferimenti sonori e 286 voci di ambiente, avvia la traccia 1081, verifica il passaggio del mouse sul primo pulsante e ne esegue le azioni originali fino alla scena 2/1/51, dove comincia la sequenza narrativa. Le altre opzioni del menu richiedono ulteriori opcode.
 - Il collaudo accelerato Debug presenta 1.797 + 5.099 fotogrammi dei filmati narrativi originali, programma 109 + 139 fotogrammi di sovrapposizione e poi riprende lo script originale. In questo controllo il tempo deriva dai fotogrammi e l’audio non viene inviato al mixer.
-- Zero percorsi di gioco completi verificati. Il renderer panoramico, gran parte degli opcode, la progressione e i salvataggi restano da implementare.
+- In Release, il percorso narrativo a velocità normale ha presentato gli stessi 6.896 fotogrammi e 248 fotogrammi con sovrapposizioni, con il mixer attivo sul backend simulato.
+- La proiezione inversa è stata confrontata con 7.560 punti della routine x86 originale. Il collaudo ScummVM verifica anche che la rotazione cambi il pixel centrale della vista.
+- Zero percorsi di gioco completi verificati. I pannelli, le interazioni panoramiche, gran parte degli opcode, la progressione e i salvataggi restano da implementare.
 
 L'ultimo checkpoint verificato si identifica con `git log -1 --oneline` nel checkout pulito. La corrispondenza col remoto si verifica con `git rev-parse HEAD` e `git ls-remote origin refs/heads/main`.

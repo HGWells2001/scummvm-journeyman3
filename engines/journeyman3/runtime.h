@@ -33,6 +33,12 @@ private:
 		Graphics::ManagedSurface image;
 		Common::Point position;
 		int16 condition;
+		uint frames;
+		uint frameRate;
+	};
+
+	struct LightCue {
+		int16 x, y, brightness;
 	};
 
 	struct AmbientCue {
@@ -67,6 +73,7 @@ private:
 	void trackInput(const Common::Event &event);
 	bool waitForInputOrTime(uint32 millis, bool waitForMouseRelease);
 	void present();
+	void presentPanorama();
 
 	const Common::FSNode _root;
 	OSystem &_system;
@@ -86,6 +93,12 @@ private:
 	uint32 _randomSeed = 0;
 	Common::Array<int16> _inventory;
 	Common::Array<Overlay> _overlays;
+	Common::Array<LightCue> _lightCues;
+	double _pitch = 0;
+	double _yaw = 90;
+	uint32 _panoramaStart = 0;
+	Graphics::ManagedSurface _panorama;
+	Graphics::ManagedSurface _panoramaView;
 	Common::Array<AmbientCue> _ambientPlan;
 	AmbientTrack _ambientTracks[2];
 	Common::Point _mouse;

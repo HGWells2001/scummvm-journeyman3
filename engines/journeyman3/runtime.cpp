@@ -18,6 +18,8 @@
 #include "image/jpeg.h"
 #include "journeyman3/archive.h"
 #include "journeyman3/media.h"
+#include "journeyman3/panorama.h"
+#include <cmath>
 
 namespace Journeyman3 {
 
@@ -25,6 +27,8 @@ namespace {
 
 const int kScreenWidth = 640;
 const int kScreenHeight = 480;
+const int kViewportTop = 64;
+const int kViewportHeight = 280;
 
 void initGameScreen() {
 	const Graphics::PixelFormat format(2, 5, 6, 5, 0, 11, 5, 0, 0);
@@ -56,6 +60,7 @@ GogRuntime::Result GogRuntime::enter(int16 group, int16 room, int16 node) {
 	_room = destination;
 	_node = node;
 	_overlays.clear();
+	_lightCues.clear();
 	_state.setFlag(22, 100);
 	_state.setFlag(23, 1);
 	_state.setFlag(40, 0);
@@ -74,9 +79,24 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 	const uint code = action.code();
 	const int16 a = action.words[0], b = action.words[1], c = action.words[2];
 	switch (code) {
+	case 1:
 	case 4:
+	case 5:
 	case 10:
 		return loadImage(action);
+	case 13:
+		if (action.arity() != 3 || c < 0)
+			return Result::kInvalid;
+		if (_lightCues.size() < 5)
+			_lightCues.push_back(LightCue{a, b, c});
+		return Result::kContinue;
+	case 32:
+		if (action.arity() != 2)
+			return Result::kInvalid;
+		_pitch = a;
+		_yaw = b;
+		present();
+		return Result::kContinue;
 	case 33: {
 		if (action.arity() != 3 || a <= 0 || a >= 2048 || c < b)
 			return Result::kInvalid;
@@ -188,8 +208,11 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 }
 
 GogRuntime::Result GogRuntime::loadImage(const Action &action) {
-	const bool background = action.code() == 4;
-	if (!_room || action.arity() != (background ? 1u : 2u) || (!background && _overlays.size() >= 20))
+	const uint code = action.code();
+	const bool background = code == 4;
+	const bool panorama = code == 1;
+	if (!_room || action.arity() != (code == 10 ? 2u : 1u) ||
+	    (!background && !panorama && _overlays.size() >= 20))
 		return Result::kInvalid;
 
 	Common::File file;
@@ -208,9 +231,22 @@ GogRuntime::Result GogRuntime::loadImage(const Action &action) {
 		return Result::kInvalid;
 
 	const Graphics::Surface &surface = *decoder.getSurface();
-	if (background) {
+	if (panorama) {
+		if (surface.w != surface.h * 2)
+			return Result::kUnsupported;
+		_panorama.create(surface.w, surface.h, format);
+		_panorama.blitFrom(surface);
+		_panoramaView.create(kScreenWidth, kViewportHeight, format);
+		_panoramaStart = _system.getMillis();
+		_pitch = image->x;
+		_yaw = image->y;
+		_background.free();
+		_backgroundKey = action.words[0];
+	} else if (background) {
 		if (surface.w != kScreenWidth || surface.h != kScreenHeight)
 			return Result::kUnsupported;
+		_panorama.free();
+		_panoramaView.free();
 		_background.create(surface.w, surface.h, format);
 		_background.blitFrom(surface);
 		_backgroundKey = action.words[0];
@@ -219,7 +255,11 @@ GogRuntime::Result GogRuntime::loadImage(const Action &action) {
 		overlay.image.create(surface.w, surface.h, format);
 		overlay.image.blitFrom(surface);
 		overlay.position = Common::Point(image->x, image->y);
-		overlay.condition = action.words[1];
+		overlay.condition = code == 5 ? 1 : action.words[1];
+		overlay.frames = code == 5 ? MAX<int>(image->frames, 1) : 1;
+		overlay.frameRate = code == 5 ? MAX<int>(image->frameRate, 0) : 0;
+		if (surface.w % overlay.frames)
+			return Result::kInvalid;
 		_overlays.push_back(Common::move(overlay));
 	}
 	present();
@@ -420,7 +460,13 @@ Common::Error GogRuntime::runMenu() {
 }
 
 void GogRuntime::present() {
-	if (!_pictureEnabled || !_background.getPixels())
+	if (!_pictureEnabled)
+		return;
+	if (_panorama.getPixels()) {
+		presentPanorama();
+		return;
+	}
+	if (!_background.getPixels())
 		return;
 	Graphics::ManagedSurface buffer;
 	buffer.copyFrom(_background);
@@ -430,6 +476,47 @@ void GogRuntime::present() {
 			buffer.blitFrom(overlay.image, overlay.position);
 	}
 	_system.copyRectToScreen(buffer.getPixels(), buffer.pitch, 0, 0, buffer.w, buffer.h);
+	_system.updateScreen();
+}
+
+void GogRuntime::presentPanorama() {
+	Graphics::ManagedSurface source;
+	source.copyFrom(_panorama);
+	const uint32 elapsed = _system.getMillis() - _panoramaStart;
+	for (const Overlay &overlay : _overlays) {
+		bool enabled = false;
+		if (!_state.testCondition(overlay.condition, enabled) || !enabled)
+			continue;
+		const uint frame = (uint64(elapsed) * overlay.frameRate / 1000) % overlay.frames;
+		const int width = overlay.image.w / overlay.frames;
+		const int offset = frame * width;
+		const int x = (overlay.position.x % source.w + source.w) % source.w;
+		const int cut = MIN<int>(width, source.w - x);
+		source.blitFrom(overlay.image, Common::Rect(offset, 0, offset + cut, overlay.image.h),
+		                Common::Point(x, overlay.position.y));
+		if (cut < width)
+			source.blitFrom(overlay.image, Common::Rect(offset + cut, 0, offset + width, overlay.image.h),
+			                Common::Point(0, overlay.position.y));
+	}
+
+	PanoramaProjection projection(source.w, source.h, _panoramaView.w, _panoramaView.h, _pitch, _yaw, 90);
+	int brightness = 100;
+	double closest = 120.0;
+	for (const LightCue &cue : _lightCues) {
+		ProjectionPoint point;
+		if (!projection.screenPoint(cue.x, cue.y, point))
+			continue;
+		const double x = point.x - _panoramaView.w / 2;
+		const double y = point.y - _panoramaView.h / 2;
+		const double distance = sqrt(x * x + y * y);
+		if (distance < closest) {
+			closest = distance;
+			brightness = cue.brightness + (100 - cue.brightness) * distance / 120.0;
+		}
+	}
+	projection.render(source, _panoramaView, brightness);
+	_system.copyRectToScreen(_panoramaView.getPixels(), _panoramaView.pitch, 0, kViewportTop,
+	                         _panoramaView.w, _panoramaView.h);
 	_system.updateScreen();
 }
 
@@ -556,8 +643,17 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 		const Result selection = dispatchInteraction(*first);
 		debug("Journeyman 3 menu check: cue 1081, hover 3, scene %d/%d/%d, pending action %u",
 		      _room->group, _room->key, _node, _unsupported);
-		if (selection == Result::kUnsupported && _node == 1 && _unsupported == 1)
+		if (selection == Result::kUnsupported && _node == 1 && _unsupported == 146 &&
+		    _panorama.w == 1536 && _panorama.h == 768 && _overlays.size() == 4 &&
+		    _lightCues.size() == 4 && _pitch == 20 && _yaw == 92) {
+			const uint16 before = _panoramaView.getPixel(320, 140);
+			_yaw += 180;
+			presentPanorama();
+			if (before == _panoramaView.getPixel(320, 140))
+				return Common::Error(Common::kReadingFailed, "Panorama yaw");
+			debug("Journeyman 3 panorama check: 1536x768, 640x280 viewport, 4 overlays, 4 light cues");
 			return Common::kNoError;
+		}
 	}
 	return Common::Error(Common::kReadingFailed, Common::String::format(
 	    "Early startup stopped at scene %d/%d/%d, action %u", group, room, _node, _unsupported));

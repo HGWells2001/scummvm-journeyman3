@@ -19,3 +19,4 @@
 !/tests/test_scummvm.ps1
 !/patches/
 !/patches/scummvm-cinepak-trailer.patch
+!/tests/compare_native_panorama.py

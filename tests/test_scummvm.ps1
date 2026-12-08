@@ -96,11 +96,16 @@ if (!$startup.Contains($startupReport)) {
     throw "ScummVM did not pass the script startup checkpoint. Log directory: $scratch`n$startup"
 }
 Write-Output $startupReport
-$menuReport = 'Journeyman 3 menu check: cue 1081, hover 3, scene 2/1/1, pending action 1'
+$menuReport = 'Journeyman 3 menu check: cue 1081, hover 3, scene 2/1/1, pending action 146'
 if (!$startup.Contains($menuReport)) {
     throw "ScummVM did not pass the menu selection checkpoint. Log directory: $scratch`n$startup"
 }
 Write-Output $menuReport
+$panoramaReport = 'Journeyman 3 panorama check: 1536x768, 640x280 viewport, 4 overlays, 4 light cues'
+if (!$startup.Contains($panoramaReport)) {
+    throw "ScummVM did not render the first panorama. Log directory: $scratch`n$startup"
+}
+Write-Output $panoramaReport
 foreach ($nis in @(
     '3: TDNIS_03.mov, 1797/1797 frames, 109 caption frames, skipped=0, canceled=0',
     '4: TDNIS_04.mov, 5099/5099 frames, 139 caption frames, skipped=0, canceled=0'
