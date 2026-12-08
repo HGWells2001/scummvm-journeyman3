@@ -1,0 +1,75 @@
+#requires -Version 7.3
+param(
+    [Parameter(Mandatory)][string]$ScummVM,
+    [Parameter(Mandatory)][string]$GameData,
+    [string]$DllDirectory
+)
+
+$ErrorActionPreference = 'Stop'
+$executable = (Resolve-Path -LiteralPath $ScummVM).Path
+$game = (Resolve-Path -LiteralPath $GameData).Path
+$scratch = [IO.Directory]::CreateTempSubdirectory('journeyman3-smoke-').FullName
+$config = Join-Path $scratch 'scummvm.ini'
+$log = Join-Path $scratch 'scummvm.log'
+Set-Content -LiteralPath $config -Value '[scummvm]', 'enable_unsupported_game_warning=false'
+
+function Invoke-ScummVM([string[]]$Arguments) {
+    $start = [Diagnostics.ProcessStartInfo]::new($executable)
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $start.WorkingDirectory = $scratch
+    $start.Environment['SDL_VIDEODRIVER'] = 'dummy'
+    $start.Environment['SDL_AUDIODRIVER'] = 'dummy'
+    if ($DllDirectory) {
+        $start.Environment['PATH'] = (Resolve-Path -LiteralPath $DllDirectory).Path + ';' + $env:PATH
+    }
+    foreach ($argument in $Arguments) {
+        $start.ArgumentList.Add($argument)
+    }
+    $process = [Diagnostics.Process]::Start($start)
+    try {
+        $output = $process.StandardOutput.ReadToEndAsync()
+        $errors = $process.StandardError.ReadToEndAsync()
+        if (!$process.WaitForExit(45000)) {
+            $process.Kill($true)
+            $process.WaitForExit()
+            throw "ScummVM timed out. Log directory: $scratch"
+        }
+        $result = $output.GetAwaiter().GetResult() + $errors.GetAwaiter().GetResult()
+        if ($process.ExitCode -ne 0) {
+            throw "ScummVM exited with $($process.ExitCode). Log directory: $scratch`n$result"
+        }
+        return $result
+    } finally {
+        $process.Dispose()
+    }
+}
+
+$base = @("--config=$config", "--path=$game")
+$detection = Invoke-ScummVM -Arguments ($base + '--detect')
+if ($detection -notmatch 'journeyman3:journeyman3.*GOG/Windows/English') {
+    throw "Reference GOG detection missing.`n$detection"
+}
+
+$added = Invoke-ScummVM -Arguments ($base + '--add')
+$target = [regex]::Match((Get-Content -LiteralPath $config -Raw), '(?m)^\[(journeyman3[^\]]*)\]\r?$')
+if (!$target.Success) {
+    throw "ScummVM did not configure a target.`n$added"
+}
+
+$runtime = Invoke-ScummVM -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=1', '-d1', $target.Groups[1].Value
+)
+$expected = 'Journeyman 3 GOG check: 25 rooms, 626 nodes, 868 rules, 1713 interactions, 4832 actions, 377 BMP, 873 JPEG'
+if (!$runtime.Contains($expected) -and !(Test-Path -LiteralPath $log)) {
+    throw "ScummVM did not emit a validation report.`n$runtime"
+}
+if (!$runtime.Contains($expected) -and !((Get-Content -LiteralPath $log -Raw).Contains($expected))) {
+    throw "ScummVM did not reach the engine validation checkpoint. Log directory: $scratch`n$runtime"
+}
+
+Write-Output $expected
+Write-Output "Logs: $scratch"

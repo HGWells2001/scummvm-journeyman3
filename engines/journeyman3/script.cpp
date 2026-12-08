@@ -1,0 +1,347 @@
+/* ScummVM - Graphic Adventure Engine
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "journeyman3/script.h"
+#include "common/endian.h"
+#include "common/md5.h"
+#include "common/stream.h"
+#include "common/util.h"
+
+namespace Journeyman3 {
+
+namespace {
+
+struct DataSection {
+	const byte *bytes;
+	uint32 base;
+	uint32 size;
+
+	const byte *at(uint32 address, uint32 length) const {
+		if (address < base || address - base > size || length > size - (address - base))
+			return nullptr;
+		return bytes + (address - base);
+	}
+};
+
+class WordStream {
+public:
+	WordStream(const DataSection &data, uint32 start) : _data(data), address(start) {}
+
+	bool take(int16 &word) {
+		const byte *p = _data.at(address, 2);
+		if (!p)
+			return false;
+		word = READ_LE_INT16(p);
+		address += 2;
+		return true;
+	}
+
+private:
+	const DataSection &_data;
+
+public:
+	uint32 address;
+};
+
+bool readActions(WordStream &stream, Common::Array<Action> &actions) {
+	for (;;) {
+		int16 header;
+		if (!stream.take(header))
+			return false;
+		if (!header)
+			return true;
+		Action action = {};
+		action.header = header;
+		for (uint i = 0; i < action.arity(); ++i)
+			if (!stream.take(action.words[i]))
+				return false;
+		actions.push_back(action);
+	}
+}
+
+bool readRules(WordStream &stream, Node &node) {
+	for (;;) {
+		Rule rule;
+		if (!stream.take(rule.condition))
+			return false;
+		if (!rule.condition)
+			return true;
+		if (!readActions(stream, rule.actions))
+			return false;
+		node.rules.push_back(Common::move(rule));
+	}
+}
+
+bool readInteractions(WordStream &stream, Node &node) {
+	for (;;) {
+		Interaction interaction;
+		if (!stream.take(interaction.selector))
+			return false;
+		if (!interaction.selector)
+			return true;
+		if (interaction.selector != -1) {
+			int16 spatial[4];
+			do {
+				for (int16 &word : spatial) {
+					if (!stream.take(word))
+						return false;
+					interaction.spatialWords.push_back(word);
+				}
+			} while (spatial[1] > 1000);
+			int16 trailing;
+			if (!stream.take(trailing))
+				return false;
+			interaction.spatialWords.push_back(trailing);
+		}
+		if (!readActions(stream, interaction.actions))
+			return false;
+		node.interactions.push_back(Common::move(interaction));
+	}
+}
+
+bool readNodes(WordStream &stream, Room &room) {
+	for (;;) {
+		int16 key;
+		if (!stream.take(key))
+			return false;
+		if (!key)
+			return true;
+		Node node;
+		if (key >= -30 && key < 0) {
+			for (int i = 0; i < -key; ++i) {
+				int16 member;
+				if (!stream.take(member))
+					return false;
+				node.keys.push_back(member);
+			}
+		} else {
+			node.keys.push_back(key);
+		}
+		if (!readRules(stream, node) || !readInteractions(stream, node))
+			return false;
+		room.nodes.push_back(Common::move(node));
+	}
+}
+
+} // namespace
+
+bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms) {
+	if (exe.size() != 443904 || !exe.seek(0) ||
+	    Common::computeStreamMD5AsString(exe) != "0a16615d63426eaa3efc31743259e293" || !exe.seek(0))
+		return false;
+
+	Common::Array<byte> contents(exe.size());
+	if (exe.read((&contents[0]), contents.size()) != contents.size())
+		return false;
+
+	const byte *pe = (&contents[0]) + READ_LE_UINT32((&contents[0]) + 0x3c);
+	const byte *sections = pe + 24 + READ_LE_UINT16(pe + 20);
+	DataSection data = {nullptr, 0, 0};
+	for (uint i = 0; i < READ_LE_UINT16(pe + 6); ++i) {
+		const byte *section = sections + i * 40;
+		if (memcmp(section, ".data\0\0\0", 8) == 0) {
+			data.bytes = (&contents[0]) + READ_LE_UINT32(section + 20);
+			data.base = READ_LE_UINT32(pe + 52) + READ_LE_UINT32(section + 12);
+			data.size = MIN(READ_LE_UINT32(section + 8), READ_LE_UINT32(section + 16));
+			break;
+		}
+	}
+	if (!data.bytes)
+		return false;
+
+	Common::Array<Room> loaded;
+	struct Span { uint32 begin, end; };
+	Common::Array<Span> spans;
+	for (uint row = 0; row < 9; ++row) {
+		const byte *outer = data.at(0x44c4a0 + row * 36, 12);
+		if (!outer)
+			return false;
+		const int16 count = READ_LE_INT16(outer + 4);
+		const byte *pointers = count >= 0 ? data.at(READ_LE_UINT32(outer + 8), count * 4) : nullptr;
+		if (!pointers)
+			return false;
+		for (int i = 0; i < count; ++i) {
+			const byte *record = data.at(READ_LE_UINT32(pointers + i * 4), 8);
+			if (!record)
+				return false;
+			const uint32 start = READ_LE_UINT32(record + 4);
+			WordStream stream(data, start);
+			Room room;
+			room.group = READ_LE_INT16(outer);
+			room.key = READ_LE_INT16(record);
+			if (!readNodes(stream, room))
+				return false;
+			for (const Span &existing : spans)
+				if (start < existing.end && existing.begin < stream.address &&
+				    (start != existing.begin || stream.address != existing.end))
+					return false;
+			spans.push_back(Span{start, stream.address});
+			loaded.push_back(Common::move(room));
+		}
+	}
+	rooms.swap(loaded);
+	return true;
+}
+
+void ScriptState::setInput(Input input, bool pressed) {
+	_inputs[static_cast<uint>(input)] = pressed;
+}
+
+void ScriptState::setCombinedState(byte first, uint16 second) {
+	_combinedState = first | second;
+}
+
+int16 ScriptState::flag(uint index) const {
+	assert(index < ARRAYSIZE(_flags));
+	const byte value = _flags[index];
+	return value < 128 ? value : int16(value) - 256;
+}
+
+bool ScriptState::testCondition(int16 word, bool &result) {
+	if (!word)
+		return false;
+	const uint magnitude = word < 0 ? -int(word) : word;
+	const uint index = magnitude & 0x7ff;
+	if (index >= 17 && index <= 21)
+		_flags[index] = _inputs[index - 17];
+	else if (index == 27)
+		_flags[index] = _combinedState;
+	const uint comparison = (magnitude & 0x7fff) >> 11;
+	const int16 value = flag(index);
+	const bool matches = comparison ? value == int(comparison) - 1 : value != 0;
+	result = matches != (word < 0);
+	return true;
+}
+
+namespace {
+
+bool validFlag(int index) {
+	return index >= 0 && index < 2048;
+}
+
+bool validWriteFlag(int index) {
+	return index > 0 && validFlag(index);
+}
+
+} // namespace
+
+ScriptState::ActionResult ScriptState::execute(const Action &action) {
+	const uint code = action.code();
+	if (code < 20 || (code > 31 && code != 34 && (code < 45 || code > 53)))
+		return ActionResult::kUnsupported;
+
+	const int a = action.words[0], b = action.words[1], c = action.words[2];
+	const uint expected = code == 31 ? 3 :
+	                      (code == 21 || code == 27 || code == 29 || code == 34 || code == 45) ? 1 : 2;
+	if (action.arity() != expected)
+		return ActionResult::kInvalid;
+
+	if (code >= 45 && code <= 47) {
+		bool first;
+		if (!testCondition(a, first))
+			return ActionResult::kInvalid;
+		if (code == 45 || (code == 46 && !first) || (code == 47 && first))
+			return first ? ActionResult::kContinue : ActionResult::kReturn;
+		bool second;
+		if (!testCondition(b, second))
+			return ActionResult::kInvalid;
+		return second ? ActionResult::kContinue : ActionResult::kReturn;
+	}
+
+	if (code >= 48) {
+		if (!validFlag(a) || ((code == 50 || code == 51) && !validFlag(b)))
+			return ActionResult::kInvalid;
+		const int value = flag(a);
+		const bool passes = code == 48 ? value == b :
+		                    code == 49 ? value != b :
+		                    code == 50 ? value == flag(b) :
+		                    code == 51 ? value != flag(b) :
+		                    code == 52 ? value >= b : value <= b;
+		return passes ? ActionResult::kContinue : ActionResult::kReturn;
+	}
+
+	switch (code) {
+	case 20:
+	case 21:
+	case 27:
+	case 28:
+	case 29:
+	case 34:
+		if (!validWriteFlag(a))
+			return ActionResult::kInvalid;
+		if (code == 20)
+			_flags[a] = b;
+		else if (code == 21)
+			_flags[a] = !_flags[a];
+		else if (code == 27)
+			++_flags[a];
+		else if (code == 28) {
+			if (flag(a) + 1 <= b)
+				++_flags[a];
+		} else if (code == 29)
+			--_flags[a];
+		else {
+			const int next = flag(a) + 1;
+			_flags[a] = next == 10 ? 1 : next;
+		}
+		break;
+	case 22:
+	case 23:
+	case 24:
+	case 25:
+	case 26:
+		if (!validWriteFlag(b) || (code != 24 && !validFlag(a)) || (code == 26 && !validWriteFlag(a)))
+			return ActionResult::kInvalid;
+		if (code == 22)
+			_flags[b] = _flags[a];
+		else if (code == 23)
+			_flags[b] |= _flags[a];
+		else if (code == 24)
+			_flags[b] |= byte(a);
+		else if (code == 25)
+			_flags[b] &= _flags[a];
+		else
+			SWAP(_flags[a], _flags[b]);
+		break;
+	case 30:
+		if (b > 0) {
+			if (!validWriteFlag(a) || !validWriteFlag(a + b - 1))
+				return ActionResult::kInvalid;
+			memset(_flags + a, 0, b);
+		}
+		break;
+	case 31:
+		if (c > 0) {
+			if (!validFlag(a) || !validFlag(a + c - 1) || !validWriteFlag(b) || !validWriteFlag(b + c - 1))
+				return ActionResult::kInvalid;
+			for (int i = 0; i < c; ++i)
+				_flags[b + i] = _flags[a + i];
+		}
+		break;
+	}
+
+	return ActionResult::kContinue;
+}
+
+ScriptState::ActionResult ScriptState::runEntryRules(const Node &node, uint &failedOpcode) {
+	for (const Rule &rule : node.rules) {
+		bool enabled;
+		if (!testCondition(rule.condition, enabled))
+			return ActionResult::kInvalid;
+		if (!enabled)
+			continue;
+		for (const Action &action : rule.actions) {
+			const ActionResult result = execute(action);
+			if (result == ActionResult::kReturn)
+				break;
+			if (result != ActionResult::kContinue) {
+				failedOpcode = action.code();
+				return result;
+			}
+		}
+	}
+	return ActionResult::kContinue;
+}
+
+} // namespace Journeyman3

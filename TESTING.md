@@ -24,4 +24,23 @@ py -3 -c "import sys, runpy; sys.argv[0]='tests/compare_native_conditions.py'; r
 
 L'emulatore legge il campione GOG, carica la routine di confronto, la tabella di salti e le sei piccole routine delle variabili calcolate. Sono stati superati 1.241.517 confronti ordinari e 4.608 calcolati. I test calcolati usano una tabella sintetica al posto della risposta Windows e due campi di stato sintetici. La suite standard include cinque test aggiuntivi per il valutatore, per un totale di 14.
 
-Nessun percorso di gameplay e nessuna build ScummVM verificati.
+### Build ScummVM su Windows
+
+Checkout ScummVM `93e4d4f1c214a08fc50dc4847b918e7e63d531c1`. Copiare `engines/journeyman3` nella directory `engines` del checkout di prova. Da MSYS2 in modalità MINGW64, in una directory di build accanto a `scummvm`:
+
+```bash
+CXX=g++ ../scummvm/configure --host=x86_64-w64-mingw32 --disable-all-engines \
+  --enable-engine=journeyman3 --disable-detection-full --with-jpeg-prefix="$JPEG_PREFIX" --enable-debug
+make -j 8 AR="ar cr" RANLIB=ranlib STRIP=strip WINDRES=windres
+```
+
+Per Release, configurare una seconda directory con `--disable-debug --enable-release-mode` al posto di `--enable-debug`. `JPEG_PREFIX` indica una directory con `include/jpeglib.h` e `lib/libjpeg.a` per MinGW64. Il collaudo ha usato GCC 16.2, SDL2 2.32.10 e libjpeg-turbo 3.2.0.
+
+Test in PowerShell 7.7:
+
+```powershell
+./tests/test_scummvm.ps1 -ScummVM 'work/build-debug/scummvm.exe' -GameData 'C:\Program Files (x86)\GOG Galaxy\Games\Journeyman Project 3' -DllDirectory 'C:\msys64\mingw64\bin'
+./tests/test_scummvm.ps1 -ScummVM 'work/build-release/scummvm.exe' -GameData 'C:\Program Files (x86)\GOG Galaxy\Games\Journeyman Project 3' -DllDirectory 'C:\msys64\mingw64\bin'
+```
+
+Entrambe le configurazioni superano la rilevazione, la creazione del target launcher, l'avvio del target attraverso la configurazione generata e il collaudo dei decoder e dell'interprete. Il rapporto atteso comprende 25 stanze, 626 nodi, 868 regole, 1.713 interazioni, 4.832 azioni, 377 BMP e 873 JPEG. La configurazione e i log vengono scritti esclusivamente nella directory temporanea. Nessun percorso di gameplay è stato verificato.

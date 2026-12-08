@@ -30,6 +30,10 @@ L'ingresso del dispatcher a `0x40a630` calcola un indice dal byte basso dell'int
 
 Le immagini JPEG comprendono 442 file membro da 1536 × 768 e 281 risoluzioni distinte in totale. Il rapporto 2:1, da solo, non identifica la proiezione.
 
+Il modulo C++ esegue le azioni 20–31, 34 e 45–53. Le prime modificano byte di stato con scritture, operazioni bit a bit e conteggio. Le seconde possono terminare la lista corrente senza interrompere le regole successive del nodo. L'originale copia gli intervalli del comando 31 in avanti nell'ordine degli indirizzi, quindi le copie sovrapposte possono propagare il valore appena scritto. I campi di interazione spaziali sono conservati come parole opache e il dispatcher segnala le azioni sconosciute. Riferimenti a VA `0x40a931`–`0x40ab2e`, `0x40ab88`, `0x40acf5`–`0x40ae36` e `0x409af0` nell'eseguibile verificato.
+
+`graph.arc` contiene 340 BMP a 24 bit e 37 BMP a 1 bit, tutte con DIB da 40 byte e compressione zero. Le monocromatiche misurano 460 × 460. La variante usa una palette di due voci BGR0 e righe di bit più significativo per primo con allineamento a 4 byte. Il lettore locale conserva i due indici cromatici sulla superficie CLUT8.
+
 ## Media
 
 FFprobe 9.0.2 identifica Cinepak `cvid` come codec video osservato e `raw `, `twos` e `ima4` come tag audio dei MOV analizzabili. Tutti gli AIFF contengono PCM firmato a 8 o 16 bit. L'analisi di `data/TD/TDwalk.mov` trova un atomo `mdat` fino a EOF. La provenienza dei metadati di riproduzione resta da stabilire.

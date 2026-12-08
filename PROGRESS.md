@@ -1,6 +1,6 @@
 # Stato del progetto
 
-**INCOMPLETO.** Non esiste un motore ScummVM avviabile in questo repository. Il primo ciclo consegna un lettore diagnostico dei dati originali e individua dati di navigazione e condizioni incorporate in `Legacy.exe`.
+**INCOMPLETO.** Il modulo sperimentale si compila, riconosce l’edizione GOG e si avvia in modalità di collaudo. Il normale avvio della partita resta da implementare.
 
 - Verificata in sola lettura l'installazione GOG inglese 1207659009. Contiene 942 file per 4.157.994.167 byte.
 - Letti e convalidati 25 indici ARC, con 873 membri JPEG e 377 membri BMP. Un controllo separato ha decodificato tutte le immagini in memoria con Pillow 11.3.0.
@@ -8,6 +8,8 @@
 - Verificata la struttura di 25 flussi di nodo direttamente in `Legacy.exe`. Letti 626 record di nodo e 4.832 intestazioni di azione. Gli effetti delle azioni restano da implementare.
 - Superati 14 test sintetici. Il confronto con la routine x86 originale ha verificato 1.241.517 casi per le condizioni ordinarie e 4.608 per le sei variabili calcolate. L'adattatore attende ancora il collegamento allo stato e agli input ScummVM.
 - I confronti binari di CD-ROM, DVD e altre lingue restano da eseguire su esemplari disponibili.
-- Zero percorsi di gioco verificati. Launcher, rendering panoramico, gameplay, salvataggi e build ScummVM non sono ancora implementati.
+- Build ScummVM Windows x64 Debug e Release verificate. In entrambe ScummVM rileva e aggiunge il gioco alla configurazione del launcher, avvia il target di collaudo, legge i 25 flussi e decodifica 1.250 immagini direttamente dall’installazione GOG. Il test copre anche 22 opcode di modifica delle variabili e controllo di flusso su dati sintetici.
+- Il decoder BMP condiviso non gestisce i 37 membri a 1 bit per pixel. Il modulo li decodifica con un lettore locale. Il collaudo usa i decoder comuni per le altre 340 BMP e per tutte le 873 JPEG.
+- Zero percorsi di gioco verificati. Il renderer panoramico, la riproduzione sincronizzata, la maggior parte degli opcode, la progressione e i salvataggi restano da implementare.
 
 L'ultimo checkpoint verificato si identifica con `git log -1 --oneline` nel checkout pulito. La corrispondenza col remoto si verifica con `git rev-parse HEAD` e `git ls-remote origin refs/heads/main`.

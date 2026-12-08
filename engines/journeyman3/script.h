@@ -1,0 +1,71 @@
+/* ScummVM - Graphic Adventure Engine
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#ifndef JOURNEYMAN3_SCRIPT_H
+#define JOURNEYMAN3_SCRIPT_H
+
+#include "common/array.h"
+#include "common/scummsys.h"
+
+namespace Common {
+class SeekableReadStream;
+}
+
+namespace Journeyman3 {
+
+struct Action {
+	uint16 header;
+	int16 words[15];
+
+	uint code() const { return header & 0xff; }
+	uint arity() const { return (header >> 8) & 0xf; }
+};
+
+struct Rule {
+	int16 condition;
+	Common::Array<Action> actions;
+};
+
+struct Interaction {
+	int16 selector;
+	Common::Array<int16> spatialWords;
+	Common::Array<Action> actions;
+};
+
+struct Node {
+	Common::Array<int16> keys;
+	Common::Array<Rule> rules;
+	Common::Array<Interaction> interactions;
+};
+
+struct Room {
+	int16 group;
+	int16 key;
+	Common::Array<Node> nodes;
+};
+
+bool testScriptInterpreter();
+bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms);
+
+class ScriptState {
+public:
+	enum class Input { kCtrl, kAlt, kShift, kLeftMouse, kE };
+	enum class ActionResult { kContinue, kReturn, kUnsupported, kInvalid };
+
+	void setInput(Input input, bool pressed);
+	void setCombinedState(byte first, uint16 second);
+	bool testCondition(int16 word, bool &result);
+	ActionResult execute(const Action &action);
+	ActionResult runEntryRules(const Node &node, uint &failedOpcode);
+	int16 flag(uint index) const;
+
+private:
+	byte _flags[2048] = {};
+	bool _inputs[5] = {};
+	byte _combinedState = 0;
+};
+
+} // namespace Journeyman3
+
+#endif
