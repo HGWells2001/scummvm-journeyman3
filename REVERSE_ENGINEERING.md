@@ -64,6 +64,12 @@ La routine x86 a `0x41ddb0` converte le coordinate della vista in coordinate del
 
 L’azione 1 apre il JPEG originale. L’azione 5 usa i campi ai byte 14 e 16 dell’indice ARC per leggere il numero di fotogrammi affiancati e la frequenza. Gli ultimi due byte della voce restano da identificare. L’azione 13 registra le coordinate e l’intensità dei punti luce e l’azione 32 imposta inclinazione e rotazione. Il primo nodo combina sfondo, quattro sovrapposizioni e quattro punti luce prima di richiedere i pannelli con l’azione 146.
 
+## Pannelli e coordinate delle interazioni
+
+La routine `0x419790` carica nell’atlante dell’interfaccia i membri 30 e 31 di `graph.arc` a (0, 0) e (0, 64). L’azione 146 copia i rettangoli di schermo Y=0–63 e Y=344–479 dalla superficie di composizione. Il motore disegna le due immagini base originali negli stessi rettangoli. Le sovrascritture dinamiche della superficie restano da implementare. L’azione 18 con indice 30 imposta il flag e chiama `EnableMenuItem` per l’identificatore 40008, che la risorsa MENU 101 associa al salvataggio.
+
+La routine `0x411ca0` converte il puntatore in coordinate intere della texture tramite la proiezione inversa. La routine `0x40c6a0` verifica i rettangoli con il limite destro e inferiore escluso e gestisce quelli che attraversano la giunzione orizzontale. Il lettore ScummVM applica questa trasformazione nel rettangolo panoramico.
+
 ## Confronto ScummVM
 
 Upstream ispezionato alla revisione `93e4d4f1c214a08fc50dc4847b918e7e63d531c1`. I moduli `pegasus` e `buried` sono dedicati ai giochi precedenti. `myst3` è un riferimento per panorama, gestione dei renderer e JPEG. Le classi comuni JPEG/BMP, QuickTime, Cinepak e AIFF sono candidate al riuso. La presenza dei decoder upstream non dimostra l'integrazione con i file GOG.

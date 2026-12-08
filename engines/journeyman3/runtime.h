@@ -74,6 +74,7 @@ private:
 	bool waitForInputOrTime(uint32 millis, bool waitForMouseRelease);
 	void present();
 	void presentPanorama();
+	bool loadInterfacePanels();
 
 	const Common::FSNode _root;
 	OSystem &_system;
@@ -99,6 +100,8 @@ private:
 	uint32 _panoramaStart = 0;
 	Graphics::ManagedSurface _panorama;
 	Graphics::ManagedSurface _panoramaView;
+	Graphics::ManagedSurface _topPanel;
+	Graphics::ManagedSurface _bottomPanel;
 	Common::Array<AmbientCue> _ambientPlan;
 	AmbientTrack _ambientTracks[2];
 	Common::Point _mouse;

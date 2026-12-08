@@ -29,6 +29,19 @@ const int kScreenWidth = 640;
 const int kScreenHeight = 480;
 const int kViewportTop = 64;
 const int kViewportHeight = 280;
+const int kViewportBottom = kViewportTop + kViewportHeight;
+
+bool loadGraphBitmap(ImageArchive &archive, Common::SeekableReadStream &file, uint member,
+                     const Graphics::PixelFormat &format, Graphics::ManagedSurface &image) {
+	Common::ScopedPtr<Common::SeekableReadStream> stream(archive.openMember(file, member));
+	Image::BitmapDecoder decoder;
+	if (!stream || !decoder.loadStream(*stream) || !decoder.getSurface())
+		return false;
+	const Graphics::Surface &surface = *decoder.getSurface();
+	image.create(surface.w, surface.h, format);
+	image.blitFrom(surface, &decoder.getPalette());
+	return true;
+}
 
 void initGameScreen() {
 	const Graphics::PixelFormat format(2, 5, 6, 5, 0, 11, 5, 0, 0);
@@ -89,6 +102,12 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			return Result::kInvalid;
 		if (_lightCues.size() < 5)
 			_lightCues.push_back(LightCue{a, b, c});
+		return Result::kContinue;
+	case 18:
+		// Native flag 30 controls availability of the Save Game command.
+		if (a != 30)
+			return Result::kUnsupported;
+		state.setFlag(a, 1);
 		return Result::kContinue;
 	case 32:
 		if (action.arity() != 2)
@@ -189,6 +208,15 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			return Result::kUnsupported;
 		_system.fillScreen(_system.getScreenFormat().RGBToColor(0, 0, 0));
 		_system.updateScreen();
+		return Result::kContinue;
+	case 146:
+		if (action.arity())
+			return Result::kInvalid;
+		if (!_panorama.getPixels())
+			return Result::kUnsupported;
+		if (!loadInterfacePanels())
+			return Result::kInvalid;
+		present();
 		return Result::kContinue;
 	case 151:
 	case 152:
@@ -382,6 +410,15 @@ GogRuntime::Result GogRuntime::hover(const Node &node) {
 }
 
 const Interaction *GogRuntime::hitTest(const Node &node) {
+	Common::Point position = _mouse;
+	if (_panorama.getPixels()) {
+		if (!Common::Rect(0, kViewportTop, kScreenWidth, kViewportBottom).contains(position))
+			return nullptr;
+		const PanoramaProjection projection(_panorama.w, _panorama.h,
+		                                    _panoramaView.w, _panoramaView.h, _pitch, _yaw, 90);
+		const ProjectionPoint point = projection.texturePoint(position.x, position.y - kViewportTop);
+		position = Common::Point(int(point.x + 0.5) % _panorama.w, int(point.y + 0.5));
+	}
 	for (const Interaction &interaction : node.interactions) {
 		bool enabled;
 		if (interaction.selector == -1 || !_state.testCondition(interaction.selector, enabled) || !enabled)
@@ -389,7 +426,10 @@ const Interaction *GogRuntime::hitTest(const Node &node) {
 		for (uint index = 0; index + 4 < interaction.spatialWords.size(); index += 4) {
 			const int16 *rect = &interaction.spatialWords[index];
 			const int top = rect[1] >= 1000 ? rect[1] - 1000 : rect[1];
-			if (rect[0] <= _mouse.x && _mouse.x < rect[2] && top <= _mouse.y && _mouse.y < rect[3])
+			int x = position.x;
+			if (_panorama.getPixels() && rect[2] >= _panorama.w && x < rect[0])
+				x += _panorama.w;
+			if (rect[0] <= x && x < rect[2] && top <= position.y && position.y < rect[3])
 				return &interaction;
 		}
 	}
@@ -479,6 +519,27 @@ void GogRuntime::present() {
 	_system.updateScreen();
 }
 
+bool GogRuntime::loadInterfacePanels() {
+	if (_topPanel.getPixels())
+		return true;
+	Common::File file;
+	ImageArchive archive;
+	if (!file.open(_root.getChild("graph.arc")) || !archive.readIndex(file, ImageKind::kBitmap))
+		return false;
+
+	// Legacy.exe composes these archive members into the interface backing surface at 0x419790.
+	Graphics::ManagedSurface top, bottom;
+	const Graphics::PixelFormat format = _system.getScreenFormat();
+	if (!loadGraphBitmap(archive, file, 30, format, top) ||
+	    !loadGraphBitmap(archive, file, 31, format, bottom) ||
+	    top.w != kScreenWidth || top.h != kViewportTop ||
+	    bottom.w != kScreenWidth || bottom.h != kScreenHeight - kViewportBottom)
+		return false;
+	_topPanel = Common::move(top);
+	_bottomPanel = Common::move(bottom);
+	return true;
+}
+
 void GogRuntime::presentPanorama() {
 	Graphics::ManagedSurface source;
 	source.copyFrom(_panorama);
@@ -517,6 +578,11 @@ void GogRuntime::presentPanorama() {
 	projection.render(source, _panoramaView, brightness);
 	_system.copyRectToScreen(_panoramaView.getPixels(), _panoramaView.pitch, 0, kViewportTop,
 	                         _panoramaView.w, _panoramaView.h);
+	if (_topPanel.getPixels()) {
+		_system.copyRectToScreen(_topPanel.getPixels(), _topPanel.pitch, 0, 0, _topPanel.w, _topPanel.h);
+		_system.copyRectToScreen(_bottomPanel.getPixels(), _bottomPanel.pitch, 0, kViewportBottom,
+		                         _bottomPanel.w, _bottomPanel.h);
+	}
 	_system.updateScreen();
 }
 
@@ -552,17 +618,11 @@ GogRuntime::Result GogRuntime::playNarrative(const Action &action) {
 			continue;
 		if (!graph.isOpen() && (!graph.open(_root.getChild("graph.arc")) || !archive.readIndex(graph, ImageKind::kBitmap)))
 			return Result::kInvalid;
-		Common::ScopedPtr<Common::SeekableReadStream> stream(archive.openMember(graph, 307 + cue.bitmap));
-		Image::BitmapDecoder decoder;
-		if (!stream || !decoder.loadStream(*stream) || !decoder.getSurface())
-			return Result::kInvalid;
-		const Graphics::Surface &surface = *decoder.getSurface();
-		if (surface.w != 396 || surface.h != 28)
-			return Result::kInvalid;
 		MovieCaption caption;
 		caption.cue = cue;
-		caption.image.create(surface.w, surface.h, _system.getScreenFormat());
-		caption.image.blitFrom(surface);
+		if (!loadGraphBitmap(archive, graph, 307 + cue.bitmap, _system.getScreenFormat(), caption.image) ||
+		    caption.image.w != 396 || caption.image.h != 28)
+			return Result::kInvalid;
 		captions.push_back(Common::move(caption));
 	}
 
@@ -643,9 +703,40 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 		const Result selection = dispatchInteraction(*first);
 		debug("Journeyman 3 menu check: cue 1081, hover 3, scene %d/%d/%d, pending action %u",
 		      _room->group, _room->key, _node, _unsupported);
-		if (selection == Result::kUnsupported && _node == 1 && _unsupported == 146 &&
+		if (selection == Result::kContinue && _node == 1 && !_unsupported &&
 		    _panorama.w == 1536 && _panorama.h == 768 && _overlays.size() == 4 &&
-		    _lightCues.size() == 4 && _pitch == 20 && _yaw == 92) {
+		    _lightCues.size() == 4 && _pitch == 20 && _yaw == 92 && _state.flag(30) == 1 &&
+		    _inputLocks == 0 && _topPanel.w == kScreenWidth && _bottomPanel.w == kScreenWidth) {
+			const Graphics::Surface *screen = _system.lockScreen();
+			const bool composited = screen &&
+				memcmp(screen->getBasePtr(0, 32), _topPanel.getBasePtr(0, 32), kScreenWidth * 2) == 0 &&
+				memcmp(screen->getBasePtr(0, kViewportBottom + 32), _bottomPanel.getBasePtr(0, 32),
+				       kScreenWidth * 2) == 0;
+			if (screen)
+				_system.unlockScreen();
+			if (!composited)
+				return Common::Error(Common::kReadingFailed, "Panorama panels");
+			const Node &panorama = *findNode(*_room, _node);
+			const Interaction *hotspot = nullptr;
+			for (const Interaction &interaction : panorama.interactions) {
+				if (interaction.spatialWords.size() == 5) {
+					hotspot = &interaction;
+					break;
+				}
+			}
+			if (!hotspot)
+				return Common::Error(Common::kReadingFailed, "Panorama hotspot missing");
+			const int16 *bounds = &hotspot->spatialWords[0];
+			const double u = (bounds[0] + bounds[2]) / 2.0;
+			const double previousYaw = _yaw;
+			_yaw = 90 + 360 * (u / _panorama.w - 0.5);
+			_mouse = Common::Point(_panoramaView.w / 2, _panoramaView.h / 2 + kViewportTop);
+			const bool inside = hitTest(panorama) == hotspot;
+			_yaw = previousYaw;
+			_mouse.y = kViewportTop - 1;
+			if (!inside || hitTest(panorama))
+				return Common::Error(Common::kReadingFailed, "Panorama hotspot");
+			debug("Journeyman 3 interface check: original upper and lower panels, save flag, projected hotspot");
 			const uint16 before = _panoramaView.getPixel(320, 140);
 			_yaw += 180;
 			presentPanorama();
