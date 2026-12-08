@@ -22,6 +22,6 @@ Precondizione facoltativa per il confronto: Python con `pefile==2024.8.26` e `un
 py -3 -c "import sys, runpy; sys.argv[0]='tests/compare_native_conditions.py'; runpy.run_path(sys.argv[0],run_name='__main__')" 'C:\Program Files (x86)\GOG Galaxy\Games\Journeyman Project 3\Legacy.exe'
 ```
 
-L'emulatore legge il campione GOG, carica soltanto la routine di confronto e la tabella di salti in memoria e prepara uno stato sintetico. Sono stati superati 1.241.517 confronti, con 65.343 parole di condizione per ciascuno di 19 valori. I sei identificatori con callback native sono esclusi. La suite standard include quattro test aggiuntivi per il valutatore, per un totale di 13.
+L'emulatore legge il campione GOG, carica la routine di confronto, la tabella di salti e le sei piccole routine delle variabili calcolate. Sono stati superati 1.241.517 confronti ordinari e 4.608 calcolati. I test calcolati usano una tabella sintetica al posto della risposta Windows e due campi di stato sintetici. La suite standard include cinque test aggiuntivi per il valutatore, per un totale di 14.
 
 Nessun percorso di gameplay e nessuna build ScummVM verificati.

@@ -16,3 +16,17 @@ def evaluate_condition(word: int, read_flag: Callable[[int], int]) -> bool:
     comparison = (magnitude & 0x7FFF) >> 11
     matches = value != 0 if comparison == 0 else value == comparison - 1
     return matches != (word < 0)
+
+
+_COMPUTED_KEYS = {17: "ctrl", 18: "alt", 19: "shift", 20: "left_mouse", 21: "e"}
+
+
+def read_condition_flag(index, read_stored_flag, is_pressed, read_combined_state):
+    """Resolve live flags with host input and the two original state fields."""
+    key = _COMPUTED_KEYS.get(index)
+    if key is not None:
+        return int(is_pressed(key))
+    if index == 27:
+        first, second = read_combined_state()
+        return ((first | second) + 128) % 256 - 128
+    return read_stored_flag(index)
