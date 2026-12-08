@@ -243,6 +243,17 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 		const int16 group = READ_LE_INT16(outer);
 		positions.push_back(TimePosition{group, READ_LE_INT16(outer + 16), READ_LE_INT16(outer + 18),
 			READ_LE_FLOAT32(outer + 20), READ_LE_FLOAT32(outer + 24), READ_LE_INT16(outer + 28)});
+		const int16 disc = READ_LE_INT16(outer + 2);
+		if (disc < 0 || disc > 4)
+			return false;
+		Common::String dialogueDirectory;
+		if (disc) {
+			const byte *entry = data.at(0x44c5e4 + 4 * disc, 4);
+			const byte *name = entry ? data.at(READ_LE_UINT32(entry), 9) : nullptr;
+			if (!name || name[8] != 0 || memcmp(name + 1, "_sounds", 7) != 0)
+				return false;
+			dialogueDirectory = reinterpret_cast<const char *>(name);
+		}
 		const int16 count = READ_LE_INT16(outer + 4);
 		const byte *pointers = count >= 0 ? data.at(READ_LE_UINT32(outer + 8), count * 4) : nullptr;
 		if (!pointers)
@@ -255,6 +266,7 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 			WordStream stream(data, start);
 			Room room;
 			room.group = group;
+			room.dialogueDirectory = dialogueDirectory;
 			room.key = READ_LE_INT16(record);
 			room.archiveTag[0] = record[2];
 			room.archiveTag[1] = record[3];

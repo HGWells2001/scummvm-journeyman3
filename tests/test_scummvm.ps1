@@ -87,7 +87,7 @@ if (!$media.Contains($mediaReport) -or $media.Contains('Unknown Cinepak chunk ID
 $media"
 }
 Write-Output $mediaReport
-$startup = Invoke-ScummVM -TimeoutMs 120000 -Arguments @(
+$startup = Invoke-ScummVM -TimeoutMs 360000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value
 )
@@ -148,7 +148,17 @@ foreach ($report in @(
     'Journeyman 3 arrival check: scene 11/1/9, ambient cue 1024, sway and navigation hotspot',
     'Journeyman 3 action 68: AS, segments 9-10, range 400-476, 77/77 frames, scene 11/1/7',
     'Journeyman 3 action 64: ASanim.mov, segment 1006, range 711-785, 75/75 frames, skipped=0',
-    'Journeyman 3 walk check: scene 11/1/207, pitch 2.4, yaw 107.8'
+    'Journeyman 3 walk check: scene 11/1/207, pitch 2.4, yaw 107.8',
+    'Journeyman 3 action 66: ASanim.mov, segment 1007, range 786-868, 83/83 frames, skipped=0',
+    'Journeyman 3 action 90: ASanim.mov, segment 1012, range 981-1063, 83/83 frames, skipped=0',
+    'Journeyman 3 action 64: ASanim.mov, segment 1013, range 1064-1145, 82/82 frames, skipped=0',
+    'Journeyman 3 speech: cue 1115, directory D_sounds, clip ASS01.aif',
+    'Journeyman 3 Arthur video: Art0.mov, 232/232 frames, skipped=0',
+    'Journeyman 3 Arthur video: Art1.mov, 876/876 frames, skipped=0',
+    'Journeyman 3 speech: cue 1116, directory D_sounds, clip ASS03L1.aif',
+    'Journeyman 3 speech: cue 1117, directory D_sounds, clip ASS03L2.aif',
+    'Journeyman 3 speech: cue 1118, directory D_sounds, clip ASS03L3.aif',
+    'Journeyman 3 conversation check: four dialogue cues, Arthur activated, scene 11/1/7'
 )) {
     if (!$startup.Contains($report)) {
         throw "ScummVM did not complete the first time jump and walk. Log directory: $scratch`n$startup"

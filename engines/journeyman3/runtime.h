@@ -13,6 +13,10 @@
 
 class OSystem;
 
+namespace Audio {
+class RewindableAudioStream;
+}
+
 namespace Common {
 struct Event;
 }
@@ -66,7 +70,12 @@ private:
 	Result loadImage(const Action &action);
 	Result collectItem(int16 item, bool showPickup);
 	Common::String soundFilename(int16 key) const;
+	Audio::RewindableAudioStream *openSound(const Common::FSNode &directory, int16 key, bool lowerCase) const;
 	bool playEffect(int16 key);
+	Result startSpeech(int16 key);
+	void refreshSpeechState();
+	Result waitForCondition(int16 condition);
+	Result playArthurMovie(int16 clip);
 	Result showTimeBanner();
 	Result jumpToTimeZone(int16 slot);
 	Result playLogo(const Action &action);
@@ -76,7 +85,8 @@ private:
 	Result alignForMovie(const MovieSegment &segment);
 	Result enterMovieDestination(const MovieSegment &segment, uint index);
 	Result playMovieRange(const Room &room, const MovieSegment &first,
-	                      const MovieSegment &last, MoviePlayback &playback);
+	                      const MovieSegment &last, MoviePlayback &playback,
+	                      Graphics::ManagedSurface *lastFrame = nullptr);
 	Result setAmbience(int level, uint32 duration);
 	Result selectAmbience(int16 key);
 	void updateAmbience();
@@ -87,11 +97,14 @@ private:
 	Result handleInput(const Node &node, const Common::Event &event);
 	Result verifyPanoramaPickup(const Node &node, const Interaction &hotspot);
 	Result verifyFirstTimeJump(const Node &departure);
+	Result verifyArthurConversation();
 	const Interaction *hitTest(const Node &node);
 	Common::Error runMenu();
 	void trackInput(const Common::Event &event);
 	bool waitForInputOrTime(uint32 millis, bool waitForMouseRelease);
+	bool hasViewport() const;
 	void present();
+	void drawInterfacePanels();
 	void presentPanorama();
 	PanoramaProjection panoramaProjection() const;
 	bool loadInterfacePanels();
@@ -135,6 +148,8 @@ private:
 	AmbientTrack _ambientTracks[2];
 	Common::Point _mouse;
 	Audio::SoundHandle _effectSound;
+	Audio::SoundHandle _speechSound;
+	int16 _speechKey = 0;
 	bool _mouseDown = false;
 	bool _panning = false;
 	bool _timePanelHeld = false;
@@ -142,6 +157,7 @@ private:
 	bool _selectingAmbience = false;
 	bool _unpacedNarrative = false;
 	Graphics::ManagedSurface _background;
+	bool _backgroundInViewport = false;
 };
 
 } // namespace Journeyman3

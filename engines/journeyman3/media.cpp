@@ -182,7 +182,7 @@ bool drawCaption(OSystem &system, const Common::Array<MovieCaption> &captions, i
 Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayback &playback,
                         const MoviePresentation &presentation) {
 	Common::ScopedPtr<Common::SeekableReadStream> file(node.createReadStream());
-	if (!file || presentation.top >= system.getHeight())
+	if (!file || presentation.left >= system.getWidth() || presentation.top >= system.getHeight())
 		return invalidMedia(node);
 	Video::QuickTimeDecoder movie;
 	if (!movie.loadStream(file.release()) || !movie.getFrameCount())
@@ -243,10 +243,13 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 				return invalidMedia(node);
 			frame = converted;
 		}
-		const int width = MIN<int>(system.getWidth(), frame->w);
+		if (presentation.lastFrameImage)
+			presentation.lastFrameImage->copyFrom(*frame);
+		const int left = MAX<int>(presentation.left, 0);
+		const int width = MIN<int>(system.getWidth() - left, frame->w);
 		const int top = MAX<int>(presentation.top, 0);
 		const int height = MIN<int>(system.getHeight() - top, frame->h);
-		const int x = (system.getWidth() - width) / 2;
+		const int x = presentation.left < 0 ? (system.getWidth() - width) / 2 : left;
 		const int y = presentation.top < 0 ? (system.getHeight() - height) / 2 : presentation.top;
 		system.copyRectToScreen(frame->getBasePtr((frame->w - width) / 2, (frame->h - height) / 2),
 		                        frame->pitch, x, y, width, height);

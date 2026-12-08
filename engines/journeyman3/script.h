@@ -85,6 +85,7 @@ struct Room {
 	int16 group;
 	int16 key;
 	char archiveTag[3];
+	Common::String dialogueDirectory;
 	Common::Array<Node> nodes;
 	Common::Array<AmbientEntry> ambience;
 	Common::Array<MovieSegment> movieSegments;

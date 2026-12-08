@@ -76,6 +76,12 @@ L’azione 68 seleziona il record iniziale con `0x40c380` e passa un conteggio d
 
 L’azione 64 riproduce un singolo spezzone e sceglie, dal segno della rotazione finale, se entrare nel nodo prima o dopo la riproduzione. Nel percorso iniziale, l’interazione del nodo 11/1/9 esegue i record 9 e 10, fino a 11/1/7. La regola automatica del nodo riproduce il record 1006 e porta a 11/1/207. Gli arresti condizionali di `0x4095b0` durante le sequenze più lunghe restano da integrare.
 
+## Prima conversazione e Arthur
+
+L’azione 3 seleziona la modalità di immagine piana nel riquadro a Y=64. Nella scena 11/1/107 il JPEG originale misura 640 × 280. L’azione 129 seleziona una voce nella tabella delle risorse e imposta il relativo flag. La routine `0x409390` ricava la sottocartella audio dal campo +2 del record dell’epoca e dalla tabella a `0x44c5e4`. `0x416990` combina il byte di attività della voce con la parola a `0x4e31ec`. Il runtime collega l’attività del mixer alla condizione 27 e l’azione 85 attende che la condizione diventi falsa. Il secondo operando nativo resta da integrare.
+
+L’azione 162 apre il filmato `ArtN.mov` in `data/QT` e lo colloca a (494, 360), come `0x40f4e0`. L’indice zero abilita il flag 47. Nel dialogo iniziale questo passaggio segue la voce 1115 e precede le voci 1116, 1117 e 1118. L’azione 90 mantiene l’ultimo fotogramma nella vista piana mentre lo script attende la fine della battuta. Restano da integrare le indicazioni dinamiche di Arthur fuori da questa sequenza.
+
 ## Prima destinazione temporale
 
 L’azione 156 blocca la visualizzazione del pannello superiore. La routine `0x418c50` seleziona il riquadro a partire dall’epoca. Nell’epoca 2 o 3 il riquadro proviene dal membro 110 di `graph.arc` e viene copiato a (128, 40). La routine `0x418700` imposta il flag 37 quando il puntatore lascia il pannello dopo averlo premuto. Lo script usa quel flag per completare la partenza. L’azione 44 rimuove l’oggetto dall’inventario. Il flag di acquisizione resta disponibile per gli script.
