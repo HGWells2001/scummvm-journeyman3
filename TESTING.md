@@ -14,4 +14,14 @@ Sul campione GOG sono stati letti 25 archivi e convalidati 1.250 intervalli. Tut
 
 Tre test aggiuntivi coprono chiavi di nodo raggruppate, azioni di lunghezza variabile, flussi troncati ed eseguibili con digest diverso. Il controllo GOG dei flussi produce 25 stream, 626 record di nodo, 868 condizioni, 1.713 voci di interazione e 4.832 intestazioni di azione. Il codice di uscita 2 del controllo indica un errore di lettura, di formato o di identificazione.
 
+### Confronto con il codice x86
+
+Precondizione facoltativa per il confronto: Python con `pefile==2024.8.26` e `unicorn==2.1.4`, disponibili ad esempio in un ambiente virtuale. Comando dalla radice del progetto:
+
+```powershell
+py -3 -c "import sys, runpy; sys.argv[0]='tests/compare_native_conditions.py'; runpy.run_path(sys.argv[0],run_name='__main__')" 'C:\Program Files (x86)\GOG Galaxy\Games\Journeyman Project 3\Legacy.exe'
+```
+
+L'emulatore legge il campione GOG, carica soltanto la routine di confronto e la tabella di salti in memoria e prepara uno stato sintetico. Sono stati superati 1.241.517 confronti, con 65.343 parole di condizione per ciascuno di 19 valori. I sei identificatori con callback native sono esclusi. La suite standard include quattro test aggiuntivi per il valutatore, per un totale di 13.
+
 Nessun percorso di gameplay e nessuna build ScummVM verificati.

@@ -22,6 +22,14 @@ Il parser apre direttamente `Legacy.exe`, accetta soltanto il digest GOG verific
 
 Il passo avanti delle istruzioni dipende dai bit 8–11 dell'intestazione a 16 bit. Un valore zero termina una lista di azioni. La routine di ricerca del nodo prevede chiavi raggruppate e indicate da un conteggio negativo fra -30 e -1. Questa variante è coperta da una fixture sintetica e non compare nei 25 flussi controllati. Le routine di scansione distinguono due liste per nodo. Nella seconda lista il percorso per il valore -1 evita il blocco di parole di forma spaziale. Gli scorrimenti seguiti sono verificabili in `0x40c3d0`, `0x40c560`, `0x40c5b0`, `0x40c5f0` e `0x40c620`. Evidenze REA per la lunghezza delle azioni `ev_1538854b4cb5f0dd074716046858258539196413b36bd4e33f5cc54bc4d5a528` e per la seconda lista `ev_e19bd1d2678e8e84e26f8a2f77b39d73d8cfc4e763e76ab5325a2ccab47de1db`.
 
+### Condizioni e dispatch
+
+`0x409190` interpreta una parola firmata non nulla. Gli 11 bit bassi del valore assoluto selezionano una variabile a 8 bit firmata. Il campo alto seleziona un test di non zero oppure un confronto per uguaglianza con il campo meno uno. Il segno negativo inverte l'esito. Il caso limite -32768 ricade nel test di non zero prima dell'inversione. L'interfaccia del valutatore richiede al chiamante il valore della variabile. I sei identificatori 17–21 e 27 vengono aggiornati dall'originale tramite le routine `0x411c00`, `0x411c20`, `0x411c40`, `0x411c60`, `0x413f70` e `0x416990`. La loro semantica resta da identificare. Evidenza REA `ev_0d1648a251ff8b9bb7da0930763f9eeee319785ffe8bf65589bae1dc88c3852a`.
+
+L'ingresso del dispatcher a `0x40a630` calcola un indice dal byte basso dell'intestazione meno uno e usa una tabella di salti a `0x40bcd4` per gli indici 0–173. La forma osservata permette di distinguere l'identificatore dell'azione dalla lunghezza degli operandi. L'associazione fra i singoli comandi e i loro effetti resta da verificare. Evidenza REA `ev_e939421ec9cfb2fb6771b2e37abba7e3065e4519e0a611520bae9b535cd1ca15`.
+
+Le immagini JPEG comprendono 442 file membro da 1536 × 768 e 281 risoluzioni distinte in totale. Il rapporto 2:1, da solo, non identifica la proiezione.
+
 ## Media
 
 FFprobe 9.0.2 identifica Cinepak `cvid` come codec video osservato e `raw `, `twos` e `ima4` come tag audio dei MOV analizzabili. Tutti gli AIFF contengono PCM firmato a 8 o 16 bit. L'analisi di `data/TD/TDwalk.mov` trova un atomo `mdat` fino a EOF. La provenienza dei metadati di riproduzione resta da stabilire.

@@ -1,6 +1,6 @@
 # Attività in ordine di dipendenza
 
-1. A partire dai 25 flussi verificati, mappare la semantica delle condizioni e il dispatch delle azioni. Identificare i servizi del runtime richiesti dai comandi e dimostrare ciascun comportamento con test sintetici e confronto con l’originale.
+1. A partire dai 25 flussi verificati, identificare le sei sorgenti native di valori calcolati. Mappare il dispatch delle azioni e i servizi del runtime richiesti dai comandi. Dimostrare ciascun comportamento con test sintetici e confronto con l’originale.
 2. Tracciare i riferimenti da record di nodo a transizioni e dati multimediali. Stabilire come il lettore originale accede a `TDwalk.mov`. Verificare su esemplari CD, DVD e altre lingue prima di dichiarare supporto.
 3. Derivare dal formato i contratti per coordinate, proiezione, hotspot e capacità del runtime. Confrontare con registrazioni dell'eseguibile originale in una copia di prova isolata, mantenendo intatta l'installazione GOG.
 4. Integrare in ScummVM rilevamento, risorse, panorami, input, mixer e decodifica. Verificare Debug, Release e rilevamento dal launcher.

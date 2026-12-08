@@ -7,3 +7,6 @@
 !/tests/test_archive_audit.py
 !/tools/script_audit.py
 !/tests/test_script_audit.py
+!/tools/condition_word.py
+!/tests/test_condition_word.py
+!/tests/compare_native_conditions.py
