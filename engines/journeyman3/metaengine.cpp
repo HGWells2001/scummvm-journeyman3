@@ -15,17 +15,12 @@
 #include "image/jpeg.h"
 #include "journeyman3/archive.h"
 #include "journeyman3/media.h"
+#include "journeyman3/runtime.h"
 #include "journeyman3/script.h"
 
 namespace Journeyman3 {
 
 namespace {
-
-const char *const kNodeDirectories[] = {
-	"AD", "AI", "AL", "AP", "AS", "AT", "AU", "AW",
-	"EA", "ED", "EF", "EP", "ET", "SA", "SB", "SG",
-	"SH", "SK", "SP", "SR", "SS", "ST", "TX"
-};
 
 Common::Error verifyImageArchive(const Common::FSNode &node, ImageKind kind, uint &total) {
 	Common::File file;
@@ -40,6 +35,8 @@ Common::Error verifyImageArchive(const Common::FSNode &node, ImageKind kind, uin
 	Image::ImageDecoder &decoder = kind == ImageKind::kBitmap ?
 	                               static_cast<Image::ImageDecoder &>(bmp) : static_cast<Image::ImageDecoder &>(jpeg);
 	for (uint i = 0; i < archive.count(); ++i) {
+		if (kind == ImageKind::kJpeg && archive.findImage(archive.nodeImage(i)->key) != int(i))
+			return Common::Error(Common::kReadingFailed, "Duplicate JPEG node image ID");
 		Common::ScopedPtr<Common::SeekableReadStream> member(archive.openMember(file, i));
 		bool decoded = false;
 		if (member && kind == ImageKind::kBitmap && member->seek(28) && member->readUint16LE() == 1) {
@@ -72,6 +69,10 @@ public:
 			return Common::Error(Common::kReadingFailed, "Legacy.exe script data");
 
 		const int mode = ConfMan.getInt("boot_param");
+		if (mode == 0 || mode == 3 || mode == 4) {
+			GogRuntime runtime(root, *_system, rooms);
+			return mode == 3 ? runtime.playLogoActions() : runtime.start(mode == 4);
+		}
 		if (mode == 2) {
 			MediaSummary summary;
 			const Common::Error result = verifyGogMedia(root, summary);
@@ -92,14 +93,10 @@ public:
 		Common::Error result = verifyImageArchive(root.getChild("graph.arc"), ImageKind::kBitmap, bmps);
 		if (result.getCode() != Common::kNoError)
 			return result;
-		result = verifyImageArchive(root.getChild("J3data").getChild("TDnodes.arc"), ImageKind::kJpeg, jpegs);
-		if (result.getCode() != Common::kNoError)
-			return result;
-
-		const Common::FSNode data = root.getChild("data");
-		for (const char *directory : kNodeDirectories) {
-			const auto name = Common::String::format("%snodes.arc", directory);
-			result = verifyImageArchive(data.getChild(directory).getChild(name), ImageKind::kJpeg, jpegs);
+		for (const Room &room : rooms) {
+			if (strcmp(room.archiveTag, "XX") == 0)
+				continue;
+			result = verifyImageArchive(gogNodeArchive(root, room.archiveTag), ImageKind::kJpeg, jpegs);
 			if (result.getCode() != Common::kNoError)
 				return result;
 		}

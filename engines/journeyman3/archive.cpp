@@ -4,14 +4,23 @@
 
 #include "journeyman3/archive.h"
 #include "common/endian.h"
+#include "common/fs.h"
 #include "common/substream.h"
 #include "common/util.h"
 #include "graphics/managed_surface.h"
 
 namespace Journeyman3 {
 
+Common::FSNode gogNodeArchive(const Common::FSNode &root, const char *roomTag) {
+	const Common::String name = Common::String::format("%snodes.arc", roomTag);
+	if (strcmp(roomTag, "TD") == 0)
+		return root.getChild("J3data").getChild(name);
+	return root.getChild("data").getChild(roomTag).getChild(name);
+}
+
 bool ImageArchive::readIndex(Common::SeekableReadStream &file, ImageKind kind) {
 	_members.clear();
+	_hasNodeImages = false;
 	const int64 size = file.size();
 	if (size < 4 || size > 0xffffffff || !file.seek(0))
 		return false;
@@ -36,6 +45,15 @@ bool ImageArchive::readIndex(Common::SeekableReadStream &file, ImageKind kind) {
 		if (file.err() || begin != expected || end < uint64(begin) + minPayload || end > uint64(size))
 			return false;
 
+		NodeImage image = {};
+		if (!bitmap) {
+			image.key = file.readSint16LE();
+			image.x = file.readSint16LE();
+			image.y = file.readSint16LE();
+			if (file.err())
+				return false;
+		}
+
 		byte header[6];
 		if (!file.seek(begin) || file.read(header, bitmap ? 6 : 3) != (bitmap ? 6u : 3u))
 			return false;
@@ -49,12 +67,13 @@ bool ImageArchive::readIndex(Common::SeekableReadStream &file, ImageKind kind) {
 		}
 
 		expected = end;
-		members.push_back(Member{begin, expected});
+		members.push_back(Member{begin, expected, image});
 	}
 
 	if (expected != size)
 		return false;
 	_members.swap(members);
+	_hasNodeImages = !bitmap;
 	return true;
 }
 
@@ -63,6 +82,19 @@ Common::SeekableReadStream *ImageArchive::openMember(Common::SeekableReadStream 
 		return nullptr;
 	const Member &member = _members[index];
 	return new Common::SafeSeekableSubReadStream(&file, member.begin, member.end);
+}
+
+const NodeImage *ImageArchive::nodeImage(uint index) const {
+	return _hasNodeImages && index < _members.size() ? &_members[index].image : nullptr;
+}
+
+int ImageArchive::findImage(int16 key) const {
+	if (_hasNodeImages) {
+		for (uint index = 0; index < _members.size(); ++index)
+			if (_members[index].image.key == key)
+				return int(index);
+	}
+	return -1;
 }
 
 bool decodeMonochromeBitmap(Common::SeekableReadStream &file, Graphics::ManagedSurface &surface) {

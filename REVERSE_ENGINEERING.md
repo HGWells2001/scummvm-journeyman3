@@ -7,7 +7,7 @@ GOG 1207659009, inglese. I metadati del launcher identificano `Legacy.exe` come 
 ## Archivi
 
 - `graph.arc` inizia con un contatore unsigned little-endian a 32 bit e un offset assoluto unsigned a 32 bit per membro. Il primo offset segue la tabella. Il membro termina al successivo offset o alla fine del file. Tutti i 377 membri contengono una singola bitmap con lunghezza dichiarata corrispondente al suo intervallo.
-- I 24 `*nodes.arc` iniziano con un contatore unsigned little-endian a 32 bit. Ogni voce occupa 20 byte. I primi due campi unsigned a 32 bit sono offset assoluto e lunghezza. I 12 byte rimanenti sono opachi. I 873 intervalli nel campione sono contigui, dalla fine dell'indice alla fine dell'archivio, e ciascuno contiene un JPEG.
+- I 24 `*nodes.arc` iniziano con un contatore unsigned little-endian a 32 bit. Ogni voce occupa 20 byte. I primi due campi unsigned a 32 bit sono offset assoluto e lunghezza. Seguono identificatore, posizione X e posizione Y a 16 bit. Gli ultimi sei byte restano opachi. I 873 intervalli nel campione sono contigui, dalla fine dell'indice alla fine dell'archivio, e ciascuno contiene un JPEG.
 - La presenza di JPEG nei file dei nodi non stabilisce proiezione, ordine visivo o semantica dei campi restanti. In particolare `graph.arc` contiene bitmap e il nome non costituisce evidenza di un grafo di navigazione.
 
 ## Dati incorporati
@@ -39,6 +39,14 @@ Il modulo C++ esegue le azioni 20–31, 34 e 45–53. Le prime modificano byte d
 FFprobe 9.0.2 identifica Cinepak `cvid` come codec video osservato e `raw `, `twos` e `ima4` come tag audio dei MOV analizzabili. Tutti gli AIFF contengono PCM firmato a 8 o 16 bit. L'analisi di `data/TD/TDwalk.mov` trova un atomo `mdat` fino a EOF. La provenienza dei metadati di riproduzione resta da stabilire. Nel campione la routine a VA `0x40f8e0` sceglie il suffisso `walk.mov` per gli identificatori minori di 1000 e `anim.mov` altrimenti. Le azioni 160 e 161 conducono rispettivamente ai lettori di `RedOrb.mov` e `Presto.mov`. Le istruzioni compaiono nelle regole del gruppo 2, stanza 1, nodo 99. Gli effetti delle azioni che le precedono e la selezione iniziale del nodo da parte dell’applicazione restano da verificare.
 
 Nei primi pacchetti video di 12 dei 93 MOV con video, la lunghezza dichiarata Cinepak coincide con la fine delle strip. Il campione QuickTime aggiunge 10 byte con la firma ASCII `AqNcQsfTup` dopo tale limite. Il decoder comune interpretava la differenza di lunghezza come possibile intestazione Sega e avanzava di due byte prima della prima strip. La patch disattiva quell'avanzamento soltanto in presenza della coda esatta. Il test confronta pixel sintetici con e senza coda e verifica anche la variante con intestazione Sega. Nel collaudo del primo fotogramma sull'intera raccolta scompaiono gli avvisi di chunk sconosciuto. La comparazione pixel per pixel dei filmati originali completi resta da fare.
+
+### Avvio, identificatori degli asset e azioni rapide
+
+Il valore a +2 del record di stanza in `Legacy.exe` è il tag ASCII di due lettere. Il lookup originale a VA `0x404a30` cerca l’identificatore JPEG a +8 in ogni record ARC da 20 byte. I campi a +10 e +12 contengono le coordinate lette dall’azione di registrazione delle sovrapposizioni a VA `0x411f60`. L’archivio della stanza TD nell’edizione GOG si trova in `J3data`. La stanza XX non carica un archivio di immagini perché l’originale ne esclude il tag in `0x408e70`. Gli altri archivi associati ai tag del campione si trovano sotto `data`.
+
+La routine `0x408ca0` azzera lo stato e imposta la variabile 1 a uno e la variabile 44 a -1. Il percorso da `0x41ac20` riparte da 1/1/1 tramite `0x408e70`. ScummVM segue le istruzioni originali attraverso 2/1/99 e 2/1/49 fino a 2/1/50. L’azione 4 carica lo sfondo fisso del menu. L’azione 10 registra dieci immagini associate alle condizioni originali e alle posizioni dell’archivio. L’azione 42 aggiunge un identificatore all’inventario e aggiorna la variabile associata. L’azione 33 usa la ricorrenza originale a VA `0x408e40`. ScummVM usa il proprio orologio monotono come base temporale. Le impostazioni del sistema operativo e le diramazioni dei dialoghi nativi restano da verificare.
+
+Le azioni 160 e 161 aprono i rispettivi MOV direttamente dal disco e visualizzano i fotogrammi al centro della schermata in rapporto nativo. Il rettangolo originale a VA `0x453c00` misura 640 × 480 e `0x410050` centra il rettangolo del filmato. Il tasto Esc è controllato da `0x411c80`. La routine `0x40fc10` imposta la variabile 24 quando il filmato viene saltato. Il collaudo dei due opcode li esegue separatamente dalle condizioni che decidono la loro presenza durante la partita.
 
 ## Confronto ScummVM
 

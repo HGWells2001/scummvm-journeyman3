@@ -170,6 +170,12 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms)
 			Room room;
 			room.group = READ_LE_INT16(outer);
 			room.key = READ_LE_INT16(record);
+			room.archiveTag[0] = record[2];
+			room.archiveTag[1] = record[3];
+			room.archiveTag[2] = 0;
+			if (room.archiveTag[0] < 'A' || room.archiveTag[0] > 'Z' ||
+			    room.archiveTag[1] < 'A' || room.archiveTag[1] > 'Z')
+				return false;
 			if (!readNodes(stream, room))
 				return false;
 			for (const Span &existing : spans)
@@ -182,6 +188,21 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms)
 	}
 	rooms.swap(loaded);
 	return true;
+}
+
+const Room *findRoom(const Common::Array<Room> &rooms, int16 group, int16 room) {
+	for (const Room &entry : rooms)
+		if (entry.group == group && entry.key == room)
+			return &entry;
+	return nullptr;
+}
+
+const Node *findNode(const Room &room, int16 node) {
+	for (const Node &entry : room.nodes)
+		for (int16 key : entry.keys)
+			if (key == node)
+				return &entry;
+	return nullptr;
 }
 
 void ScriptState::setInput(Input input, bool pressed) {
@@ -226,10 +247,25 @@ bool validWriteFlag(int index) {
 
 } // namespace
 
-ScriptState::ActionResult ScriptState::execute(const Action &action) {
+void ScriptState::setFlag(uint index, int16 value) {
+	assert(index < ARRAYSIZE(_flags));
+	_flags[index] = value;
+}
+
+ScriptState::ActionResult ScriptState::execute(const Action &action, Host *host) {
 	const uint code = action.code();
+	if (code == 18 || code == 19) {
+		const int index = action.words[0];
+		if (action.arity() != 1 || !validWriteFlag(index))
+			return ActionResult::kInvalid;
+		if ((code == 18 && (index == 30 || (index == 34 && !flag(34)))) || (code == 19 && index == 43))
+			return host ? host->executeHostAction(action, *this) : ActionResult::kUnsupported;
+		setFlag(index, code == 18);
+		return ActionResult::kContinue;
+	}
+
 	if (code < 20 || (code > 31 && code != 34 && (code < 45 || code > 53)))
-		return ActionResult::kUnsupported;
+		return host ? host->executeHostAction(action, *this) : ActionResult::kUnsupported;
 
 	const int a = action.words[0], b = action.words[1], c = action.words[2];
 	const uint expected = code == 31 ? 3 :
@@ -324,7 +360,8 @@ ScriptState::ActionResult ScriptState::execute(const Action &action) {
 	return ActionResult::kContinue;
 }
 
-ScriptState::ActionResult ScriptState::runEntryRules(const Node &node, uint &failedOpcode) {
+ScriptState::ActionResult ScriptState::runEntryRules(const Node &node, uint &failedOpcode, Host *host) {
+	failedOpcode = 0;
 	for (const Rule &rule : node.rules) {
 		bool enabled;
 		if (!testCondition(rule.condition, enabled))
@@ -332,7 +369,7 @@ ScriptState::ActionResult ScriptState::runEntryRules(const Node &node, uint &fai
 		if (!enabled)
 			continue;
 		for (const Action &action : rule.actions) {
-			const ActionResult result = execute(action);
+			const ActionResult result = execute(action, host);
 			if (result == ActionResult::kReturn)
 				break;
 			if (result != ActionResult::kContinue) {

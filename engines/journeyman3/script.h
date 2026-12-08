@@ -42,22 +42,32 @@ struct Node {
 struct Room {
 	int16 group;
 	int16 key;
+	char archiveTag[3];
 	Common::Array<Node> nodes;
 };
 
+const Room *findRoom(const Common::Array<Room> &rooms, int16 group, int16 room);
+const Node *findNode(const Room &room, int16 node);
 bool testScriptInterpreter();
 bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms);
 
 class ScriptState {
 public:
 	enum class Input { kCtrl, kAlt, kShift, kLeftMouse, kE };
-	enum class ActionResult { kContinue, kReturn, kUnsupported, kInvalid };
+	enum class ActionResult { kContinue, kReturn, kUnsupported, kInvalid, kHalt };
+
+	class Host {
+	public:
+		virtual ~Host() = default;
+		virtual ActionResult executeHostAction(const Action &action, ScriptState &state) = 0;
+	};
 
 	void setInput(Input input, bool pressed);
 	void setCombinedState(byte first, uint16 second);
 	bool testCondition(int16 word, bool &result);
-	ActionResult execute(const Action &action);
-	ActionResult runEntryRules(const Node &node, uint &failedOpcode);
+	ActionResult execute(const Action &action, Host *host = nullptr);
+	ActionResult runEntryRules(const Node &node, uint &failedOpcode, Host *host = nullptr);
+	void setFlag(uint index, int16 value);
 	int16 flag(uint index) const;
 
 private:

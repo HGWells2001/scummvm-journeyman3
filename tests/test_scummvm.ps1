@@ -82,4 +82,25 @@ if (!$media.Contains($mediaReport) -or $media.Contains('Unknown Cinepak chunk ID
 $media"
 }
 Write-Output $mediaReport
+$startup = Invoke-ScummVM -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value
+)
+$startupReport = 'Journeyman 3 startup: 4 entries, scene 2/1/50, background 50, 10 overlays, pending action 141'
+if (!$startup.Contains($startupReport)) {
+    throw "ScummVM did not pass the script startup checkpoint. Log directory: $scratch`n$startup"
+}
+Write-Output $startupReport
+
+$movies = Invoke-ScummVM -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=3', '-d1', $target.Groups[1].Value
+)
+foreach ($movie in @('160: RedOrb.mov, 281/281 frames', '161: Presto.mov, 240/240 frames')) {
+    $match = [regex]::Match($movies, [regex]::Escape("Journeyman 3 action $movie") + ', (\d+) ms, skipped=0, canceled=0')
+    if (!$match.Success -or [int]$match.Groups[1].Value -lt 13500 -or [int]$match.Groups[1].Value -gt 19000) {
+        throw "ScummVM did not complete $movie. Log directory: $scratch`n$movies"
+    }
+    Write-Output $match.Value
+}
 Write-Output "Logs: $scratch"

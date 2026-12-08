@@ -5,10 +5,14 @@
 #include "journeyman3/media.h"
 #include "audio/audiostream.h"
 #include "audio/decoders/aiff.h"
+#include "common/events.h"
 #include "common/file.h"
 #include "common/fs.h"
 #include "common/memstream.h"
 #include "common/ptr.h"
+#include "common/system.h"
+#include "common/util.h"
+#include "engines/engine.h"
 #include "graphics/surface.h"
 #include "image/codecs/cinepak.h"
 #include "video/qt_decoder.h"
@@ -132,6 +136,68 @@ Common::Error verifyDirectory(const Common::FSNode &directory, bool tdWalkDirect
 }
 
 } // namespace
+
+Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayback &playback) {
+	Common::ScopedPtr<Common::SeekableReadStream> file(node.createReadStream());
+	if (!file)
+		return invalidMedia(node);
+	Video::QuickTimeDecoder movie;
+	if (!movie.loadStream(file.release()) || !movie.getFrameCount())
+		return invalidMedia(node);
+
+	playback = MoviePlayback();
+	playback.totalFrames = movie.getFrameCount();
+	const Graphics::PixelFormat target = system.getScreenFormat();
+	movie.setOutputPixelFormat(target);
+	system.fillScreen(target.RGBToColor(0, 0, 0));
+	system.updateScreen();
+
+	movie.start();
+	while (!movie.endOfVideo()) {
+		Common::Event event;
+		while (system.getEventManager()->pollEvent(event)) {
+			if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE)
+				playback.skipped = true;
+		}
+		playback.canceled = Engine::shouldQuit();
+		if (playback.skipped || playback.canceled)
+			break;
+		if (!movie.needsUpdate()) {
+			system.delayMillis(CLIP<uint32>(movie.getTimeToNextFrame(), 1, 10));
+			continue;
+		}
+
+		const Graphics::Surface *frame = movie.decodeNextFrame();
+		if (!frame) {
+			system.delayMillis(1);
+			continue;
+		}
+		Graphics::Surface *converted = nullptr;
+		if (frame->format != target) {
+			converted = frame->convertTo(target, frame->format.bytesPerPixel == 1 ? movie.getPalette() : nullptr);
+			if (!converted)
+				return invalidMedia(node);
+			frame = converted;
+		}
+		const int width = MIN<int>(system.getWidth(), frame->w);
+		const int height = MIN<int>(system.getHeight(), frame->h);
+		const int x = (system.getWidth() - width) / 2;
+		const int y = (system.getHeight() - height) / 2;
+		system.copyRectToScreen(frame->getBasePtr((frame->w - width) / 2, (frame->h - height) / 2),
+		                        frame->pitch, x, y, width, height);
+		system.updateScreen();
+		if (converted) {
+			converted->free();
+			delete converted;
+		}
+		++playback.shownFrames;
+	}
+	playback.elapsedMs = movie.getTime();
+	movie.stop();
+	if (!playback.shownFrames && !playback.skipped && !playback.canceled)
+		return invalidMedia(node);
+	return Common::kNoError;
+}
 
 Common::Error verifyGogMedia(const Common::FSNode &root, MediaSummary &summary) {
 	if (!testCinepakTrailer())

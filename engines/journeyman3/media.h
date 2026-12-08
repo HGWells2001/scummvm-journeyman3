@@ -11,6 +11,8 @@ namespace Common {
 class FSNode;
 }
 
+class OSystem;
+
 namespace Journeyman3 {
 
 struct MediaSummary {
@@ -21,6 +23,15 @@ struct MediaSummary {
 	uint moviesMissingHeader = 0;
 };
 
+struct MoviePlayback {
+	uint32 totalFrames = 0;
+	uint32 shownFrames = 0;
+	uint32 elapsedMs = 0;
+	bool skipped = false;
+	bool canceled = false;
+};
+
+Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayback &playback);
 Common::Error verifyGogMedia(const Common::FSNode &root, MediaSummary &summary);
 
 } // namespace Journeyman3

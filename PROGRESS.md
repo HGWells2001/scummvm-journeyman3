@@ -1,6 +1,6 @@
 # Stato del progetto
 
-**INCOMPLETO.** Il modulo sperimentale si compila, riconosce l’edizione GOG e si avvia in modalità di collaudo. Il normale avvio della partita resta da implementare.
+**INCOMPLETO.** Il modulo ScummVM riconosce l’edizione GOG e interpreta il percorso di avvio fino allo sfondo del menu principale. Il percorso si arresta sull’azione di transizione sonora 141.
 
 - Verificata in sola lettura l'installazione GOG inglese 1207659009. Contiene 942 file per 4.157.994.167 byte.
 - Letti e convalidati 25 indici ARC, con 873 membri JPEG e 377 membri BMP. Un controllo separato ha decodificato tutte le immagini in memoria con Pillow 11.3.0.
@@ -12,6 +12,8 @@
 - Il decoder BMP condiviso non gestisce i 37 membri a 1 bit per pixel. Il modulo li decodifica con un lettore locale. Il collaudo usa i decoder comuni per le altre 340 BMP e per tutte le 873 JPEG.
 - ScummVM ha decodificato integralmente 801 AIFF, per 190.662.481 campioni PCM, e prodotto il primo fotogramma dei 93 MOV con traccia video. Un MOV analizzabile contiene solo audio. `TDwalk.mov` resta privo di intestazione nel fork dati esaminato.
 - Corretto il disallineamento Cinepak causato da una firma di coda di 10 byte. Il test copre fotogrammi sintetici normali, con coda QuickTime e con intestazione Sega.
-- Zero percorsi di gioco verificati. Il renderer panoramico, la riproduzione sincronizzata, la maggior parte degli opcode, la progressione e i salvataggi restano da implementare.
+- Il runtime legge le chiavi delle stanze e degli asset JPEG, le coordinate di composizione e le regole originali di ingresso. Le build Debug e Release raggiungono il nodo del menu 2/1/50 dopo quattro ingressi, caricano lo sfondo 50 e registrano dieci sovrapposizioni.
+- Nei test delle azioni QuickTime originali 160 e 161, entrambe le build hanno presentato tutti i 281 fotogrammi di RedOrb.mov e i 240 di Presto.mov con il clock multimediale. Il collaudo utilizza un backend video e audio simulato e non certifica la sincronizzazione percepibile.
+- Zero percorsi di gioco verificati. L’interazione con il menu, il renderer panoramico, gran parte degli opcode, la progressione e i salvataggi restano da implementare.
 
 L'ultimo checkpoint verificato si identifica con `git log -1 --oneline` nel checkout pulito. La corrispondenza col remoto si verifica con `git rev-parse HEAD` e `git ls-remote origin refs/heads/main`.
