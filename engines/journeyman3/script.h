@@ -59,9 +59,14 @@ struct SoundResource {
 	Common::String stem;
 };
 
+struct MovieEndpoint {
+	int16 room, node;
+	int16 pitch, yaw;
+};
+
 struct MovieSegment {
-	int16 startPitch, startYaw;
-	int16 endPitch, endYaw;
+	MovieEndpoint start;
+	MovieEndpoint end;
 	uint16 firstFrame, lastFrame;
 	int16 viewVariant;
 	int16 key;

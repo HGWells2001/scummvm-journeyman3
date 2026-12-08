@@ -20,6 +20,7 @@ struct Event;
 namespace Journeyman3 {
 
 class PanoramaProjection;
+struct MoviePlayback;
 
 class GogRuntime final : public ScriptState::Host {
 public:
@@ -71,6 +72,11 @@ private:
 	Result playLogo(const Action &action);
 	Result playNarrative(const Action &action);
 	Result playMovieSegment(const Action &action);
+	Result walkMovieSegments(const Action &action);
+	Result alignForMovie(const MovieSegment &segment);
+	Result enterMovieDestination(const MovieSegment &segment, uint index);
+	Result playMovieRange(const Room &room, const MovieSegment &first,
+	                      const MovieSegment &last, MoviePlayback &playback);
 	Result setAmbience(int level, uint32 duration);
 	Result selectAmbience(int16 key);
 	void updateAmbience();
@@ -109,6 +115,8 @@ private:
 	uint32 _lastScriptSecond = 0;
 	uint32 _randomSeed = 0;
 	Common::Array<int16> _inventory;
+	int16 _movieFallbackRoom = 0;
+	Common::Array<int16> _movieFallbackNodes;
 	Common::Array<Overlay> _overlays;
 	Common::Array<LightCue> _lightCues;
 	double _pitch = 0;

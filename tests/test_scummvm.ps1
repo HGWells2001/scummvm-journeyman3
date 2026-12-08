@@ -145,10 +145,13 @@ foreach ($segment in @(
 
 foreach ($report in @(
     'Journeyman 3 time jump: slot 0, scene 11/1/9, pitch 0.0, yaw 270.0',
-    'Journeyman 3 arrival check: scene 11/1/9, ambient cue 1024, sway and navigation hotspot'
+    'Journeyman 3 arrival check: scene 11/1/9, ambient cue 1024, sway and navigation hotspot',
+    'Journeyman 3 action 68: AS, segments 9-10, range 400-476, 77/77 frames, scene 11/1/7',
+    'Journeyman 3 action 64: ASanim.mov, segment 1006, range 711-785, 75/75 frames, skipped=0',
+    'Journeyman 3 walk check: scene 11/1/207, pitch 2.4, yaw 107.8'
 )) {
     if (!$startup.Contains($report)) {
-        throw "ScummVM did not complete the first time jump. Log directory: $scratch`n$startup"
+        throw "ScummVM did not complete the first time jump and walk. Log directory: $scratch`n$startup"
     }
     Write-Output $report
 }

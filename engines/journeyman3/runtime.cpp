@@ -47,6 +47,31 @@ bool loadGraphBitmap(ImageArchive &archive, Common::SeekableReadStream &file, ui
 	return true;
 }
 
+bool segmentView(const MovieSegment &segment, bool atEnd, double &pitch, double &yaw) {
+	const MovieEndpoint &endpoint = atEnd ? segment.end : segment.start;
+	if (endpoint.yaw < 0)
+		return false;
+	const int divisor = atEnd ? 10 : 1000;
+	const double pitchFraction = (segment.viewVariant / divisor % 10) / 10.0;
+	const double yawFraction = (segment.viewVariant / (divisor / 10) % 10) / 10.0;
+	pitch = endpoint.pitch;
+	yaw = endpoint.yaw;
+	if (pitch >= 1000)
+		pitch += pitchFraction - 1000;
+	else if (pitch <= -1000)
+		pitch += 1000 - pitchFraction;
+	if (yaw >= 1000)
+		yaw += yawFraction - 1000;
+	return true;
+}
+
+int movieSegmentIndex(const Room &room, int16 key) {
+	for (uint i = 0; i < room.movieSegments.size(); ++i)
+		if (room.movieSegments[i].key == key)
+			return i;
+	return -1;
+}
+
 void initGameScreen() {
 	const Graphics::PixelFormat format(2, 5, 6, 5, 0, 11, 5, 0, 0);
 	initGraphics(kScreenWidth, kScreenHeight, &format);
@@ -173,6 +198,25 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			return Result::kInvalid;
 		return a <= _mouse.x && _mouse.x <= c && b <= _mouse.y && _mouse.y <= action.words[3] ?
 		       Result::kContinue : Result::kReturn;
+	case 62:
+	case 63: {
+		const uint offset = code == 63 ? 1 : 0;
+		if (action.arity() <= offset)
+			return Result::kInvalid;
+		if (offset)
+			_movieFallbackRoom = a;
+		_movieFallbackNodes.clear();
+		for (uint i = offset; i < action.arity(); ++i)
+			_movieFallbackNodes.push_back(action.words[i]);
+		return Result::kContinue;
+	}
+	case 64:
+	case 66:
+	case 89:
+		return playMovieSegment(action);
+	case 65:
+	case 68:
+		return walkMovieSegments(action);
 	case 73:
 		if (action.arity())
 			return Result::kInvalid;
@@ -208,8 +252,6 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		--_depth;
 		return result;
 	}
-	case 89:
-		return playMovieSegment(action);
 	case 115:
 		if (!_selectingAmbience || action.arity() != 2 || b < 0 || b > 100 || _ambientPlan.size() >= 2)
 			return Result::kUnsupported;
@@ -862,54 +904,180 @@ GogRuntime::Result GogRuntime::playLogo(const Action &action) {
 	return playback.canceled ? Result::kHalt : Result::kContinue;
 }
 
-GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
-	if (action.arity() != 1 || !_room)
-		return Result::kInvalid;
-	const MovieSegment *segment = nullptr;
-	for (const MovieSegment &entry : _room->movieSegments) {
-		if (entry.key == action.words[0]) {
-			segment = &entry;
-			break;
-		}
-	}
-	if (!segment)
-		return Result::kInvalid;
-	const bool panoramic = _panorama.getPixels() != nullptr;
-	if (panoramic && (segment->startPitch >= 1000 || segment->endPitch >= 1000 ||
-	                  segment->startPitch <= -1000 || segment->endPitch <= -1000 ||
-	                  segment->startYaw >= 1000 || segment->endYaw >= 1000 ||
-	                  segment->startYaw < 0 || segment->endYaw < 0))
-		return Result::kUnsupported;
+GogRuntime::Result GogRuntime::alignForMovie(const MovieSegment &segment) {
+	double pitch, yaw;
+	if (!_panorama.getPixels() || !segmentView(segment, false, pitch, yaw))
+		return Result::kContinue;
 
-	if (panoramic) {
-		_pitch = segment->startPitch;
-		_yaw = segment->startYaw;
+	const double pitchDelta = pitch - _pitch;
+	double yawDelta = fmod(yaw - _yaw + 720.0, 360.0);
+	if (yawDelta > 180)
+		yawDelta -= 360;
+	const double distance = hypot(pitchDelta, yawDelta);
+	if (distance < 0.001)
+		return Result::kContinue;
+	const double duration = distance / 3 + 10;
+	const double initialPitch = _pitch, initialYaw = _yaw;
+	const uint32 start = _system.getMillis();
+	for (uint32 previous = uint32(-1);;) {
+		const uint32 elapsed = _system.getMillis() - start;
+		const uint32 ticks = uint64(elapsed) * 30 / 1000;
+		if (ticks >= duration)
+			break;
+		if (ticks == previous) {
+			_system.delayMillis(2);
+			continue;
+		}
+		previous = ticks;
+		Common::Event event;
+		bool skip = false;
+		while (_system.getEventManager()->pollEvent(event)) {
+			trackInput(event);
+			skip |= event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE;
+		}
+		if (Engine::shouldQuit())
+			return Result::kHalt;
+		if (skip)
+			break;
+		double fraction = ticks / duration;
+		if (duration >= 15) {
+			if (fraction < 0.5)
+				fraction = 2 * fraction * fraction;
+			else
+				fraction = 1 - 2 * (1 - fraction) * (1 - fraction);
+		}
+		_pitch = initialPitch + fraction * pitchDelta;
+		_yaw = initialYaw + fraction * yawDelta;
 		present();
 	}
-	const Common::String name = Common::String::format("%s%s.mov", _room->archiveTag,
-	                                                 segment->key >= 1000 ? "anim" : "walk");
-	const auto directory = _root.getChild("data").getChild(_room->archiveTag);
+	_pitch = pitch;
+	_yaw = yaw;
+	present();
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::enterMovieDestination(const MovieSegment &segment, uint index) {
+	int16 node = segment.end.node;
+	if (!node) {
+		if (index >= _movieFallbackNodes.size())
+			return Result::kUnsupported;
+		node = _movieFallbackNodes[index];
+	}
+	const int16 room = segment.end.room ? segment.end.room : _movieFallbackRoom;
+	const Result result = enter(_room->group, room ? room : _room->key, node);
+	return result == Result::kContinue ? setAmbience(100, 15 * 1000 / 30) : result;
+}
+
+GogRuntime::Result GogRuntime::playMovieRange(const Room &room, const MovieSegment &first,
+                                            const MovieSegment &last, MoviePlayback &playback) {
+	const bool windowed = _panorama.getPixels() != nullptr;
+	const Common::String name = Common::String::format("%s%s.mov", room.archiveTag,
+	                                                 first.key >= 1000 ? "anim" : "walk");
+	const auto directory = _root.getChild("data").getChild(room.archiveTag);
 	MoviePresentation presentation;
-	presentation.top = panoramic ? kViewportTop : -1;
-	presentation.preserveScreen = panoramic;
-	presentation.firstFrame = segment->firstFrame;
-	presentation.lastFrame = segment->lastFrame;
-	MoviePlayback playback;
+	presentation.top = windowed ? kViewportTop : -1;
+	presentation.preserveScreen = windowed;
+	presentation.firstFrame = first.firstFrame;
+	presentation.lastFrame = last.lastFrame;
 	const Common::Error error = playMovie(directory.getChild(name), _system, playback, presentation);
 	if (error.getCode() != Common::kNoError) {
 		warning("Journeyman 3: %s", error.getDesc().c_str());
 		return Result::kInvalid;
 	}
-	if (playback.canceled)
-		return Result::kHalt;
-	if (panoramic) {
-		_pitch = segment->endPitch;
-		_yaw = segment->endYaw;
-		present();
+	_state.setFlag(24, playback.skipped);
+	return playback.canceled ? Result::kHalt : Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
+	const bool conditional = action.code() == 66;
+	if (action.arity() != (conditional ? 3u : 1u) || !_room)
+		return Result::kInvalid;
+
+	int16 key = action.words[0];
+	if (conditional) {
+		bool enabled;
+		if (!_state.testCondition(key, enabled))
+			return Result::kInvalid;
+		key = action.words[enabled ? 1 : 2];
 	}
-	debug("Journeyman 3 action 89: %s, segment %d, range %u-%u, %u/%u frames, skipped=%d",
-	      name.c_str(), segment->key, segment->firstFrame, segment->lastFrame,
-	      playback.shownFrames, playback.totalFrames, playback.skipped);
+	const Room &source = *_room;
+	const int index = movieSegmentIndex(source, key);
+	if (index < 0)
+		return Result::kInvalid;
+	const MovieSegment &segment = source.movieSegments[index];
+	const bool moves = action.code() != 89;
+	const bool enterBefore = moves && segment.end.yaw >= 0;
+	const Result alignment = alignForMovie(segment);
+	if (alignment != Result::kContinue)
+		return alignment;
+	if (enterBefore) {
+		const Result result = enterMovieDestination(segment, 0);
+		if (result != Result::kContinue)
+			return result;
+	}
+
+	MoviePlayback playback;
+	const Result result = playMovieRange(source, segment, segment, playback);
+	if (result != Result::kContinue)
+		return result;
+	if (moves && !enterBefore) {
+		const Result arrival = enterMovieDestination(segment, 0);
+		if (arrival != Result::kContinue)
+			return arrival;
+	}
+	if (_panorama.getPixels())
+		segmentView(segment, true, _pitch, _yaw);
+	present();
+	debug("Journeyman 3 action %u: %s%s.mov, segment %d, range %u-%u, %u/%u frames, skipped=%d",
+	      action.code(), source.archiveTag, segment.key >= 1000 ? "anim" : "walk",
+	      segment.key, segment.firstFrame, segment.lastFrame, playback.shownFrames,
+	      playback.totalFrames, playback.skipped);
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::walkMovieSegments(const Action &action) {
+	const bool single = action.code() == 65;
+	if (!_room || action.arity() != (single ? 1u : 2u))
+		return Result::kInvalid;
+	const int16 firstKey = action.words[0], lastKey = single ? firstKey : action.words[1];
+	const Room &source = *_room;
+	const int start = movieSegmentIndex(source, firstKey);
+	const int end = start + lastKey - firstKey;
+	if (start < 0 || end < start || uint(end) >= source.movieSegments.size())
+		return Result::kInvalid;
+	const MovieSegment &first = source.movieSegments[start];
+	const MovieSegment &last = source.movieSegments[end];
+	if (last.key != lastKey || (firstKey < 1000) != (lastKey < 1000) || first.firstFrame > last.lastFrame)
+		return Result::kUnsupported;
+
+	const Result alignment = alignForMovie(first);
+	if (alignment != Result::kContinue)
+		return alignment;
+	MoviePlayback playback;
+	const Result result = playMovieRange(source, first, last, playback);
+	if (result != Result::kContinue)
+		return result;
+
+	int completed = end;
+	if (playback.skipped) {
+		const uint32 frame = first.firstFrame + playback.shownFrames;
+		for (int index = start; index < end; ++index) {
+			if (frame <= source.movieSegments[index].lastFrame) {
+				completed = index;
+				break;
+			}
+		}
+	}
+	const MovieSegment &destination = source.movieSegments[completed];
+	const Result arrival = enterMovieDestination(destination, completed - start);
+	if (arrival != Result::kContinue)
+		return arrival;
+	if (_panorama.getPixels())
+		segmentView(destination, true, _pitch, _yaw);
+	present();
+	debug("Journeyman 3 action %u: %s, segments %d-%d, range %u-%u, %u/%u frames, scene %d/%d/%d",
+	      action.code(), source.archiveTag, firstKey, lastKey, first.firstFrame, last.lastFrame,
+	      playback.shownFrames, playback.totalFrames, _room->group, _room->key, _node);
 	return Result::kContinue;
 }
 
@@ -1072,6 +1240,19 @@ GogRuntime::Result GogRuntime::verifyFirstTimeJump(const Node &departure) {
 		return Result::kInvalid;
 
 	debug("Journeyman 3 arrival check: scene 11/1/9, ambient cue 1024, sway and navigation hotspot");
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = _mouse;
+	if (handleInput(arrival, event) != Result::kContinue || _node != 7 ||
+	    fabs(_pitch - 2.4) > 0.001 || fabs(_yaw - 107.8) > 0.001)
+		return Result::kInvalid;
+	const Node &approach = *findNode(*_room, _node);
+	event.type = Common::EVENT_LBUTTONUP;
+	if (handleInput(approach, event) != Result::kContinue ||
+	    tickPanorama(approach, 10) != Result::kContinue || _node != 207 ||
+	    fabs(_pitch - 2.4) > 0.001 || fabs(_yaw - 107.8) > 0.001)
+		return Result::kInvalid;
+	debug("Journeyman 3 walk check: scene 11/1/207, pitch %.1f, yaw %.1f", _pitch, _yaw);
+
 	return Result::kContinue;
 }
 

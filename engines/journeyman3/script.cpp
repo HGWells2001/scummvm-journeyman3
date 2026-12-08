@@ -135,8 +135,9 @@ bool readMovieSegments(const DataSection &data, uint32 address, Room &room) {
 			return false;
 		if (!READ_LE_INT16(record))
 			return true;
-		const MovieSegment segment = {READ_LE_INT16(record + 4), READ_LE_INT16(record + 6),
-			READ_LE_INT16(record + 12), READ_LE_INT16(record + 14),
+		const MovieSegment segment = {
+			{READ_LE_INT16(record), READ_LE_INT16(record + 2), READ_LE_INT16(record + 4), READ_LE_INT16(record + 6)},
+			{READ_LE_INT16(record + 8), READ_LE_INT16(record + 10), READ_LE_INT16(record + 12), READ_LE_INT16(record + 14)},
 			READ_LE_UINT16(record + 16), READ_LE_UINT16(record + 18),
 			READ_LE_INT16(record + 20), READ_LE_INT16(record + 22)};
 		if (segment.key <= 0 || segment.lastFrame < segment.firstFrame)

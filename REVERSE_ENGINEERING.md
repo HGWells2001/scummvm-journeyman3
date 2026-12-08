@@ -70,6 +70,12 @@ Il ramo `WM_LBUTTONDOWN` a `0x41c9a1` prova le interazioni spaziali e attiva la 
 
 L’azione 43 aggiunge l’oggetto attraverso `0x409c80`, imposta il flag a indice oggetto +97, individua il suono 1053 nella tabella e presenta tre sfumature nella finestra X=248, Y=364. `0x413070` riferisce i membri `60 + oggetto` e `39 + oggetto` di `graph.arc` per le due varianti del riquadro di 176 × 108. Il motore compone le immagini lette dall’archivio usando gli incrementi 5, 10 e 25 della routine originale. La quantizzazione DirectDraw resta da confrontare.
 
+## Camminata e cambi di nodo
+
+L’azione 68 seleziona il record iniziale con `0x40c380` e passa un conteggio di record a `0x40c800`. Il lettore riproduce l’intervallo dal primo al termine dell’ultimo record. Le parole a +8/+10 indicano stanza e nodo di arrivo. Con un valore zero, `0x40c910` consulta la stanza o la lista fornite dalle azioni 62 e 63. Il campo a +20 contiene le cifre decimali dell’orientamento quando il valore intero porta il marcatore 1000. `0x40d220` allinea la vista prima della riproduzione, con durata proporzionale alla distanza angolare e accelerazione per i movimenti più lunghi.
+
+L’azione 64 riproduce un singolo spezzone e sceglie, dal segno della rotazione finale, se entrare nel nodo prima o dopo la riproduzione. Nel percorso iniziale, l’interazione del nodo 11/1/9 esegue i record 9 e 10, fino a 11/1/7. La regola automatica del nodo riproduce il record 1006 e porta a 11/1/207. Gli arresti condizionali di `0x4095b0` durante le sequenze più lunghe restano da integrare.
+
 ## Prima destinazione temporale
 
 L’azione 156 blocca la visualizzazione del pannello superiore. La routine `0x418c50` seleziona il riquadro a partire dall’epoca. Nell’epoca 2 o 3 il riquadro proviene dal membro 110 di `graph.arc` e viene copiato a (128, 40). La routine `0x418700` imposta il flag 37 quando il puntatore lascia il pannello dopo averlo premuto. Lo script usa quel flag per completare la partenza. L’azione 44 rimuove l’oggetto dall’inventario. Il flag di acquisizione resta disponibile per gli script.
