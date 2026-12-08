@@ -5,3 +5,5 @@
 !/tools/archive_audit.py
 !/tests/
 !/tests/test_archive_audit.py
+!/tools/script_audit.py
+!/tests/test_script_audit.py

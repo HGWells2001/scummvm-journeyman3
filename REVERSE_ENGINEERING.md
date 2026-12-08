@@ -16,6 +16,12 @@ Nell'immagine con base preferita `0x400000`, la routine a VA `0x40c280` cerca fr
 
 Evidenze REA riproducibili sul digest dell'eseguibile: risorse PE `ev_df70e3a488cd6b585d4bd1b31ef904953ccaf1c39f0742236edadab1a674712a`, lookup della tabella `ev_a3a2f4f1d6d577c19dac68160e993460ea92d99a5e8cc3591191ef5faa5cd078`, ricerca del nodo `ev_d0e38189996b13018036c9552f7dfd820e5b5d465202a157b4e644fa59d18ed6`, chiamante condizionale `ev_8b60e8494d8c1f6e305a13c452695046ac642161b3e601591c6a8fdc10bcc073`. Gli indirizzi provengono da analisi statica di un solo build.
 
+### Controllo strutturale dei flussi di nodo
+
+Il parser apre direttamente `Legacy.exe`, accetta soltanto il digest GOG verificato e traduce gli indirizzi virtuali della sezione PE `.data` in intervalli inizializzati. Non esporta bytecode o contenuti commerciali. Sul campione risolve 25 puntatori ad altrettanti flussi distinti e disgiunti, con 626 record di nodo, 868 voci di condizioni, 1.713 voci di interazione e 4.832 intestazioni di azione. I byte bassi delle intestazioni assumono 125 valori distinti. Si tratta di contatori strutturali. L'effetto di ogni istruzione, l'interpretazione spaziale e l'ordine degli eventi restano da verificare.
+
+Il passo avanti delle istruzioni dipende dai bit 8–11 dell'intestazione a 16 bit. Un valore zero termina una lista di azioni. La routine di ricerca del nodo prevede chiavi raggruppate e indicate da un conteggio negativo fra -30 e -1. Questa variante è coperta da una fixture sintetica e non compare nei 25 flussi controllati. Le routine di scansione distinguono due liste per nodo. Nella seconda lista il percorso per il valore -1 evita il blocco di parole di forma spaziale. Gli scorrimenti seguiti sono verificabili in `0x40c3d0`, `0x40c560`, `0x40c5b0`, `0x40c5f0` e `0x40c620`. Evidenze REA per la lunghezza delle azioni `ev_1538854b4cb5f0dd074716046858258539196413b36bd4e33f5cc54bc4d5a528` e per la seconda lista `ev_e19bd1d2678e8e84e26f8a2f77b39d73d8cfc4e763e76ab5325a2ccab47de1db`.
+
 ## Media
 
 FFprobe 9.0.2 identifica Cinepak `cvid` come codec video osservato e `raw `, `twos` e `ima4` come tag audio dei MOV analizzabili. Tutti gli AIFF contengono PCM firmato a 8 o 16 bit. L'analisi di `data/TD/TDwalk.mov` trova un atomo `mdat` fino a EOF. La provenienza dei metadati di riproduzione resta da stabilire.

@@ -5,7 +5,8 @@
 - Verificata in sola lettura l'installazione GOG inglese 1207659009. Contiene 942 file per 4.157.994.167 byte.
 - Letti e convalidati 25 indici ARC, con 873 membri JPEG e 377 membri BMP. Un controllo separato ha decodificato tutte le immagini in memoria con Pillow 11.3.0.
 - Rilevate 801 risorse AIFF e 95 file MOV. FFprobe ha aperto 94 MOV e 801 AIFF. `data/TD/TDwalk.mov` ha il solo atomo visibile `mdat` e FFprobe segnala l'assenza di `moov`.
-- Superati sei test sintetici relativi agli archivi e ai file mancanti.
+- Verificata la struttura di 25 flussi di nodo direttamente in `Legacy.exe`. Letti 626 record di nodo e 4.832 intestazioni di azione. Gli effetti delle azioni restano da implementare.
+- Superati nove test sintetici per archivi, file mancanti, scansione dei flussi di nodo e input troncati.
 - I confronti binari di CD-ROM, DVD e altre lingue restano da eseguire su esemplari disponibili.
 - Zero percorsi di gioco verificati. Launcher, rendering panoramico, gameplay, salvataggi e build ScummVM non sono ancora implementati.
 
