@@ -30,15 +30,25 @@ struct MoviePlayback {
 	uint32 shownFrames = 0;
 	uint32 elapsedMs = 0;
 	uint32 captionFrames = 0;
+	int lastShownFrame = -1;
 	bool skipped = false;
 	bool canceled = false;
-	bool releasedWalk = false;
-	Common::Point walkReleasePosition;
+	bool mouseButtonChanged = false;
+	bool mouseButtonDown = false;
+	Common::Point mouseButtonPosition;
 };
 
 struct MovieCaption {
 	NarrativeCue cue;
 	Graphics::ManagedSurface image;
+};
+
+struct MovieWalk {
+	const MovieSegment *segments;
+	uint count;
+	uint start;
+	bool loop;
+	bool buttonHeld;
 };
 
 struct MoviePresentation {
@@ -50,9 +60,7 @@ struct MoviePresentation {
 	int lastFrame = -1;
 	bool preserveScreen = false;
 	bool unpaced = false;
-	const MovieSegment *walkSegments = nullptr;
-	uint walkCount = 0;
-	bool walkButtonHeld = false;
+	const MovieWalk *walk = nullptr;
 };
 
 Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayback &playback,

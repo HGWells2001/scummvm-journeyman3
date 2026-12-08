@@ -193,16 +193,22 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 	playback.totalFrames = frameCount;
 	const Graphics::PixelFormat target = system.getScreenFormat();
 	movie.setOutputPixelFormat(target);
-	if (presentation.lastFrame >= 0) {
-		if (presentation.firstFrame < 0 || presentation.lastFrame < presentation.firstFrame ||
-		    uint(presentation.lastFrame) >= frameCount ||
-		    (presentation.firstFrame && !movie.seekToFrame(presentation.firstFrame)))
+	const MovieWalk *walk = presentation.walk;
+	const int firstFrame = walk ? walk->segments[walk->start].firstFrame : presentation.firstFrame;
+	int lastFrame = presentation.lastFrame;
+	// An original walk record can mark the end of the movie one frame past the last sample.
+	if (walk && uint(lastFrame) == frameCount)
+		--lastFrame;
+	if (lastFrame >= 0) {
+		if (firstFrame < 0 || lastFrame < firstFrame || uint(lastFrame) >= frameCount ||
+		    (firstFrame && !movie.seekToFrame(firstFrame)))
 			return invalidMedia(node);
-		playback.totalFrames = presentation.lastFrame - presentation.firstFrame + 1;
-		if (uint(presentation.lastFrame + 1) < frameCount)
-			movie.setEndFrame(presentation.lastFrame);
+		playback.totalFrames = lastFrame - presentation.firstFrame + 1;
+		if (uint(lastFrame + 1) < frameCount)
+			movie.setEndFrame(lastFrame);
 	}
 	const uint32 startTime = movie.getTime();
+	const uint32 wallStart = system.getMillis();
 	if (!presentation.preserveScreen) {
 		system.fillScreen(target.RGBToColor(0, 0, 0));
 		system.updateScreen();
@@ -210,9 +216,10 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 
 	Graphics::ManagedSurface captionShade;
 	bool captionWasVisible = false;
-	bool walkButtonHeld = presentation.walkButtonHeld;
+	bool walkButtonHeld = walk && walk->buttonHeld;
 	bool stoppedAtWaypoint = false;
-	uint waypoint = 0;
+	uint waypoint = walk ? walk->start : 0;
+	int expectedFrame = firstFrame;
 	if (!presentation.unpaced)
 		movie.start();
 	while (presentation.unpaced ? playback.shownFrames < playback.totalFrames : !movie.endOfVideo()) {
@@ -220,10 +227,11 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 		while (system.getEventManager()->pollEvent(event)) {
 			if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE)
 				playback.skipped = true;
-			if (presentation.walkCount && event.type == Common::EVENT_LBUTTONUP) {
-				walkButtonHeld = false;
-				playback.releasedWalk = true;
-				playback.walkReleasePosition = event.mouse;
+			if (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_LBUTTONUP) {
+				walkButtonHeld = event.type == Common::EVENT_LBUTTONDOWN;
+				playback.mouseButtonChanged = true;
+				playback.mouseButtonDown = walkButtonHeld;
+				playback.mouseButtonPosition = event.mouse;
 			}
 		}
 		playback.canceled = Engine::shouldQuit();
@@ -241,9 +249,10 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 			system.delayMillis(1);
 			continue;
 		}
-		if (presentation.lastFrame >= 0 &&
-		    movie.getCurFrame() != presentation.firstFrame + int(playback.shownFrames))
+		playback.lastShownFrame = movie.getCurFrame();
+		if (lastFrame >= 0 && playback.lastShownFrame != expectedFrame)
 			return invalidMedia(node);
+		++expectedFrame;
 		Graphics::Surface *converted = nullptr;
 		if (frame->format != target) {
 			converted = frame->convertTo(target, frame->format.bytesPerPixel == 1 ? movie.getPalette() : nullptr);
@@ -270,19 +279,27 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 			delete converted;
 		}
 		++playback.shownFrames;
-		if (waypoint + 1 < presentation.walkCount &&
-		    movie.getCurFrame() == presentation.walkSegments[waypoint].lastFrame) {
+		if (walk && playback.lastShownFrame == MIN<int>(walk->segments[waypoint].lastFrame, lastFrame) &&
+		    (waypoint + 1 < walk->count || walk->loop)) {
 			if (!walkButtonHeld) {
 				stoppedAtWaypoint = true;
 				break;
 			}
-			++waypoint;
+			waypoint = (waypoint + 1) % walk->count;
+			if (!waypoint) {
+				expectedFrame = walk->segments[0].firstFrame;
+				if (!movie.seekToFrame(expectedFrame))
+					return invalidMedia(node);
+			}
 		}
 	}
-	playback.elapsedMs = presentation.unpaced ? uint64(playback.shownFrames) * 1000 / 15 : movie.getTime() - startTime;
+	if (presentation.unpaced)
+		playback.elapsedMs = uint64(playback.shownFrames) * 1000 / 15;
+	else
+		playback.elapsedMs = walk && walk->loop ? system.getMillis() - wallStart : movie.getTime() - startTime;
 	movie.stop();
 	if (!playback.skipped && !playback.canceled && !stoppedAtWaypoint &&
-	    (!playback.shownFrames || (presentation.lastFrame >= 0 && playback.shownFrames != playback.totalFrames)))
+	    (!playback.shownFrames || (lastFrame >= 0 && playback.shownFrames != playback.totalFrames)))
 		return invalidMedia(node);
 	return Common::kNoError;
 }

@@ -100,6 +100,18 @@ La griglia usa il membro BMP 28 e le miniature originali. Selezionare una miniat
 
 Il bersaglio della scena 11/1/10 ha valore `-200`. Lo script passa per il record 21, chiama l’azione 39 e riproduce il segmento 1005 fino a 11/1/14. L’azione 39 chiama `0x409b20`, rimuove l’identità dalla lista e azzera il flag `52 + id`. Se l’identità rimossa era attiva, seleziona l’ultima rimasta oppure scrive `-1` nel flag 44.
 
+## Camminata circolare e orientamento di arrivo
+
+L’azione 71 chiama `0x40c950` con primo record, ultimo record e indice iniziale relativo. Mantenere premuto il pulsante dopo l’ultimo record riporta la riproduzione al primo. Nella scena 11/1/18 il percorso inverso parte dal record 38 perché lo script passa `(35, 38, 3)`. `ASwalk.mov` contiene 1.359 campioni video indicizzati da 0 a 1358. Il valore finale 1359 nel record 38 è il limite del filmato. Il runtime raggiunge l’ultimo campione disponibile e poi si ferma o torna all’inizio della sequenza, in base al pulsante.
+
+L’azione 67 chiama `0x40ca00`. Quando il record consente di entrare nella destinazione prima del filmato e l’ultimo argomento è non negativo, la routine richiama `0x40d130` con i due angoli finali dell’azione. Il record 22 torna da 11/1/11 a 11/1/10 e lo script imposta 0° e 51°. Le azioni 69 e 70 impostano la scena prima della riproduzione usando rispettivamente il primo o l’ultimo record. Se il record completato indica un altro nodo, lo raggiungono dopo il filmato. Il percorso corrente verifica 67 e 71. L’azione 69 ricorre in altri ambienti. La 70 non compare nei flussi GOG esaminati.
+
+## Rientro successivo al primo viaggio
+
+L’hotspot in 11/1/22 riproduce il segmento 1011 di `ASanim.mov`, fotogrammi 1322–1907, incrementa il flag 118 e richiama 2/1/100. I due gruppi usano la directory `D_sounds`. La voce 1125 corrisponde a `ASS14L2.aif`. Il nodo 2/1/100 usa il flag 118 per selezionare le voci 1091–1095 e i filmati di Arthur richiesti dall’azione 162. Il ramo del terzo rientro avvia il filmato narrativo 7 e prepara il panorama 2/1/101.
+
+L’azione 81 a `0x40b24b` richiama `0x415ee0`, che avvia l’effetto sonoro 1055 (`FXFlyIn`) e usa `0x415bd0` per la dissolvenza nella modalità panoramica. Il riquadro ha coordinate X=0–639 e Y=64–343. `0x403230` miscela i pixel del panorama con il bianco usando una tabella costruita per il formato RGB corrente. L’azione 112 passa a `0x409d60` la percentuale del volume ambiente e la durata della variazione. `0x40b995` azzera i due riferimenti alle voci usati nelle routine di Arthur e riallinea l’identità nel pannello tramite `0x413aa0`.
+
 ## Prima destinazione temporale
 
 L’azione 156 blocca la visualizzazione del pannello superiore. La routine `0x418c50` seleziona il riquadro a partire dall’epoca. Nell’epoca 2 o 3 il riquadro proviene dal membro 110 di `graph.arc` e viene copiato a (128, 40). La routine `0x418700` imposta il flag 37 quando il puntatore lascia il pannello dopo averlo premuto. Lo script usa quel flag per completare la partenza. L’azione 44 rimuove l’oggetto dall’inventario. Il flag di acquisizione resta disponibile per gli script.

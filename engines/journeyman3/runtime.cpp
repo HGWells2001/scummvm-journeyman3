@@ -226,11 +226,15 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 	}
 	case 64:
 	case 66:
+	case 67:
 	case 89:
 	case 90:
 		return playMovieSegment(action);
 	case 65:
 	case 68:
+	case 69:
+	case 70:
+	case 71:
 		return walkMovieSegments(action);
 	case 73:
 		if (action.arity())
@@ -1298,7 +1302,7 @@ GogRuntime::Result GogRuntime::enterMovieDestination(const MovieSegment &segment
 
 GogRuntime::Result GogRuntime::playMovieRange(const Room &room, const MovieSegment &first,
                                             const MovieSegment &last, MoviePlayback &playback,
-                                            Graphics::ManagedSurface *lastFrame, uint walkCount) {
+                                            Graphics::ManagedSurface *lastFrame, const MovieWalk *walk) {
 	const bool windowed = hasViewport();
 	const Common::String name = Common::String::format("%s%s.mov", room.archiveTag,
 	                                                 first.key >= 1000 ? "anim" : "walk");
@@ -1309,27 +1313,26 @@ GogRuntime::Result GogRuntime::playMovieRange(const Room &room, const MovieSegme
 	presentation.firstFrame = first.firstFrame;
 	presentation.lastFrame = last.lastFrame;
 	presentation.lastFrameImage = lastFrame;
-	presentation.walkSegments = &first;
-	presentation.walkCount = walkCount;
-	presentation.walkButtonHeld = _mouseDown;
+	presentation.walk = walk;
 	const Common::Error error = playMovie(directory.getChild(name), _system, playback, presentation);
 	if (error.getCode() != Common::kNoError) {
 		warning("Journeyman 3: %s", error.getDesc().c_str());
 		return Result::kInvalid;
 	}
 	_state.setFlag(24, playback.skipped);
-	if (playback.releasedWalk) {
-		Common::Event release;
-		release.type = Common::EVENT_LBUTTONUP;
-		release.mouse = playback.walkReleasePosition;
-		trackInput(release);
+	if (playback.mouseButtonChanged) {
+		Common::Event event;
+		event.type = playback.mouseButtonDown ? Common::EVENT_LBUTTONDOWN : Common::EVENT_LBUTTONUP;
+		event.mouse = playback.mouseButtonPosition;
+		trackInput(event);
 	}
 	return playback.canceled ? Result::kHalt : Result::kContinue;
 }
 
 GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
 	const bool conditional = action.code() == 66;
-	if (action.arity() != (conditional ? 3u : 1u) || !_room)
+	const bool extraAlignment = action.code() == 67;
+	if (action.arity() != (conditional || extraAlignment ? 3u : 1u) || !_room)
 		return Result::kInvalid;
 
 	int16 key = action.words[0];
@@ -1344,7 +1347,7 @@ GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
 	if (index < 0)
 		return Result::kInvalid;
 	const MovieSegment &segment = source.movieSegments[index];
-	const bool moves = action.code() == 64 || action.code() == 66;
+	const bool moves = action.code() == 64 || conditional || extraAlignment;
 	const bool enterBefore = moves && segment.end.yaw >= 0;
 	const Result alignment = alignForMovie(segment);
 	if (alignment != Result::kContinue)
@@ -1367,6 +1370,11 @@ GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
 	}
 	if (_panorama.getPixels())
 		segmentView(segment, true, _pitch, _yaw);
+	if (extraAlignment && enterBefore && action.words[2] >= 0) {
+		const Result reorientation = alignView(action.words[1], action.words[2]);
+		if (reorientation != Result::kContinue)
+			return reorientation;
+	}
 	present();
 	debug("Journeyman 3 action %u: %s%s.mov, segment %d, range %u-%u, %u/%u frames, skipped=%d",
 	      action.code(), source.archiveTag, segment.key >= 1000 ? "anim" : "walk",
@@ -1377,7 +1385,8 @@ GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
 
 GogRuntime::Result GogRuntime::walkMovieSegments(const Action &action) {
 	const bool single = action.code() == 65;
-	if (!_room || action.arity() != (single ? 1u : 2u))
+	const bool circular = action.code() == 71;
+	if (!_room || action.arity() != (single ? 1u : circular ? 3u : 2u))
 		return Result::kInvalid;
 	const int16 firstKey = action.words[0], lastKey = single ? firstKey : action.words[1];
 	const Room &source = *_room;
@@ -1390,28 +1399,34 @@ GogRuntime::Result GogRuntime::walkMovieSegments(const Action &action) {
 	if (last.key != lastKey || (firstKey < 1000) != (lastKey < 1000) || first.firstFrame > last.lastFrame)
 		return Result::kUnsupported;
 
-	const Result alignment = alignForMovie(first);
+	const int offset = circular ? action.words[2] : 0;
+	if (offset < 0 || offset > end - start)
+		return Result::kInvalid;
+	const Result alignment = alignForMovie(source.movieSegments[start + offset]);
 	if (alignment != Result::kContinue)
 		return alignment;
+	const int initialDestination = action.code() == 69 ? start : action.code() == 70 ? end : -1;
+	if (initialDestination >= 0) {
+		const Result arrival = enterMovieDestination(source.movieSegments[initialDestination], initialDestination - start);
+		if (arrival != Result::kContinue)
+			return arrival;
+	}
+	const MovieWalk walk{&first, uint(end - start + 1), uint(offset), circular, _mouseDown};
 	MoviePlayback playback;
-	const Result result = playMovieRange(source, first, last, playback, nullptr, end - start + 1);
+	const Result result = playMovieRange(source, first, last, playback, nullptr, &walk);
 	if (result != Result::kContinue)
 		return result;
 
-	int completed = end;
-	if (playback.shownFrames < playback.totalFrames) {
-		const uint32 frame = first.firstFrame + MAX<uint32>(playback.shownFrames, 1) - 1;
-		for (int index = start; index < end; ++index) {
-			if (frame <= source.movieSegments[index].lastFrame) {
-				completed = index;
-				break;
-			}
-		}
-	}
+	const int frame = playback.lastShownFrame >= 0 ? playback.lastShownFrame : source.movieSegments[start + offset].firstFrame;
+	int completed = start;
+	while (completed < end && frame > source.movieSegments[completed].lastFrame)
+		++completed;
 	const MovieSegment &destination = source.movieSegments[completed];
-	const Result arrival = enterMovieDestination(destination, completed - start);
-	if (arrival != Result::kContinue)
-		return arrival;
+	if (completed != initialDestination) {
+		const Result arrival = enterMovieDestination(destination, completed - start);
+		if (arrival != Result::kContinue)
+			return arrival;
+	}
 	if (_panorama.getPixels())
 		segmentView(destination, true, _pitch, _yaw);
 	present();
@@ -1722,45 +1737,55 @@ GogRuntime::Result GogRuntime::verifyFirstIdentity() {
 	return Result::kContinue;
 }
 
-GogRuntime::Result GogRuntime::verifyFirstDisguiseUse() {
-	// Point the camera at the center of the original hotspot before sending the mouse input.
-	auto pointAt = [this](const Interaction &interaction, Common::Point &point) {
-		const int16 *rect = &interaction.spatialWords[0];
-		const double u = (rect[0] + rect[2]) / 2.0;
-		const double v = (rect[1] + rect[3]) / 2.0;
-		const double pitch = (v / _panorama.h - 0.5) * 180;
-		const double yaw = fmod(u / _panorama.w * 360 + 270, 360);
-		if (alignView(pitch, yaw) != Result::kContinue)
-			return false;
-		ProjectionPoint target;
-		if (!panoramaProjection().screenPoint(u, v, target))
-			return false;
-		point = Common::Point(int(target.x + 0.5), int(target.y + 0.5) + kViewport.top);
-		return kViewport.contains(point);
-	};
-	const int16 walking[][3] = {{68, 1, 3}, {68, 3, 4}, {68, 4, 5}, {68, 5, 6}, {64, 17, 10}};
-	for (const auto &step : walking) {
-		const Node &node = *findNode(*_room, _node);
-		const Interaction *walk = nullptr;
-		for (const Interaction &interaction : node.interactions) {
-			if (interaction.spatialWords.size() == 5 && !interaction.actions.empty() &&
-			    interaction.actions.front().code() == uint(step[0]) && interaction.actions.front().words[0] == step[1]) {
-				walk = &interaction;
-				break;
-			}
+bool GogRuntime::pointAtHotspot(const Interaction &interaction, Common::Point &point) {
+	const int16 *rect = &interaction.spatialWords[0];
+	const double u = (rect[0] + rect[2]) / 2.0;
+	const double v = (rect[1] + rect[3]) / 2.0;
+	const double pitch = (v / _panorama.h - 0.5) * 180;
+	const double yaw = fmod(u / _panorama.w * 360 + 270, 360);
+	if (alignView(pitch, yaw) != Result::kContinue)
+		return false;
+	ProjectionPoint target;
+	if (!panoramaProjection().screenPoint(u, v, target))
+		return false;
+	point = Common::Point(int(target.x + 0.5), int(target.y + 0.5) + kViewport.top);
+	return kViewport.contains(point);
+}
+
+GogRuntime::Result GogRuntime::verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint) {
+	const Node &node = *findNode(*_room, _node);
+	const Interaction *walk = nullptr;
+	for (const Interaction &interaction : node.interactions) {
+		if (interaction.spatialWords.size() == 5 && interaction.spatialWords.back() >= 0 && !interaction.actions.empty() &&
+		    interaction.actions.front().code() == opcode && interaction.actions.front().words[0] == segment) {
+			walk = &interaction;
+			break;
 		}
-		Common::Event press;
-		press.type = Common::EVENT_LBUTTONDOWN;
-		if (!walk || !pointAt(*walk, press.mouse))
-			return Result::kInvalid;
-		Common::Event release = press;
-		release.type = Common::EVENT_LBUTTONUP;
-		if (step[0] == 68 && step[1] != 1)
-			_system.getEventManager()->pushEvent(release);
-		if (handleInput(node, press) != Result::kContinue || _node != step[2])
-			return Result::kInvalid;
-		trackInput(release);
 	}
+	Common::Event press;
+	press.type = Common::EVENT_LBUTTONDOWN;
+	if (!walk || !pointAtHotspot(*walk, press.mouse))
+		return Result::kInvalid;
+	Common::Event release = press;
+	release.type = Common::EVENT_LBUTTONUP;
+	if (releaseAtWaypoint)
+		_system.getEventManager()->pushEvent(release);
+	if (handleInput(node, press) != Result::kContinue || _node != destination)
+		return Result::kInvalid;
+	trackInput(release);
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::verifyFirstDisguiseUse() {
+	if (verifyWalkStep(68, 1, 3, false) != Result::kContinue ||
+	    verifyWalkStep(68, 3, 4, true) != Result::kContinue ||
+	    verifyWalkStep(68, 4, 5, true) != Result::kContinue ||
+	    verifyWalkStep(68, 5, 6, true) != Result::kContinue ||
+	    verifyWalkStep(64, 17, 10, false) != Result::kContinue ||
+	    verifyWalkStep(64, 21, 11, false) != Result::kContinue ||
+	    verifyWalkStep(67, 22, 10, false) != Result::kContinue ||
+	    _pitch != 0 || _yaw != 51)
+		return Result::kInvalid;
 	const Node &node = *findNode(*_room, _node);
 	const Interaction *drop = nullptr;
 	for (const Interaction &interaction : node.interactions)
@@ -1769,7 +1794,7 @@ GogRuntime::Result GogRuntime::verifyFirstDisguiseUse() {
 			break;
 		}
 	Common::Point target;
-	if (!drop || !pointAt(*drop, target))
+	if (!drop || !pointAtHotspot(*drop, target))
 		return Result::kInvalid;
 	Common::Event event;
 	event.type = Common::EVENT_LBUTTONDOWN;
@@ -1808,6 +1833,18 @@ GogRuntime::Result GogRuntime::verifyFirstDisguiseUse() {
 	if (_node != 14 || _state.flag(44) != -1 || _state.flag(52) || !_identities.empty() || _identityPortrait.getPixels())
 		return Result::kInvalid;
 	debug("Journeyman 3 disguise use check: identity 0 removed by script, scene 11/1/14");
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::verifyCircularWalk() {
+	if (verifyWalkStep(68, 27, 16, false) != Result::kContinue ||
+	    verifyWalkStep(64, 1001, 17, false) != Result::kContinue ||
+	    verifyWalkStep(71, 31, 18, true) != Result::kContinue ||
+	    verifyWalkStep(71, 35, 17, true) != Result::kContinue ||
+	    verifyWalkStep(71, 31, 18, true) != Result::kContinue ||
+	    verifyWalkStep(64, 1002, 22, false) != Result::kContinue)
+		return Result::kInvalid;
+	debug("Journeyman 3 circular walk check: original forward and reverse segments, scene 11/1/22");
 	return Result::kContinue;
 }
 
@@ -1912,6 +1949,9 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 				if (verifyFirstDisguiseUse() != Result::kContinue)
 					return Common::Error(Common::kReadingFailed, Common::String::format(
 					    "First disguise use at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
+				if (verifyCircularWalk() != Result::kContinue)
+					return Common::Error(Common::kReadingFailed, Common::String::format(
+					    "Circular walk at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
 			}
 			return Common::kNoError;
 		}

@@ -26,6 +26,7 @@
 - Il collaudo esegue la scena piana 11/1/107, le quattro battute originali, i due filmati di Arthur nel pannello e le animazioni di uscita. Verifica gli stati dello script dopo il ritorno al panorama.
 - A 11/1/1 lo script usa l’allineamento della visuale, due voci condizionali e lo spezzone 1010 di `ASanim.mov`. Il trascinamento previsto dall’azione 109 consente di acquisire il primo travestimento e attivarlo nel pannello originale.
 - Il rilascio durante una camminata a tappe ferma la riproduzione al nodo successivo e permette di raggiungere il bivio in 11/1/6. Dal pannello si può selezionare un’identità e trascinarla su un bersaglio compatibile. Lo script originale in 11/1/10 usa e rimuove il primo travestimento e raggiunge 11/1/14.
+- Il percorso prosegue da 11/1/14 fino a 11/1/22 attraverso gli spezzoni originali e una camminata circolare in entrambe le direzioni. La prova mirata del percorso inverso ha mantenuto la pressione oltre l’ultimo fotogramma e si è fermata al nodo 11/1/20 dopo il ritorno al primo record. Il collaudo controlla anche l’orientamento originale di arrivo dell’azione 67.
 - Restano da integrare le soste condizionali delle camminate, lo scorrimento ai bordi durante il trascinamento e i bersagli che accettano una lista di identità. La selezione tra più identità resta da verificare in partita.
 - Zero percorsi di gioco completi verificati. Gli stati dinamici dei pannelli, la navigazione tra nodi, gran parte degli opcode, la progressione e i salvataggi restano da implementare.
 

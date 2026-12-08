@@ -25,6 +25,7 @@ namespace Journeyman3 {
 
 class PanoramaProjection;
 struct MoviePlayback;
+struct MovieWalk;
 
 class GogRuntime final : public ScriptState::Host {
 public:
@@ -92,7 +93,7 @@ private:
 	Result enterMovieDestination(const MovieSegment &segment, uint index);
 	Result playMovieRange(const Room &room, const MovieSegment &first,
 	                      const MovieSegment &last, MoviePlayback &playback,
-	                      Graphics::ManagedSurface *lastFrame = nullptr, uint walkCount = 0);
+	                      Graphics::ManagedSurface *lastFrame = nullptr, const MovieWalk *walk = nullptr);
 	Result setAmbience(int level, uint32 duration);
 	Result selectAmbience(int16 key);
 	void updateAmbience();
@@ -106,6 +107,9 @@ private:
 	Result verifyArthurConversation();
 	Result verifyFirstIdentity();
 	Result verifyFirstDisguiseUse();
+	Result verifyCircularWalk();
+	bool pointAtHotspot(const Interaction &interaction, Common::Point &point);
+	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
 	const Interaction *hitTest(const Node &node, int16 disguise = -1);
 	Common::Error runMenu();
 	void trackInput(const Common::Event &event);

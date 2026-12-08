@@ -87,7 +87,7 @@ if (!$media.Contains($mediaReport) -or $media.Contains('Unknown Cinepak chunk ID
 $media"
 }
 Write-Output $mediaReport
-$startup = Invoke-ScummVM -TimeoutMs 510000 -Arguments @(
+$startup = Invoke-ScummVM -TimeoutMs 570000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value
 )
@@ -171,11 +171,18 @@ foreach ($report in @(
     'Journeyman 3 action 68: AS, segments 5-8, range 281-399, 18/119 frames, scene 11/1/6',
     'Journeyman 3 action 64: ASwalk.mov, segment 17, range 802-820, 19/19 frames, skipped=0',
     'Journeyman 3 action 64: ASwalk.mov, segment 21, range 903-908, 6/6 frames, skipped=0',
+    'Journeyman 3 action 67: ASwalk.mov, segment 22, range 909-915, 7/7 frames, skipped=0',
     'Journeyman 3 action 64: ASanim.mov, segment 1005, range 493-710, 218/218 frames, skipped=0',
-    'Journeyman 3 disguise use check: identity 0 removed by script, scene 11/1/14'
+    'Journeyman 3 disguise use check: identity 0 removed by script, scene 11/1/14',
+    'Journeyman 3 action 68: AS, segments 27-28, range 1016-1109, 94/94 frames, scene 11/1/16',
+    'Journeyman 3 action 64: ASanim.mov, segment 1001, range 0-103, 104/104 frames, skipped=0',
+    'Journeyman 3 action 71: AS, segments 31-34, range 1211-1286, 12/76 frames, scene 11/1/18',
+    'Journeyman 3 action 71: AS, segments 35-38, range 1287-1359, 10/72 frames, scene 11/1/17',
+    'Journeyman 3 action 64: ASanim.mov, segment 1002, range 104-243, 140/140 frames, skipped=0',
+    'Journeyman 3 circular walk check: original forward and reverse segments, scene 11/1/22'
 )) {
     if (!$startup.Contains($report)) {
-        throw "ScummVM did not complete the first disguise sequence. Log directory: $scratch`n$startup"
+        throw "ScummVM did not complete the scripted route after the first time jump. Log directory: $scratch`n$startup"
     }
     Write-Output $report
 }
