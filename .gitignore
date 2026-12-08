@@ -1,0 +1,7 @@
+*
+!/.gitignore
+!/*.md
+!/tools/
+!/tools/archive_audit.py
+!/tests/
+!/tests/test_archive_audit.py

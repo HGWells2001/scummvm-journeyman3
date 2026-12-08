@@ -1,0 +1,28 @@
+# Evidenze di compatibilità
+
+## Campione
+
+GOG 1207659009, inglese. I metadati del launcher identificano `Legacy.exe` come eseguibile principale. La verifica PE riscontra un'immagine x86 PE32, 443.904 byte, con 25 risorse PE. `QuickTime.qts` è presente e l'eseguibile contiene riferimenti al relativo dispatcher. Nomi e SHA-256 di riferimento sono in `tools/archive_audit.py`.
+
+## Archivi
+
+- `graph.arc` inizia con un contatore unsigned little-endian a 32 bit e un offset assoluto unsigned a 32 bit per membro. Il primo offset segue la tabella. Il membro termina al successivo offset o alla fine del file. Tutti i 377 membri contengono una singola bitmap con lunghezza dichiarata corrispondente al suo intervallo.
+- I 24 `*nodes.arc` iniziano con un contatore unsigned little-endian a 32 bit. Ogni voce occupa 20 byte. I primi due campi unsigned a 32 bit sono offset assoluto e lunghezza. I 12 byte rimanenti sono opachi. I 873 intervalli nel campione sono contigui, dalla fine dell'indice alla fine dell'archivio, e ciascuno contiene un JPEG.
+- La presenza di JPEG nei file dei nodi non stabilisce proiezione, ordine visivo o semantica dei campi restanti. In particolare `graph.arc` contiene bitmap e il nome non costituisce evidenza di un grafo di navigazione.
+
+## Dati incorporati
+
+Nell'immagine con base preferita `0x400000`, la routine a VA `0x40c280` cerca fra nove record da 36 byte. In questo esemplare la tabella a VA `0x44c4a0` mappa su dati inizializzati a offset file `0x4aea0`. La routine `0x40c300` usa il contatore a +4 e il puntatore a +8 per consultare liste di puntatori. Tutte le nove liste ricadono in `.data` e totalizzano 25 puntatori. La routine `0x40c470` segue il puntatore a +4 del record selezionato e cerca un identificatore di nodo in un flusso di parole da 16 bit. Due chiamanti, a `0x40c500` e `0x40cd60`, valutano una condizione sul flusso e invocano un dispatcher sugli operandi quando la condizione è soddisfatta. Questo rende concreta la possibilità di interpretare dati originali incorporati. La copertura delle regole di gioco e la semantica degli operatori restano da verificare.
+
+Evidenze REA riproducibili sul digest dell'eseguibile: risorse PE `ev_df70e3a488cd6b585d4bd1b31ef904953ccaf1c39f0742236edadab1a674712a`, lookup della tabella `ev_a3a2f4f1d6d577c19dac68160e993460ea92d99a5e8cc3591191ef5faa5cd078`, ricerca del nodo `ev_d0e38189996b13018036c9552f7dfd820e5b5d465202a157b4e644fa59d18ed6`, chiamante condizionale `ev_8b60e8494d8c1f6e305a13c452695046ac642161b3e601591c6a8fdc10bcc073`. Gli indirizzi provengono da analisi statica di un solo build.
+
+## Media
+
+FFprobe 9.0.2 identifica Cinepak `cvid` come codec video osservato e `raw `, `twos` e `ima4` come tag audio dei MOV analizzabili. Tutti gli AIFF contengono PCM firmato a 8 o 16 bit. L'analisi di `data/TD/TDwalk.mov` trova un atomo `mdat` fino a EOF. La provenienza dei metadati di riproduzione resta da stabilire.
+
+## Confronto ScummVM
+
+Upstream ispezionato alla revisione `93e4d4f1c214a08fc50dc4847b918e7e63d531c1`. I moduli `pegasus` e `buried` sono dedicati ai giochi precedenti. `myst3` è un riferimento per panorama, gestione dei renderer e JPEG. Le classi comuni JPEG/BMP, QuickTime, Cinepak e AIFF sono candidate al riuso. La presenza dei decoder upstream non dimostra l'integrazione con i file GOG.
+
+- [Compatibilità upstream](https://www.scummvm.org/compatibility/)
+- [Revisione del codice upstream](https://github.com/scummvm/scummvm/tree/93e4d4f1c214a08fc50dc4847b918e7e63d531c1)
