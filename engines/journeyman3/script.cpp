@@ -128,6 +128,22 @@ bool readAmbience(WordStream &stream, Room &room) {
 	}
 }
 
+bool readNarrativeCues(const DataSection &data, Common::Array<NarrativeCue> &cues) {
+	for (uint32 address = 0x44e520;; address += 12) {
+		const byte *record = data.at(address, 12);
+		if (!record)
+			return false;
+		const NarrativeCue cue = {READ_LE_INT16(record), READ_LE_INT16(record + 2),
+			READ_LE_INT16(record + 4), READ_LE_INT16(record + 6),
+			READ_LE_INT16(record + 8), READ_LE_INT16(record + 10)};
+		if (!cue.movie)
+			return true;
+		if (cue.movie < 0 || cue.bitmap < 1 || cue.start < 0 || cue.fadeIn < 1 || cue.hold < 0 || cue.fadeOut < 1)
+			return false;
+		cues.push_back(cue);
+	}
+}
+
 bool readSounds(const DataSection &data, Common::Array<SoundResource> &loaded) {
 	for (uint32 address = 0x44c5f8;; address += 10) {
 		const byte *record = data.at(address, 10);
@@ -167,7 +183,7 @@ bool readNodes(WordStream &stream, Room &room) {
 } // namespace
 
 bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
-                    Common::Array<SoundResource> &sounds) {
+                    Common::Array<SoundResource> &sounds, Common::Array<NarrativeCue> &narrativeCues) {
 	if (exe.size() != 443904 || !exe.seek(0) ||
 	    Common::computeStreamMD5AsString(exe) != "0a16615d63426eaa3efc31743259e293" || !exe.seek(0))
 		return false;
@@ -192,7 +208,8 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 		return false;
 
 	Common::Array<SoundResource> loadedSounds;
-	if (!readSounds(data, loadedSounds))
+	Common::Array<NarrativeCue> loadedCues;
+	if (!readSounds(data, loadedSounds) || !readNarrativeCues(data, loadedCues))
 		return false;
 	Common::Array<Room> loaded;
 	struct Span { uint32 begin, end; };
@@ -238,6 +255,7 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 	}
 	rooms.swap(loaded);
 	sounds.swap(loadedSounds);
+	narrativeCues.swap(loadedCues);
 	return true;
 }
 

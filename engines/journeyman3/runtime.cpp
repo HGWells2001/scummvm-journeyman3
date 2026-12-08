@@ -14,6 +14,7 @@
 #include "engines/engine.h"
 #include "engines/util.h"
 #include "graphics/cursorman.h"
+#include "image/bmp.h"
 #include "image/jpeg.h"
 #include "journeyman3/archive.h"
 #include "journeyman3/media.h"
@@ -33,8 +34,9 @@ void initGameScreen() {
 } // namespace
 
 GogRuntime::GogRuntime(const Common::FSNode &root, OSystem &system, const Common::Array<Room> &rooms,
-                       const Common::Array<SoundResource> &sounds)
-	: _root(root), _system(system), _rooms(rooms), _sounds(sounds), _previousCursorVisible(CursorMan.isVisible()) {}
+                       const Common::Array<SoundResource> &sounds, const Common::Array<NarrativeCue> &narrativeCues)
+	: _root(root), _system(system), _rooms(rooms), _sounds(sounds), _narrativeCues(narrativeCues),
+	  _previousCursorVisible(CursorMan.isVisible()) {}
 
 GogRuntime::~GogRuntime() {
 	for (const AmbientTrack &track : _ambientTracks)
@@ -175,6 +177,8 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		_inputLocks += code == 151 ? 1 : -1;
 		CursorMan.showMouse(_inputLocks <= 0);
 		return Result::kContinue;
+	case 158:
+		return playNarrative(action);
 	case 160:
 	case 161:
 		return playLogo(action);
@@ -448,6 +452,52 @@ GogRuntime::Result GogRuntime::playLogo(const Action &action) {
 	return playback.canceled ? Result::kHalt : Result::kContinue;
 }
 
+GogRuntime::Result GogRuntime::playNarrative(const Action &action) {
+	const int16 id = action.words[0];
+	if (action.arity() != 1 || !_room || id < 1 || id > 99)
+		return Result::kInvalid;
+
+	Common::Array<MovieCaption> captions;
+	Common::File graph;
+	ImageArchive archive;
+	for (const NarrativeCue &cue : _narrativeCues) {
+		if (cue.movie != id)
+			continue;
+		if (!graph.isOpen() && (!graph.open(_root.getChild("graph.arc")) || !archive.readIndex(graph, ImageKind::kBitmap)))
+			return Result::kInvalid;
+		Common::ScopedPtr<Common::SeekableReadStream> stream(archive.openMember(graph, 307 + cue.bitmap));
+		Image::BitmapDecoder decoder;
+		if (!stream || !decoder.loadStream(*stream) || !decoder.getSurface())
+			return Result::kInvalid;
+		const Graphics::Surface &surface = *decoder.getSurface();
+		if (surface.w != 396 || surface.h != 28)
+			return Result::kInvalid;
+		MovieCaption caption;
+		caption.cue = cue;
+		caption.image.create(surface.w, surface.h, _system.getScreenFormat());
+		caption.image.blitFrom(surface);
+		captions.push_back(Common::move(caption));
+	}
+
+	const Common::String name = Common::String::format("%sNIS_%02d.mov", _room->archiveTag, id);
+	const auto directory = _root.getChild("data").getChild(_room->archiveTag);
+	MoviePresentation presentation;
+	presentation.top = 64;
+	presentation.captions = &captions;
+	presentation.unpaced = _unpacedNarrative;
+	MoviePlayback playback;
+	const Common::Error error = playMovie(directory.getChild(name), _system, playback, presentation);
+	_state.setFlag(24, playback.skipped || error.getCode() != Common::kNoError);
+	if (error.getCode() != Common::kNoError) {
+		warning("Journeyman 3: %s", error.getDesc().c_str());
+		return Result::kInvalid;
+	}
+	debug("Journeyman 3 NIS %d: %s, %u/%u frames, %u caption frames, skipped=%d, canceled=%d",
+	      id, name.c_str(), playback.shownFrames, playback.totalFrames, playback.captionFrames,
+	      playback.skipped, playback.canceled);
+	return playback.canceled ? Result::kHalt : Result::kContinue;
+}
+
 Common::Error GogRuntime::playLogoActions() {
 	initGameScreen();
 	const Room *room = findRoom(_rooms, 2, 1);
@@ -470,7 +520,8 @@ Common::Error GogRuntime::playLogoActions() {
 	return movies == 2 ? Common::kNoError : Common::Error(Common::kReadingFailed, "QuickTime logo actions missing");
 }
 
-Common::Error GogRuntime::start(bool verifyPrefix) {
+Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
+	_unpacedNarrative = unpacedNarrative;
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
 	_randomSeed = _timeOrigin;
@@ -505,7 +556,7 @@ Common::Error GogRuntime::start(bool verifyPrefix) {
 		const Result selection = dispatchInteraction(*first);
 		debug("Journeyman 3 menu check: cue 1081, hover 3, scene %d/%d/%d, pending action %u",
 		      _room->group, _room->key, _node, _unsupported);
-		if (selection == Result::kUnsupported && _node == 51 && _unsupported == 158)
+		if (selection == Result::kUnsupported && _node == 1 && _unsupported == 1)
 			return Common::kNoError;
 	}
 	return Common::Error(Common::kReadingFailed, Common::String::format(

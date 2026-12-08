@@ -56,7 +56,7 @@ L’originale usa `0x40c6a0` per le aree rettangolari. La voce con selettore -1 
 
 ### Filmati narrativi
 
-L’azione 158 passa l’identificatore a `0x40e590`. Il nome viene formato dal tag di stanza e dalla stringa `NIS_xx` in `Legacy.exe`. La callback `0x40e3e0` cerca sette record da 12 byte a `0x44e520`. Ogni record contiene l’identificatore del filmato, la bitmap e le durate per comparsa, permanenza e scomparsa alla frequenza di riferimento di 15 Hz calcolata in `0x40f920`. La routine `0x414bd0` usa gli indici `307 + bitmap` in `graph.arc`. I riferimenti verificati puntano a immagini da 396 × 28. Il compositor nativo le disegna a Y=344. La riproduzione sincronizzata delle sovrapposizioni NIS resta da implementare.
+L’azione 158 passa l’identificatore a `0x40e590`. Il nome viene formato dal tag di stanza e dalla stringa `NIS_xx` in `Legacy.exe`. La callback `0x40e3e0` cerca sette record da 12 byte a `0x44e520`. Ogni record contiene l’identificatore del filmato, la bitmap e le durate per comparsa, permanenza e scomparsa alla frequenza di riferimento di 15 Hz calcolata in `0x40f920`. La routine `0x414bd0` usa gli indici `307 + bitmap` in `graph.arc`. I riferimenti verificati puntano a immagini da 396 × 28. Il compositor nativo copia il video da Y=64 e le sovrapposizioni da X=0, Y=344. Il motore apre i MOV e le bitmap originali in sola lettura, calcola l’intensità con le durate nel record e riprende lo script dopo la fine del filmato. Esc imposta la variabile 24, che governa la riproduzione del secondo filmato. La corrispondenza pixel per pixel della luminosità con DirectDraw resta da misurare.
 
 ## Confronto ScummVM
 

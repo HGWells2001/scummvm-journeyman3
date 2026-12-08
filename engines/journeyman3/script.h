@@ -45,6 +45,15 @@ struct AmbientEntry {
 	Common::Array<Rule> rules;
 };
 
+struct NarrativeCue {
+	int16 movie;
+	int16 bitmap;
+	int16 start;
+	int16 fadeIn;
+	int16 hold;
+	int16 fadeOut;
+};
+
 struct SoundResource {
 	int16 key;
 	Common::String stem;
@@ -62,7 +71,7 @@ const Room *findRoom(const Common::Array<Room> &rooms, int16 group, int16 room);
 const Node *findNode(const Room &room, int16 node);
 bool testScriptInterpreter();
 bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
-                    Common::Array<SoundResource> &sounds);
+                    Common::Array<SoundResource> &sounds, Common::Array<NarrativeCue> &narrativeCues);
 
 class ScriptState {
 public:

@@ -22,11 +22,11 @@ namespace Journeyman3 {
 class GogRuntime final : public ScriptState::Host {
 public:
 	GogRuntime(const Common::FSNode &root, OSystem &system, const Common::Array<Room> &rooms,
-	           const Common::Array<SoundResource> &sounds);
+	           const Common::Array<SoundResource> &sounds, const Common::Array<NarrativeCue> &narrativeCues);
 	~GogRuntime() override;
 
 	Common::Error playLogoActions();
-	Common::Error start(bool verifyPrefix);
+	Common::Error start(bool verifyPrefix, bool unpacedNarrative = false);
 
 private:
 	struct Overlay {
@@ -55,6 +55,7 @@ private:
 	Result executeHostAction(const Action &action, ScriptState &state) override;
 	Result loadImage(const Action &action);
 	Result playLogo(const Action &action);
+	Result playNarrative(const Action &action);
 	Result setAmbience(int level, uint32 duration);
 	Result selectAmbience(int16 key);
 	void updateAmbience();
@@ -71,6 +72,7 @@ private:
 	OSystem &_system;
 	const Common::Array<Room> &_rooms;
 	const Common::Array<SoundResource> &_sounds;
+	const Common::Array<NarrativeCue> &_narrativeCues;
 	ScriptState _state;
 	const Room *_room = nullptr;
 	int16 _node = 0;
@@ -90,6 +92,7 @@ private:
 	bool _mouseDown = false;
 	bool _pictureEnabled = true;
 	bool _selectingAmbience = false;
+	bool _unpacedNarrative = false;
 	Graphics::ManagedSurface _background;
 };
 

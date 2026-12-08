@@ -6,6 +6,8 @@
 #define JOURNEYMAN3_MEDIA_H
 
 #include "common/error.h"
+#include "graphics/managed_surface.h"
+#include "journeyman3/script.h"
 
 namespace Common {
 class FSNode;
@@ -27,11 +29,24 @@ struct MoviePlayback {
 	uint32 totalFrames = 0;
 	uint32 shownFrames = 0;
 	uint32 elapsedMs = 0;
+	uint32 captionFrames = 0;
 	bool skipped = false;
 	bool canceled = false;
 };
 
-Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayback &playback);
+struct MovieCaption {
+	NarrativeCue cue;
+	Graphics::ManagedSurface image;
+};
+
+struct MoviePresentation {
+	int top = -1;
+	const Common::Array<MovieCaption> *captions = nullptr;
+	bool unpaced = false;
+};
+
+Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayback &playback,
+                        const MoviePresentation &presentation = MoviePresentation());
 Common::Error verifyGogMedia(const Common::FSNode &root, MediaSummary &summary);
 
 } // namespace Journeyman3

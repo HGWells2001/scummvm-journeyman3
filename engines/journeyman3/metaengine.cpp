@@ -66,13 +66,14 @@ public:
 			return Common::Error(Common::kNoGameDataFoundError, "Legacy.exe");
 		Common::Array<Room> rooms;
 		Common::Array<SoundResource> sounds;
-		if (!loadGogScripts(pe, rooms, sounds))
+		Common::Array<NarrativeCue> narrativeCues;
+		if (!loadGogScripts(pe, rooms, sounds, narrativeCues))
 			return Common::Error(Common::kReadingFailed, "Legacy.exe script data");
 
 		const int mode = ConfMan.getInt("boot_param");
-		if (mode == 0 || mode == 3 || mode == 4) {
-			GogRuntime runtime(root, *_system, rooms, sounds);
-			return mode == 3 ? runtime.playLogoActions() : runtime.start(mode == 4);
+		if (mode == 0 || mode == 3 || mode == 4 || mode == 5) {
+			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues);
+			return mode == 3 ? runtime.playLogoActions() : runtime.start(mode != 0, mode == 4);
 		}
 		if (mode == 2) {
 			MediaSummary summary;

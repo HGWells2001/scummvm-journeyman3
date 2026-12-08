@@ -135,9 +135,52 @@ Common::Error verifyDirectory(const Common::FSNode &directory, bool tdWalkDirect
 	return Common::kNoError;
 }
 
+// The original selects caption phases against the QuickTime clock at 15 ticks per second.
+int captionBrightness(const NarrativeCue &cue, int tick) {
+	const int age = tick - cue.start;
+	if (age < 0)
+		return -1;
+	if (age < cue.fadeIn)
+		return age * 100 / cue.fadeIn;
+	const int fadeAge = age - cue.fadeIn - cue.hold;
+	if (fadeAge < 0)
+		return 100;
+	if (fadeAge < cue.fadeOut)
+		return (cue.fadeOut - fadeAge) * 100 / cue.fadeOut;
+	return -1;
+}
+
+bool drawCaption(OSystem &system, const Common::Array<MovieCaption> &captions, int tick,
+                 Graphics::ManagedSurface &shade, bool &wasVisible) {
+	const int top = 344;
+	for (const MovieCaption &caption : captions) {
+		const int brightness = captionBrightness(caption.cue, tick);
+		if (brightness < 0)
+			continue;
+		const Graphics::Surface &source = caption.image.rawSurface();
+		shade.copyFrom(caption.image);
+		for (int y = 0; y < shade.h; ++y) {
+			for (int x = 0; x < shade.w; ++x) {
+				byte r, g, b;
+				source.format.colorToRGB(source.getPixel(x, y), r, g, b);
+				shade.setPixel(x, y, shade.format.RGBToColor(r * brightness / 100, g * brightness / 100, b * brightness / 100));
+			}
+		}
+		system.copyRectToScreen(shade.getPixels(), shade.pitch, 0, top, shade.w, shade.h);
+		wasVisible = true;
+		return true;
+	}
+	if (wasVisible) {
+		system.fillScreen(Common::Rect(0, top, shade.w, top + shade.h), shade.format.RGBToColor(0, 0, 0));
+		wasVisible = false;
+	}
+	return false;
+}
+
 } // namespace
 
-Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayback &playback) {
+Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayback &playback,
+                        const MoviePresentation &presentation) {
 	Common::ScopedPtr<Common::SeekableReadStream> file(node.createReadStream());
 	if (!file)
 		return invalidMedia(node);
@@ -152,8 +195,11 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 	system.fillScreen(target.RGBToColor(0, 0, 0));
 	system.updateScreen();
 
-	movie.start();
-	while (!movie.endOfVideo()) {
+	Graphics::ManagedSurface captionShade;
+	bool captionWasVisible = false;
+	if (!presentation.unpaced)
+		movie.start();
+	while (presentation.unpaced ? playback.shownFrames < playback.totalFrames : !movie.endOfVideo()) {
 		Common::Event event;
 		while (system.getEventManager()->pollEvent(event)) {
 			if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE)
@@ -162,13 +208,15 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 		playback.canceled = Engine::shouldQuit();
 		if (playback.skipped || playback.canceled)
 			break;
-		if (!movie.needsUpdate()) {
+		if (!presentation.unpaced && !movie.needsUpdate()) {
 			system.delayMillis(CLIP<uint32>(movie.getTimeToNextFrame(), 1, 10));
 			continue;
 		}
 
 		const Graphics::Surface *frame = movie.decodeNextFrame();
 		if (!frame) {
+			if (presentation.unpaced)
+				return invalidMedia(node);
 			system.delayMillis(1);
 			continue;
 		}
@@ -182,9 +230,12 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 		const int width = MIN<int>(system.getWidth(), frame->w);
 		const int height = MIN<int>(system.getHeight(), frame->h);
 		const int x = (system.getWidth() - width) / 2;
-		const int y = (system.getHeight() - height) / 2;
+		const int y = presentation.top < 0 ? (system.getHeight() - height) / 2 : presentation.top;
 		system.copyRectToScreen(frame->getBasePtr((frame->w - width) / 2, (frame->h - height) / 2),
 		                        frame->pitch, x, y, width, height);
+		const int tick = presentation.unpaced ? playback.shownFrames : uint64(movie.getTime()) * 15 / 1000;
+		if (presentation.captions && drawCaption(system, *presentation.captions, tick, captionShade, captionWasVisible))
+			++playback.captionFrames;
 		system.updateScreen();
 		if (converted) {
 			converted->free();
@@ -192,7 +243,7 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 		}
 		++playback.shownFrames;
 	}
-	playback.elapsedMs = movie.getTime();
+	playback.elapsedMs = presentation.unpaced ? uint64(playback.shownFrames) * 1000 / 15 : movie.getTime();
 	movie.stop();
 	if (!playback.shownFrames && !playback.skipped && !playback.canceled)
 		return invalidMedia(node);

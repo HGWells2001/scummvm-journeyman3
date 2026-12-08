@@ -87,7 +87,7 @@ if (!$media.Contains($mediaReport) -or $media.Contains('Unknown Cinepak chunk ID
 $media"
 }
 Write-Output $mediaReport
-$startup = Invoke-ScummVM -Arguments @(
+$startup = Invoke-ScummVM -TimeoutMs 120000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value
 )
@@ -96,11 +96,20 @@ if (!$startup.Contains($startupReport)) {
     throw "ScummVM did not pass the script startup checkpoint. Log directory: $scratch`n$startup"
 }
 Write-Output $startupReport
-$menuReport = 'Journeyman 3 menu check: cue 1081, hover 3, scene 2/1/51, pending action 158'
+$menuReport = 'Journeyman 3 menu check: cue 1081, hover 3, scene 2/1/1, pending action 1'
 if (!$startup.Contains($menuReport)) {
     throw "ScummVM did not pass the menu selection checkpoint. Log directory: $scratch`n$startup"
 }
 Write-Output $menuReport
+foreach ($nis in @(
+    '3: TDNIS_03.mov, 1797/1797 frames, 109 caption frames, skipped=0, canceled=0',
+    '4: TDNIS_04.mov, 5099/5099 frames, 139 caption frames, skipped=0, canceled=0'
+)) {
+    if (!$startup.Contains("Journeyman 3 NIS $nis")) {
+        throw "ScummVM did not decode all of $nis. Log directory: $scratch`n$startup"
+    }
+    Write-Output "Journeyman 3 NIS $nis"
+}
 
 $movies = Invoke-ScummVM -TimeoutMs 60000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
