@@ -60,7 +60,7 @@ bool readActions(WordStream &stream, Common::Array<Action> &actions) {
 	}
 }
 
-bool readRules(WordStream &stream, Node &node) {
+bool readRules(WordStream &stream, Common::Array<Rule> &rules) {
 	for (;;) {
 		Rule rule;
 		if (!stream.take(rule.condition))
@@ -69,7 +69,7 @@ bool readRules(WordStream &stream, Node &node) {
 			return true;
 		if (!readActions(stream, rule.actions))
 			return false;
-		node.rules.push_back(Common::move(rule));
+		rules.push_back(Common::move(rule));
 	}
 }
 
@@ -100,6 +100,56 @@ bool readInteractions(WordStream &stream, Node &node) {
 	}
 }
 
+bool readKeys(WordStream &stream, int16 key, Common::Array<int16> &keys) {
+	if (key < -30 || key > 0) {
+		keys.push_back(key);
+		return true;
+	}
+	for (int i = 0; i < -key; ++i) {
+		int16 member;
+		if (!stream.take(member))
+			return false;
+		keys.push_back(member);
+	}
+	return true;
+}
+
+bool readAmbience(WordStream &stream, Room &room) {
+	for (;;) {
+		int16 key;
+		if (!stream.take(key))
+			return false;
+		if (!key)
+			return true;
+		AmbientEntry ambient;
+		if (!readKeys(stream, key, ambient.keys) || !readRules(stream, ambient.rules))
+			return false;
+		room.ambience.push_back(Common::move(ambient));
+	}
+}
+
+bool readSounds(const DataSection &data, Common::Array<SoundResource> &loaded) {
+	for (uint32 address = 0x44c5f8;; address += 10) {
+		const byte *record = data.at(address, 10);
+		if (!record)
+			return false;
+		SoundResource sound;
+		sound.key = READ_LE_INT16(record);
+		if (!sound.key)
+			return true;
+		for (uint i = 2; i < 10 && record[i]; ++i) {
+			const byte ch = record[i];
+			if (!((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+			      (ch >= '0' && ch <= '9') || ch == '_'))
+				return false;
+			sound.stem += char(ch);
+		}
+		if (sound.stem.empty())
+			return false;
+		loaded.push_back(Common::move(sound));
+	}
+}
+
 bool readNodes(WordStream &stream, Room &room) {
 	for (;;) {
 		int16 key;
@@ -108,17 +158,7 @@ bool readNodes(WordStream &stream, Room &room) {
 		if (!key)
 			return true;
 		Node node;
-		if (key >= -30 && key < 0) {
-			for (int i = 0; i < -key; ++i) {
-				int16 member;
-				if (!stream.take(member))
-					return false;
-				node.keys.push_back(member);
-			}
-		} else {
-			node.keys.push_back(key);
-		}
-		if (!readRules(stream, node) || !readInteractions(stream, node))
+		if (!readKeys(stream, key, node.keys) || !readRules(stream, node.rules) || !readInteractions(stream, node))
 			return false;
 		room.nodes.push_back(Common::move(node));
 	}
@@ -126,7 +166,8 @@ bool readNodes(WordStream &stream, Room &room) {
 
 } // namespace
 
-bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms) {
+bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
+                    Common::Array<SoundResource> &sounds) {
 	if (exe.size() != 443904 || !exe.seek(0) ||
 	    Common::computeStreamMD5AsString(exe) != "0a16615d63426eaa3efc31743259e293" || !exe.seek(0))
 		return false;
@@ -150,6 +191,9 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms)
 	if (!data.bytes)
 		return false;
 
+	Common::Array<SoundResource> loadedSounds;
+	if (!readSounds(data, loadedSounds))
+		return false;
 	Common::Array<Room> loaded;
 	struct Span { uint32 begin, end; };
 	Common::Array<Span> spans;
@@ -162,7 +206,7 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms)
 		if (!pointers)
 			return false;
 		for (int i = 0; i < count; ++i) {
-			const byte *record = data.at(READ_LE_UINT32(pointers + i * 4), 8);
+			const byte *record = data.at(READ_LE_UINT32(pointers + i * 4), 12);
 			if (!record)
 				return false;
 			const uint32 start = READ_LE_UINT32(record + 4);
@@ -178,6 +222,12 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms)
 				return false;
 			if (!readNodes(stream, room))
 				return false;
+			const uint32 ambient = READ_LE_UINT32(record + 8);
+			if (ambient) {
+				WordStream ambientStream(data, ambient);
+				if (!readAmbience(ambientStream, room))
+					return false;
+			}
 			for (const Span &existing : spans)
 				if (start < existing.end && existing.begin < stream.address &&
 				    (start != existing.begin || stream.address != existing.end))
@@ -187,6 +237,7 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms)
 		}
 	}
 	rooms.swap(loaded);
+	sounds.swap(loadedSounds);
 	return true;
 }
 
@@ -360,23 +411,29 @@ ScriptState::ActionResult ScriptState::execute(const Action &action, Host *host)
 	return ActionResult::kContinue;
 }
 
-ScriptState::ActionResult ScriptState::runEntryRules(const Node &node, uint &failedOpcode, Host *host) {
+ScriptState::ActionResult ScriptState::runActions(const Common::Array<Action> &actions, uint &failedOpcode, Host *host) {
 	failedOpcode = 0;
-	for (const Rule &rule : node.rules) {
+	for (const Action &action : actions) {
+		const ActionResult result = execute(action, host);
+		if (result != ActionResult::kContinue) {
+			failedOpcode = action.code();
+			return result;
+		}
+	}
+	return ActionResult::kContinue;
+}
+
+ScriptState::ActionResult ScriptState::runRules(const Common::Array<Rule> &rules, uint &failedOpcode, Host *host) {
+	failedOpcode = 0;
+	for (const Rule &rule : rules) {
 		bool enabled;
 		if (!testCondition(rule.condition, enabled))
 			return ActionResult::kInvalid;
 		if (!enabled)
 			continue;
-		for (const Action &action : rule.actions) {
-			const ActionResult result = execute(action, host);
-			if (result == ActionResult::kReturn)
-				break;
-			if (result != ActionResult::kContinue) {
-				failedOpcode = action.code();
-				return result;
-			}
-		}
+		const ActionResult result = runActions(rule.actions, failedOpcode, host);
+		if (result != ActionResult::kContinue && result != ActionResult::kReturn)
+			return result;
 	}
 	return ActionResult::kContinue;
 }

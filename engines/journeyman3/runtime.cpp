@@ -3,11 +3,15 @@
  */
 
 #include "journeyman3/runtime.h"
-#include "audio/mixer.h"
+#include "audio/audiostream.h"
+#include "audio/decoders/aiff.h"
+#include "common/events.h"
 #include "common/file.h"
 #include "common/ptr.h"
 #include "common/system.h"
 #include "common/textconsole.h"
+#include "common/util.h"
+#include "engines/engine.h"
 #include "engines/util.h"
 #include "graphics/cursorman.h"
 #include "image/jpeg.h"
@@ -28,10 +32,14 @@ void initGameScreen() {
 
 } // namespace
 
-GogRuntime::GogRuntime(const Common::FSNode &root, OSystem &system, const Common::Array<Room> &rooms)
-	: _root(root), _system(system), _rooms(rooms), _previousCursorVisible(CursorMan.isVisible()) {}
+GogRuntime::GogRuntime(const Common::FSNode &root, OSystem &system, const Common::Array<Room> &rooms,
+                       const Common::Array<SoundResource> &sounds)
+	: _root(root), _system(system), _rooms(rooms), _sounds(sounds), _previousCursorVisible(CursorMan.isVisible()) {}
 
 GogRuntime::~GogRuntime() {
+	for (const AmbientTrack &track : _ambientTracks)
+		if (track.key)
+			_system.getMixer()->stopHandle(track.handle);
 	CursorMan.showMouse(_previousCursorVisible);
 }
 
@@ -45,6 +53,7 @@ GogRuntime::Result GogRuntime::enter(int16 group, int16 room, int16 node) {
 
 	_room = destination;
 	_node = node;
+	_overlays.clear();
 	_state.setFlag(22, 100);
 	_state.setFlag(23, 1);
 	_state.setFlag(40, 0);
@@ -54,11 +63,8 @@ GogRuntime::Result GogRuntime::enter(int16 group, int16 room, int16 node) {
 	_state.setFlag(51, room);
 	++_entered;
 	++_depth;
-	uint unsupported = 0;
-	const Result result = _state.runEntryRules(*entry, unsupported, this);
+	const Result result = dispatchRules(*entry);
 	--_depth;
-	if (result == Result::kUnsupported && !_unsupported)
-		_unsupported = unsupported;
 	return result;
 }
 
@@ -78,6 +84,11 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		state.setFlag(a, b + (_randomSeed & 0x7fff) % (int(c) - b + 1));
 		return Result::kContinue;
 	}
+	case 35:
+		if (action.arity() != 1 || a <= 0 || a >= 2048)
+			return Result::kInvalid;
+		state.setFlag(a, _node / 100);
+		return Result::kContinue;
 	case 42:
 		if (action.arity() != 1 || a < 0 || a + 97 >= 2048 || _inventory.size() >= 21)
 			return Result::kInvalid;
@@ -86,6 +97,17 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 				return Result::kInvalid;
 		_inventory.push_back(a);
 		state.setFlag(a + 97, 1);
+		return Result::kContinue;
+	case 60:
+		if (action.arity() != 4)
+			return Result::kInvalid;
+		return a <= _mouse.x && _mouse.x <= c && b <= _mouse.y && _mouse.y <= action.words[3] ?
+		       Result::kContinue : Result::kReturn;
+	case 73:
+		if (action.arity())
+			return Result::kInvalid;
+		updateAmbience();
+		present();
 		return Result::kContinue;
 	case 74:
 	case 76: {
@@ -98,11 +120,48 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			return Result::kUnsupported;
 		return enter(group, room, node ? node : _node);
 	}
+	case 83:
+	case 84:
+		if (action.arity() != (code == 83 ? 1u : 0u) || a < 0)
+			return Result::kInvalid;
+		return waitForInputOrTime(uint32(a) * 1000 / 30, code == 84) ? Result::kContinue : Result::kHalt;
+	case 86: {
+		if (action.arity() != 1 || !_room || _depth >= 64)
+			return Result::kInvalid;
+		const Node *node = findNode(*_room, a);
+		if (!node)
+			return Result::kInvalid;
+		++_depth;
+		const Result result = dispatchRules(*node);
+		--_depth;
+		return result;
+	}
+	case 115:
+		if (!_selectingAmbience || action.arity() != 2 || b < 0 || b > 100 || _ambientPlan.size() >= 2)
+			return Result::kUnsupported;
+		_ambientPlan.push_back(AmbientCue{a, b ? b : int16(1)});
+		return Result::kContinue;
 	case 132:
 		if (action.arity())
 			return Result::kInvalid;
 		_system.getMixer()->stopID(5);
 		return Result::kContinue;
+	case 141:
+	case 143: {
+		if (action.arity() != 1 || a < 0)
+			return Result::kInvalid;
+		const Result result = setAmbience(code == 141 ? 0 : 100, uint32(a / 2) * 1000 / 30);
+		if (result != Result::kContinue)
+			return result;
+		_pictureEnabled = code == 143;
+		if (!_pictureEnabled) {
+			_system.fillScreen(_system.getScreenFormat().RGBToColor(0, 0, 0));
+			_system.updateScreen();
+		} else {
+			present();
+		}
+		return Result::kContinue;
+	}
 	case 142:
 		if (action.arity() != 1 || a != 0)
 			return Result::kUnsupported;
@@ -163,8 +222,201 @@ GogRuntime::Result GogRuntime::loadImage(const Action &action) {
 	return Result::kContinue;
 }
 
+GogRuntime::Result GogRuntime::selectAmbience(int16 key) {
+	for (const AmbientEntry &entry : _room->ambience) {
+		for (int16 entryKey : entry.keys) {
+			if (entryKey != key)
+				continue;
+			uint failed = 0;
+			const Result result = _state.runRules(entry.rules, failed, this);
+			if (result != Result::kContinue)
+				return result;
+			break;
+		}
+	}
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::setAmbience(int level, uint32 duration) {
+	if (!_room || _selectingAmbience)
+		return Result::kInvalid;
+	_ambientPlan.clear();
+	_selectingAmbience = true;
+	Result result = selectAmbience(_node);
+	if (result == Result::kContinue && _ambientPlan.empty() && _node != -999)
+		result = selectAmbience(-999);
+	_selectingAmbience = false;
+	if (result != Result::kContinue)
+		return result;
+
+	Audio::Mixer *mixer = _system.getMixer();
+	updateAmbience();
+	for (uint index = 0; index < ARRAYSIZE(_ambientTracks); ++index) {
+		AmbientTrack &track = _ambientTracks[index];
+		const AmbientCue cue = index < _ambientPlan.size() ? _ambientPlan[index] : AmbientCue{0, 0};
+		const int target = Audio::Mixer::kMaxChannelVolume * level * cue.volume / 10000;
+		if (cue.key != track.key && target) {
+			const SoundResource *resource = nullptr;
+			for (const SoundResource &sound : _sounds)
+				if (sound.key == cue.key) {
+					resource = &sound;
+					break;
+				}
+			if (!resource)
+				return Result::kInvalid;
+			Common::String name = resource->stem;
+			name.toLowercase();
+			name += ".aif";
+			const auto path = _root.getChild("J3data").getChild(name);
+			Common::SeekableReadStream *file = path.createReadStream();
+			if (!file)
+				return Result::kUnsupported;
+			Audio::RewindableAudioStream *stream = Audio::makeAIFFStream(file, DisposeAfterUse::YES);
+			if (!stream)
+				return Result::kInvalid;
+			if (track.key)
+				mixer->stopHandle(track.handle);
+			mixer->playStream(Audio::Mixer::kMusicSoundType, &track.handle,
+			                  Audio::makeLoopingAudioStream(stream, 0), -1, 0);
+			track.key = cue.key;
+		}
+		if (track.key) {
+			track.startVolume = mixer->getChannelVolume(track.handle);
+			track.targetVolume = target;
+			track.startTime = _system.getMillis();
+			track.duration = duration;
+		}
+	}
+	updateAmbience();
+	return Result::kContinue;
+}
+
+void GogRuntime::updateAmbience() {
+	Audio::Mixer *mixer = _system.getMixer();
+	const uint32 now = _system.getMillis();
+	for (AmbientTrack &track : _ambientTracks) {
+		if (!track.key)
+			continue;
+		const uint32 elapsed = now - track.startTime;
+		if (elapsed < track.duration) {
+			const int volume = track.startVolume + int64(track.targetVolume - track.startVolume) * elapsed / track.duration;
+			mixer->setChannelVolume(track.handle, volume);
+		} else if (track.targetVolume) {
+			mixer->setChannelVolume(track.handle, track.targetVolume);
+		} else {
+			mixer->stopHandle(track.handle);
+			track.key = 0;
+		}
+	}
+}
+
+GogRuntime::Result GogRuntime::dispatchRules(const Node &node) {
+	uint failed = 0;
+	const Result result = _state.runRules(node.rules, failed, this);
+	if (result == Result::kUnsupported && !_unsupported)
+		_unsupported = failed;
+	return result;
+}
+
+GogRuntime::Result GogRuntime::dispatchInteraction(const Interaction &interaction) {
+	uint failed = 0;
+	const Result result = _state.runActions(interaction.actions, failed, this);
+	if (result == Result::kUnsupported && !_unsupported)
+		_unsupported = failed;
+	return result == Result::kReturn ? Result::kContinue : result;
+}
+
+GogRuntime::Result GogRuntime::hover(const Node &node) {
+	for (const Interaction &interaction : node.interactions) {
+		if (interaction.selector == -1) {
+			const Result result = dispatchInteraction(interaction);
+			if (result != Result::kContinue)
+				return result;
+		}
+	}
+	return Result::kContinue;
+}
+
+const Interaction *GogRuntime::hitTest(const Node &node) {
+	for (const Interaction &interaction : node.interactions) {
+		bool enabled;
+		if (interaction.selector == -1 || !_state.testCondition(interaction.selector, enabled) || !enabled)
+			continue;
+		for (uint index = 0; index + 4 < interaction.spatialWords.size(); index += 4) {
+			const int16 *rect = &interaction.spatialWords[index];
+			const int top = rect[1] >= 1000 ? rect[1] - 1000 : rect[1];
+			if (rect[0] <= _mouse.x && _mouse.x < rect[2] && top <= _mouse.y && _mouse.y < rect[3])
+				return &interaction;
+		}
+	}
+	return nullptr;
+}
+
+void GogRuntime::trackInput(const Common::Event &event) {
+	if (event.type == Common::EVENT_MOUSEMOVE || event.type == Common::EVENT_LBUTTONDOWN ||
+	    event.type == Common::EVENT_LBUTTONUP)
+		_mouse = event.mouse;
+	if (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_LBUTTONUP) {
+		_mouseDown = event.type == Common::EVENT_LBUTTONDOWN;
+		_state.setInput(ScriptState::Input::kLeftMouse, _mouseDown);
+	}
+	if (event.type == Common::EVENT_KEYDOWN || event.type == Common::EVENT_KEYUP) {
+		_state.setInput(ScriptState::Input::kCtrl, event.kbd.hasFlags(Common::KBD_CTRL));
+		_state.setInput(ScriptState::Input::kAlt, event.kbd.hasFlags(Common::KBD_ALT));
+		_state.setInput(ScriptState::Input::kShift, event.kbd.hasFlags(Common::KBD_SHIFT));
+		if (event.kbd.keycode == Common::KEYCODE_e)
+			_state.setInput(ScriptState::Input::kE, event.type == Common::EVENT_KEYDOWN);
+	}
+}
+
+bool GogRuntime::waitForInputOrTime(uint32 millis, bool waitForMouseRelease) {
+	const uint32 start = _system.getMillis();
+	present();
+	while (waitForMouseRelease ? _mouseDown : _system.getMillis() - start < millis) {
+		Common::Event event;
+		while (_system.getEventManager()->pollEvent(event))
+			trackInput(event);
+		if (Engine::shouldQuit())
+			return false;
+		updateAmbience();
+		_system.delayMillis(5);
+	}
+	return true;
+}
+
+Common::Error GogRuntime::runMenu() {
+	while (!Engine::shouldQuit()) {
+		Common::Event event;
+		while (_system.getEventManager()->pollEvent(event)) {
+			trackInput(event);
+			const Node *node = _room ? findNode(*_room, _node) : nullptr;
+			if (!node)
+				return Common::Error(Common::kReadingFailed, "Menu node");
+			if (_inputLocks > 0)
+				continue;
+			Result result = Result::kContinue;
+			if (event.type == Common::EVENT_MOUSEMOVE)
+				result = hover(*node);
+			else if (event.type == Common::EVENT_LBUTTONDOWN) {
+				const Interaction *hit = hitTest(*node);
+				if (hit)
+					result = dispatchInteraction(*hit);
+			}
+			if (result == Result::kHalt)
+				return Common::kNoError;
+			if (result != Result::kContinue)
+				return Common::Error(Common::kReadingFailed, Common::String::format(
+				    "Scene %d/%d/%d stopped at action %u", _room->group, _room->key, _node, _unsupported));
+			present();
+		}
+		updateAmbience();
+		_system.delayMillis(10);
+	}
+	return Common::kNoError;
+}
+
 void GogRuntime::present() {
-	if (!_background.getPixels())
+	if (!_pictureEnabled || !_background.getPixels())
 		return;
 	Graphics::ManagedSurface buffer;
 	buffer.copyFrom(_background);
@@ -232,9 +484,30 @@ Common::Error GogRuntime::start(bool verifyPrefix) {
 	const int room = _room ? _room->key : 0;
 	debug("Journeyman 3 startup: %u entries, scene %d/%d/%d, background %d, %u overlays, pending action %u",
 	      _entered, group, room, _node, _backgroundKey, _overlays.size(), _unsupported);
-	if (verifyPrefix && result == Result::kUnsupported && group == 2 && room == 1 && _node == 50 &&
-	    _backgroundKey == 50 && _overlays.size() == 10 && _unsupported == 141)
-		return Common::kNoError;
+	if (result == Result::kContinue && group == 2 && room == 1 && _node == 50) {
+		if (!verifyPrefix)
+			return runMenu();
+		const Node &menu = *findNode(*_room, _node);
+		const Interaction *first = nullptr;
+		for (const Interaction &interaction : menu.interactions)
+			if (interaction.selector == 1 && interaction.spatialWords.size() == 5) {
+				first = &interaction;
+				break;
+			}
+		if (!first || _backgroundKey != 50 || _overlays.size() != 10 || _inputLocks != 0 ||
+		    _ambientTracks[0].key != 1081 || !_system.getMixer()->isSoundHandleActive(_ambientTracks[0].handle))
+			return Common::Error(Common::kReadingFailed, "Menu startup state");
+		const int16 *rect = &first->spatialWords[0];
+		_mouse = Common::Point((rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2);
+		if (hover(menu) != Result::kContinue || _state.flag(3) != 1 || hitTest(menu) != first)
+			return Common::Error(Common::kReadingFailed, "Menu hover");
+		present();
+		const Result selection = dispatchInteraction(*first);
+		debug("Journeyman 3 menu check: cue 1081, hover 3, scene %d/%d/%d, pending action %u",
+		      _room->group, _room->key, _node, _unsupported);
+		if (selection == Result::kUnsupported && _node == 51 && _unsupported == 158)
+			return Common::kNoError;
+	}
 	return Common::Error(Common::kReadingFailed, Common::String::format(
 	    "Early startup stopped at scene %d/%d/%d, action %u", group, room, _node, _unsupported));
 }

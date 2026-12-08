@@ -1,6 +1,6 @@
 # Stato del progetto
 
-**INCOMPLETO.** Il modulo ScummVM riconosce l’edizione GOG e interpreta il percorso di avvio fino allo sfondo del menu principale. Il percorso si arresta sull’azione di transizione sonora 141.
+**INCOMPLETO.** Il modulo ScummVM riconosce l’edizione GOG, apre il menu principale con il suo audio e interpreta il primo pulsante. Nuova partita raggiunge il nodo 2/1/51 e si arresta sull’azione cinematografica 158.
 
 - Verificata in sola lettura l'installazione GOG inglese 1207659009. Contiene 942 file per 4.157.994.167 byte.
 - Letti e convalidati 25 indici ARC, con 873 membri JPEG e 377 membri BMP. Un controllo separato ha decodificato tutte le immagini in memoria con Pillow 11.3.0.
@@ -14,6 +14,7 @@
 - Corretto il disallineamento Cinepak causato da una firma di coda di 10 byte. Il test copre fotogrammi sintetici normali, con coda QuickTime e con intestazione Sega.
 - Il runtime legge le chiavi delle stanze e degli asset JPEG, le coordinate di composizione e le regole originali di ingresso. Le build Debug e Release raggiungono il nodo del menu 2/1/50 dopo quattro ingressi, caricano lo sfondo 50 e registrano dieci sovrapposizioni.
 - Nei test delle azioni QuickTime originali 160 e 161, entrambe le build hanno presentato tutti i 281 fotogrammi di RedOrb.mov e i 240 di Presto.mov con il clock multimediale. Il collaudo utilizza un backend video e audio simulato e non certifica la sincronizzazione percepibile.
-- Zero percorsi di gioco verificati. L’interazione con il menu, il renderer panoramico, gran parte degli opcode, la progressione e i salvataggi restano da implementare.
+- Il collaudo del menu carica 775 riferimenti sonori e 286 voci di ambiente, avvia la traccia 1081, verifica il passaggio del mouse sul primo pulsante e ne esegue le azioni originali fino alla scena 2/1/51. Le altre opzioni del menu richiedono ulteriori opcode.
+- Zero percorsi di gioco completi verificati. Il renderer panoramico, gran parte degli opcode, la progressione e i salvataggi restano da implementare.
 
 L'ultimo checkpoint verificato si identifica con `git log -1 --oneline` nel checkout pulito. La corrispondenza col remoto si verifica con `git rev-parse HEAD` e `git ls-remote origin refs/heads/main`.

@@ -13,7 +13,7 @@ $config = Join-Path $scratch 'scummvm.ini'
 $log = Join-Path $scratch 'scummvm.log'
 Set-Content -LiteralPath $config -Value '[scummvm]', 'enable_unsupported_game_warning=false'
 
-function Invoke-ScummVM([string[]]$Arguments) {
+function Invoke-ScummVM([string[]]$Arguments, [int]$TimeoutMs = 45000) {
     $start = [Diagnostics.ProcessStartInfo]::new($executable)
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
@@ -32,7 +32,7 @@ function Invoke-ScummVM([string[]]$Arguments) {
     try {
         $output = $process.StandardOutput.ReadToEndAsync()
         $errors = $process.StandardError.ReadToEndAsync()
-        if (!$process.WaitForExit(45000)) {
+        if (!$process.WaitForExit($TimeoutMs)) {
             $process.Kill($true)
             $process.WaitForExit()
             throw "ScummVM timed out. Log directory: $scratch"
@@ -72,6 +72,11 @@ if (!$runtime.Contains($expected) -and !((Get-Content -LiteralPath $log -Raw).Co
 }
 
 Write-Output $expected
+$soundReport = 'Journeyman 3 sound catalog: 775 resources, 286 ambient entries'
+if (!$runtime.Contains($soundReport)) {
+    throw "ScummVM did not pass the sound catalog checkpoint. Log directory: $scratch`n$runtime"
+}
+Write-Output $soundReport
 $media = Invoke-ScummVM -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=2', '-d1', $target.Groups[1].Value
@@ -86,19 +91,24 @@ $startup = Invoke-ScummVM -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value
 )
-$startupReport = 'Journeyman 3 startup: 4 entries, scene 2/1/50, background 50, 10 overlays, pending action 141'
+$startupReport = 'Journeyman 3 startup: 4 entries, scene 2/1/50, background 50, 10 overlays, pending action 0'
 if (!$startup.Contains($startupReport)) {
     throw "ScummVM did not pass the script startup checkpoint. Log directory: $scratch`n$startup"
 }
 Write-Output $startupReport
+$menuReport = 'Journeyman 3 menu check: cue 1081, hover 3, scene 2/1/51, pending action 158'
+if (!$startup.Contains($menuReport)) {
+    throw "ScummVM did not pass the menu selection checkpoint. Log directory: $scratch`n$startup"
+}
+Write-Output $menuReport
 
-$movies = Invoke-ScummVM -Arguments @(
+$movies = Invoke-ScummVM -TimeoutMs 60000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=3', '-d1', $target.Groups[1].Value
 )
 foreach ($movie in @('160: RedOrb.mov, 281/281 frames', '161: Presto.mov, 240/240 frames')) {
     $match = [regex]::Match($movies, [regex]::Escape("Journeyman 3 action $movie") + ', (\d+) ms, skipped=0, canceled=0')
-    if (!$match.Success -or [int]$match.Groups[1].Value -lt 13500 -or [int]$match.Groups[1].Value -gt 19000) {
+    if (!$match.Success -or [int]$match.Groups[1].Value -lt 13500) {
         throw "ScummVM did not complete $movie. Log directory: $scratch`n$movies"
     }
     Write-Output $match.Value

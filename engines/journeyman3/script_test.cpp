@@ -85,7 +85,7 @@ bool testScriptInterpreter() {
 	second.actions.push_back(instruction(20, 2, 100, 0));
 	node.rules.push_back(second);
 	uint failed = 0;
-	return state.runEntryRules(node, failed) == Result::kUnsupported && failed == 1 && state.flag(100) == 2;
+	return state.runRules(node.rules, failed) == Result::kUnsupported && failed == 1 && state.flag(100) == 2;
 }
 
 } // namespace Journeyman3

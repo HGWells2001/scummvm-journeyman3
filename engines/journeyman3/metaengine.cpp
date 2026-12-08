@@ -65,12 +65,13 @@ public:
 		if (!pe.open(root.getChild("Legacy.exe")))
 			return Common::Error(Common::kNoGameDataFoundError, "Legacy.exe");
 		Common::Array<Room> rooms;
-		if (!loadGogScripts(pe, rooms))
+		Common::Array<SoundResource> sounds;
+		if (!loadGogScripts(pe, rooms, sounds))
 			return Common::Error(Common::kReadingFailed, "Legacy.exe script data");
 
 		const int mode = ConfMan.getInt("boot_param");
 		if (mode == 0 || mode == 3 || mode == 4) {
-			GogRuntime runtime(root, *_system, rooms);
+			GogRuntime runtime(root, *_system, rooms, sounds);
 			return mode == 3 ? runtime.playLogoActions() : runtime.start(mode == 4);
 		}
 		if (mode == 2) {
@@ -114,6 +115,10 @@ public:
 			}
 		}
 
+		uint ambient = 0;
+		for (const Room &room : rooms)
+			ambient += room.ambience.size();
+		debug("Journeyman 3 sound catalog: %u resources, %u ambient entries", sounds.size(), ambient);
 		debug("Journeyman 3 GOG check: %u rooms, %u nodes, %u rules, %u interactions, %u actions, %u BMP, %u JPEG",
 		      rooms.size(), nodes, rules, interactions, actions, bmps, jpegs);
 		return Common::kNoError;

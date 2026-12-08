@@ -48,6 +48,16 @@ La routine `0x408ca0` azzera lo stato e imposta la variabile 1 a uno e la variab
 
 Le azioni 160 e 161 aprono i rispettivi MOV direttamente dal disco e visualizzano i fotogrammi al centro della schermata in rapporto nativo. Il rettangolo originale a VA `0x453c00` misura 640 × 480 e `0x410050` centra il rettangolo del filmato. Il tasto Esc è controllato da `0x411c80`. La routine `0x40fc10` imposta la variabile 24 quando il filmato viene saltato. Il collaudo dei due opcode li esegue separatamente dalle condizioni che decidono la loro presenza durante la partita.
 
+### Musica del menu e selezione delle aree
+
+Il puntatore a +8 del record di stanza indirizza un flusso di selezione sonora. `0x40a030` seleziona la chiave del nodo corrente e fa eseguire le regole del blocco. `0x409dc0` riprova con la chiave -999 quando il primo passaggio non determina una traccia. La tabella a `0x44c5f8` contiene 775 record composti da identificatore a 16 bit e nome ASCII di otto byte. Per il nodo 2/1/50, la regola originale usa l’azione 115 con risorsa 1081 e volume 50. Il nome proviene dalla tabella e il file GOG corrispondente è `J3data/td_menu.aif`. Il runtime usa il mixer ScummVM. La selezione di file ambientali fuori da `J3data` e le transizioni originali a canali sovrapposti restano da implementare.
+
+L’originale usa `0x40c6a0` per le aree rettangolari. La voce con selettore -1 aggiorna le coordinate e può eseguire l’azione 86. Nel menu tale azione porta alle regole di puntamento del nodo 1050 senza modificare il nodo corrente. L’azione 60 controlla il rettangolo con bordi inclusivi e aggiorna, tramite le azioni successive, i flag usati dalle sovrapposizioni. I rettangoli di clic leggono i bordi inferiore e destro come esclusivi. Il primo pulsante attiva il nodo 51. Il collaudo usa il centro del rettangolo ricavato dallo script.
+
+### Filmati narrativi
+
+L’azione 158 passa l’identificatore a `0x40e590`. Il nome viene formato dal tag di stanza e dalla stringa `NIS_xx` in `Legacy.exe`. La callback `0x40e3e0` cerca sette record da 12 byte a `0x44e520`. Ogni record contiene l’identificatore del filmato, la bitmap e le durate per comparsa, permanenza e scomparsa alla frequenza di riferimento di 15 Hz calcolata in `0x40f920`. La routine `0x414bd0` usa gli indici `307 + bitmap` in `graph.arc`. I riferimenti verificati puntano a immagini da 396 × 28. Il compositor nativo le disegna a Y=344. La riproduzione sincronizzata delle sovrapposizioni NIS resta da implementare.
+
 ## Confronto ScummVM
 
 Upstream ispezionato alla revisione `93e4d4f1c214a08fc50dc4847b918e7e63d531c1`. I moduli `pegasus` e `buried` sono dedicati ai giochi precedenti. `myst3` è un riferimento per panorama, gestione dei renderer e JPEG. Le classi comuni JPEG/BMP, QuickTime, Cinepak e AIFF sono candidate al riuso. La presenza dei decoder upstream non dimostra l'integrazione con i file GOG.

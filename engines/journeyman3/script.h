@@ -7,6 +7,7 @@
 
 #include "common/array.h"
 #include "common/scummsys.h"
+#include "common/str.h"
 
 namespace Common {
 class SeekableReadStream;
@@ -39,17 +40,29 @@ struct Node {
 	Common::Array<Interaction> interactions;
 };
 
+struct AmbientEntry {
+	Common::Array<int16> keys;
+	Common::Array<Rule> rules;
+};
+
+struct SoundResource {
+	int16 key;
+	Common::String stem;
+};
+
 struct Room {
 	int16 group;
 	int16 key;
 	char archiveTag[3];
 	Common::Array<Node> nodes;
+	Common::Array<AmbientEntry> ambience;
 };
 
 const Room *findRoom(const Common::Array<Room> &rooms, int16 group, int16 room);
 const Node *findNode(const Room &room, int16 node);
 bool testScriptInterpreter();
-bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms);
+bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
+                    Common::Array<SoundResource> &sounds);
 
 class ScriptState {
 public:
@@ -66,7 +79,8 @@ public:
 	void setCombinedState(byte first, uint16 second);
 	bool testCondition(int16 word, bool &result);
 	ActionResult execute(const Action &action, Host *host = nullptr);
-	ActionResult runEntryRules(const Node &node, uint &failedOpcode, Host *host = nullptr);
+	ActionResult runRules(const Common::Array<Rule> &rules, uint &failedOpcode, Host *host = nullptr);
+	ActionResult runActions(const Common::Array<Action> &actions, uint &failedOpcode, Host *host = nullptr);
 	void setFlag(uint index, int16 value);
 	int16 flag(uint index) const;
 
