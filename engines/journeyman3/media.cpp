@@ -1,0 +1,145 @@
+/* ScummVM - Graphic Adventure Engine
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "journeyman3/media.h"
+#include "audio/audiostream.h"
+#include "audio/decoders/aiff.h"
+#include "common/file.h"
+#include "common/fs.h"
+#include "common/memstream.h"
+#include "common/ptr.h"
+#include "graphics/surface.h"
+#include "image/codecs/cinepak.h"
+#include "video/qt_decoder.h"
+
+namespace Journeyman3 {
+
+namespace {
+
+bool testCinepakTrailer() {
+	// One synthetic 4x4 Cinepak strip, one grayscale codebook entry and a V1 vector.
+	const byte packet[] = {
+		0, 0, 0, 35, 0, 4, 0, 4, 0, 1,
+		0x10, 0, 0, 25, 0, 0, 0, 0, 0, 4, 0, 4,
+		0x26, 0, 0, 8, 8, 19, 64, 149,
+		0x32, 0, 0, 5, 0,
+		'A', 'q', 'N', 'c', 'Q', 's', 'f', 'T', 'u', 'p'
+	};
+	const uint frameSize = 35;
+	byte sega[frameSize + 6];
+	memcpy(sega, packet, 10);
+	memset(sega + 10, 0, 6);
+	sega[10] = 0xfe;
+	memcpy(sega + 16, packet + 10, frameSize - 10);
+
+	Common::MemoryReadStream plain(packet, frameSize);
+	Image::CinepakDecoder ordinary;
+	const Graphics::Surface *expected = ordinary.decodeFrame(plain);
+	if (!expected || expected->w != 4 || expected->h != 4 ||
+	    expected->getPixel(0, 0) == expected->getPixel(3, 3))
+		return false;
+
+	Common::MemoryReadStream padded(packet, sizeof(packet));
+	Common::MemoryReadStream withSegaHeader(sega, sizeof(sega));
+	Common::SeekableReadStream *variants[] = {&padded, &withSegaHeader};
+	for (Common::SeekableReadStream *variant : variants) {
+		Image::CinepakDecoder decoder;
+		const Graphics::Surface *actual = decoder.decodeFrame(*variant);
+		if (!actual || actual->w != 4 || actual->h != 4 || actual->format != expected->format)
+			return false;
+		for (int y = 0; y < 4; ++y)
+			if (memcmp(expected->getBasePtr(0, y), actual->getBasePtr(0, y), 4 * expected->format.bytesPerPixel) != 0)
+				return false;
+	}
+	return true;
+}
+
+Common::Error invalidMedia(const Common::FSNode &node) {
+	return Common::Error(Common::kReadingFailed, node.getPath().toString());
+}
+
+Common::Error verifyAiff(const Common::FSNode &node, MediaSummary &summary) {
+	Common::ScopedPtr<Common::SeekableReadStream> file(node.createReadStream());
+	if (!file)
+		return invalidMedia(node);
+	Common::ScopedPtr<Audio::RewindableAudioStream> sound(
+	    Audio::makeAIFFStream(file.get(), DisposeAfterUse::NO));
+	if (!sound || sound->getRate() <= 0)
+		return invalidMedia(node);
+
+	uint samples = 0;
+	int16 buffer[2048];
+	while (!sound->endOfData()) {
+		const int count = sound->readBuffer(buffer, ARRAYSIZE(buffer));
+		if (count <= 0)
+			return invalidMedia(node);
+		samples += count;
+	}
+	if (!samples || file->err())
+		return invalidMedia(node);
+	summary.aiffSamples += samples;
+	++summary.aiff;
+	return Common::kNoError;
+}
+
+Common::Error verifyMovie(const Common::FSNode &node, bool expectedMissingHeader, MediaSummary &summary) {
+	Common::ScopedPtr<Common::SeekableReadStream> file(node.createReadStream());
+	if (!file)
+		return invalidMedia(node);
+
+	// The English GOG TD walk file has a zero-length mdat covering EOF and
+	// no movie header in this fork. Keep it visible in the verification report.
+	if (expectedMissingHeader && file->size() == 34988 && file->readUint32BE() == 0 &&
+	    file->readUint32BE() == MKTAG('m', 'd', 'a', 't')) {
+		++summary.moviesMissingHeader;
+		return Common::kNoError;
+	}
+	if (!file->seek(0))
+		return invalidMedia(node);
+
+	Video::QuickTimeDecoder movie;
+	if (!movie.loadStream(file.release()))
+		return invalidMedia(node);
+	if (!movie.getFrameCount()) {
+		++summary.moviesWithoutVideo;
+		return Common::kNoError;
+	}
+	if (!movie.decodeNextFrame())
+		return invalidMedia(node);
+	++summary.moviesWithVideo;
+	return Common::kNoError;
+}
+
+Common::Error verifyDirectory(const Common::FSNode &directory, bool tdWalkDirectory, MediaSummary &summary) {
+	Common::FSList entries;
+	if (!directory.getChildren(entries, Common::FSNode::kListAll, false))
+		return invalidMedia(directory);
+
+	for (const Common::FSNode &node : entries) {
+		const Common::String name = node.getName();
+		Common::Error result = Common::kNoError;
+		if (node.isDirectory())
+			result = verifyDirectory(node, name.equalsIgnoreCase("TD"), summary);
+		else if (name.hasSuffixIgnoreCase(".aif"))
+			result = verifyAiff(node, summary);
+		else if (name.hasSuffixIgnoreCase(".mov"))
+			result = verifyMovie(node, tdWalkDirectory && name.equalsIgnoreCase("TDwalk.mov"), summary);
+		if (result.getCode() != Common::kNoError)
+			return result;
+	}
+	return Common::kNoError;
+}
+
+} // namespace
+
+Common::Error verifyGogMedia(const Common::FSNode &root, MediaSummary &summary) {
+	if (!testCinepakTrailer())
+		return Common::Error(Common::kReadingFailed, "Cinepak trailer self-test");
+	const Common::Error result = verifyDirectory(root.getChild("data"), false, summary);
+	if (result.getCode() != Common::kNoError)
+		return result;
+	return verifyDirectory(root.getChild("J3data"), false, summary);
+}
+
+} // namespace Journeyman3

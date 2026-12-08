@@ -72,4 +72,14 @@ if (!$runtime.Contains($expected) -and !((Get-Content -LiteralPath $log -Raw).Co
 }
 
 Write-Output $expected
+$media = Invoke-ScummVM -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=2', '-d1', $target.Groups[1].Value
+)
+$mediaReport = 'Journeyman 3 media check: 801 AIFF, 190662481 PCM samples, 93 MOV first frames, 1 MOV without video, 1 MOV missing header'
+if (!$media.Contains($mediaReport) -or $media.Contains('Unknown Cinepak chunk ID')) {
+    throw "ScummVM did not pass the media checkpoint. Log directory: $scratch
+$media"
+}
+Write-Output $mediaReport
 Write-Output "Logs: $scratch"

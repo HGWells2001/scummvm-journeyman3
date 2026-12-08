@@ -36,7 +36,9 @@ Il modulo C++ esegue le azioni 20–31, 34 e 45–53. Le prime modificano byte d
 
 ## Media
 
-FFprobe 9.0.2 identifica Cinepak `cvid` come codec video osservato e `raw `, `twos` e `ima4` come tag audio dei MOV analizzabili. Tutti gli AIFF contengono PCM firmato a 8 o 16 bit. L'analisi di `data/TD/TDwalk.mov` trova un atomo `mdat` fino a EOF. La provenienza dei metadati di riproduzione resta da stabilire.
+FFprobe 9.0.2 identifica Cinepak `cvid` come codec video osservato e `raw `, `twos` e `ima4` come tag audio dei MOV analizzabili. Tutti gli AIFF contengono PCM firmato a 8 o 16 bit. L'analisi di `data/TD/TDwalk.mov` trova un atomo `mdat` fino a EOF. La provenienza dei metadati di riproduzione resta da stabilire. Nel campione la routine a VA `0x40f8e0` sceglie il suffisso `walk.mov` per gli identificatori minori di 1000 e `anim.mov` altrimenti. Le azioni 160 e 161 conducono rispettivamente ai lettori di `RedOrb.mov` e `Presto.mov`. Le istruzioni compaiono nelle regole del gruppo 2, stanza 1, nodo 99. Gli effetti delle azioni che le precedono e la selezione iniziale del nodo da parte dell’applicazione restano da verificare.
+
+Nei primi pacchetti video di 12 dei 93 MOV con video, la lunghezza dichiarata Cinepak coincide con la fine delle strip. Il campione QuickTime aggiunge 10 byte con la firma ASCII `AqNcQsfTup` dopo tale limite. Il decoder comune interpretava la differenza di lunghezza come possibile intestazione Sega e avanzava di due byte prima della prima strip. La patch disattiva quell'avanzamento soltanto in presenza della coda esatta. Il test confronta pixel sintetici con e senza coda e verifica anche la variante con intestazione Sega. Nel collaudo del primo fotogramma sull'intera raccolta scompaiono gli avvisi di chunk sconosciuto. La comparazione pixel per pixel dei filmati originali completi resta da fare.
 
 ## Confronto ScummVM
 

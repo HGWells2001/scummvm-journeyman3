@@ -17,3 +17,5 @@
 !/engines/journeyman3/configure.engine
 !/engines/journeyman3/module.mk
 !/tests/test_scummvm.ps1
+!/patches/
+!/patches/scummvm-cinepak-trailer.patch

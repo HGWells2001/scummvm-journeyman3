@@ -10,6 +10,8 @@
 - I confronti binari di CD-ROM, DVD e altre lingue restano da eseguire su esemplari disponibili.
 - Build ScummVM Windows x64 Debug e Release verificate. In entrambe ScummVM rileva e aggiunge il gioco alla configurazione del launcher, avvia il target di collaudo, legge i 25 flussi e decodifica 1.250 immagini direttamente dall’installazione GOG. Il test copre anche 22 opcode di modifica delle variabili e controllo di flusso su dati sintetici.
 - Il decoder BMP condiviso non gestisce i 37 membri a 1 bit per pixel. Il modulo li decodifica con un lettore locale. Il collaudo usa i decoder comuni per le altre 340 BMP e per tutte le 873 JPEG.
+- ScummVM ha decodificato integralmente 801 AIFF, per 190.662.481 campioni PCM, e prodotto il primo fotogramma dei 93 MOV con traccia video. Un MOV analizzabile contiene solo audio. `TDwalk.mov` resta privo di intestazione nel fork dati esaminato.
+- Corretto il disallineamento Cinepak causato da una firma di coda di 10 byte. Il test copre fotogrammi sintetici normali, con coda QuickTime e con intestazione Sega.
 - Zero percorsi di gioco verificati. Il renderer panoramico, la riproduzione sincronizzata, la maggior parte degli opcode, la progressione e i salvataggi restano da implementare.
 
 L'ultimo checkpoint verificato si identifica con `git log -1 --oneline` nel checkout pulito. La corrispondenza col remoto si verifica con `git rev-parse HEAD` e `git ls-remote origin refs/heads/main`.

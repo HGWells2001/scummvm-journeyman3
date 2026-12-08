@@ -26,7 +26,7 @@ L'emulatore legge il campione GOG, carica la routine di confronto, la tabella di
 
 ### Build ScummVM su Windows
 
-Checkout ScummVM `93e4d4f1c214a08fc50dc4847b918e7e63d531c1`. Copiare `engines/journeyman3` nella directory `engines` del checkout di prova. Da MSYS2 in modalità MINGW64, in una directory di build accanto a `scummvm`:
+Checkout ScummVM `93e4d4f1c214a08fc50dc4847b918e7e63d531c1`. Copiare `engines/journeyman3` nella directory `engines` del checkout di prova e applicare `patches/scummvm-cinepak-trailer.patch` dalla radice del checkout ScummVM con `git apply` e il percorso assoluto della patch. Da MSYS2 in modalità MINGW64, in una directory di build accanto a `scummvm`:
 
 ```bash
 CXX=g++ ../scummvm/configure --host=x86_64-w64-mingw32 --disable-all-engines \
@@ -43,4 +43,4 @@ Test in PowerShell 7.7:
 ./tests/test_scummvm.ps1 -ScummVM 'work/build-release/scummvm.exe' -GameData 'C:\Program Files (x86)\GOG Galaxy\Games\Journeyman Project 3' -DllDirectory 'C:\msys64\mingw64\bin'
 ```
 
-Entrambe le configurazioni superano la rilevazione, la creazione del target launcher, l'avvio del target attraverso la configurazione generata e il collaudo dei decoder e dell'interprete. Il rapporto atteso comprende 25 stanze, 626 nodi, 868 regole, 1.713 interazioni, 4.832 azioni, 377 BMP e 873 JPEG. La configurazione e i log vengono scritti esclusivamente nella directory temporanea. Nessun percorso di gameplay è stato verificato.
+Entrambe le configurazioni superano la rilevazione, la creazione del target launcher, l'avvio del target attraverso la configurazione generata e il collaudo dei decoder e dell'interprete. Il rapporto atteso comprende 25 stanze, 626 nodi, 868 regole, 1.713 interazioni, 4.832 azioni, 377 BMP e 873 JPEG. `--boot-param=2` controlla la variante Cinepak con coda e la compatibilità con l’intestazione Sega su fixture sintetiche, decodifica tutti gli 801 AIFF e legge il primo fotogramma dei 93 MOV con video. Il controllo segnala un MOV senza video e `TDwalk.mov` senza intestazione. La sincronizzazione in tempo reale e l’ascolto delle tracce MOV restano da verificare. La configurazione e i log vengono scritti esclusivamente nella directory temporanea. Nessun percorso di gameplay è stato verificato.

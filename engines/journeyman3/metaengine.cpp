@@ -14,6 +14,7 @@
 #include "image/bmp.h"
 #include "image/jpeg.h"
 #include "journeyman3/archive.h"
+#include "journeyman3/media.h"
 #include "journeyman3/script.h"
 
 namespace Journeyman3 {
@@ -70,7 +71,17 @@ public:
 		if (!loadGogScripts(pe, rooms))
 			return Common::Error(Common::kReadingFailed, "Legacy.exe script data");
 
-		if (ConfMan.getInt("boot_param") != 1)
+		const int mode = ConfMan.getInt("boot_param");
+		if (mode == 2) {
+			MediaSummary summary;
+			const Common::Error result = verifyGogMedia(root, summary);
+			if (result.getCode() != Common::kNoError)
+				return result;
+			debug("Journeyman 3 media check: %u AIFF, %u PCM samples, %u MOV first frames, %u MOV without video, %u MOV missing header",
+			      summary.aiff, summary.aiffSamples, summary.moviesWithVideo, summary.moviesWithoutVideo, summary.moviesMissingHeader);
+			return Common::kNoError;
+		}
+		if (mode != 1)
 			return Common::Error(Common::kUnsupportedGameidError,
 				"Journeyman 3 is under development. Use --boot-param=1 to verify the original data.");
 
