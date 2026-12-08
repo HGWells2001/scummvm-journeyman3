@@ -32,6 +32,8 @@ struct MoviePlayback {
 	uint32 captionFrames = 0;
 	bool skipped = false;
 	bool canceled = false;
+	bool releasedWalk = false;
+	Common::Point walkReleasePosition;
 };
 
 struct MovieCaption {
@@ -48,6 +50,9 @@ struct MoviePresentation {
 	int lastFrame = -1;
 	bool preserveScreen = false;
 	bool unpaced = false;
+	const MovieSegment *walkSegments = nullptr;
+	uint walkCount = 0;
+	bool walkButtonHeld = false;
 };
 
 Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayback &playback,

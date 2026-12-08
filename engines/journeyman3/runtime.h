@@ -77,6 +77,10 @@ private:
 	Result waitForCondition(int16 condition);
 	Result playArthurMovie(int16 clip);
 	Result captureIdentity(int16 identity, int16 guard);
+	Result equipIdentity(int16 identity);
+	Result removeIdentity(int16 identity);
+	Result openIdentityGrid();
+	Result startIdentityDrag(int16 identity);
 	Result showTimeBanner();
 	Result jumpToTimeZone(int16 slot);
 	Result playLogo(const Action &action);
@@ -88,7 +92,7 @@ private:
 	Result enterMovieDestination(const MovieSegment &segment, uint index);
 	Result playMovieRange(const Room &room, const MovieSegment &first,
 	                      const MovieSegment &last, MoviePlayback &playback,
-	                      Graphics::ManagedSurface *lastFrame = nullptr);
+	                      Graphics::ManagedSurface *lastFrame = nullptr, uint walkCount = 0);
 	Result setAmbience(int level, uint32 duration);
 	Result selectAmbience(int16 key);
 	void updateAmbience();
@@ -101,7 +105,8 @@ private:
 	Result verifyFirstTimeJump(const Node &departure);
 	Result verifyArthurConversation();
 	Result verifyFirstIdentity();
-	const Interaction *hitTest(const Node &node);
+	Result verifyFirstDisguiseUse();
+	const Interaction *hitTest(const Node &node, int16 disguise = -1);
 	Common::Error runMenu();
 	void trackInput(const Common::Event &event);
 	bool waitForInputOrTime(uint32 millis, bool waitForMouseRelease);
@@ -148,6 +153,7 @@ private:
 	Graphics::ManagedSurface _topPanel;
 	Graphics::ManagedSurface _bottomPanel;
 	Graphics::ManagedSurface _identityPortrait;
+	Graphics::ManagedSurface _identityGrid;
 	Graphics::ManagedSurface _timeBanner;
 	Common::Array<AmbientCue> _ambientPlan;
 	AmbientTrack _ambientTracks[2];
@@ -155,6 +161,11 @@ private:
 	Audio::SoundHandle _effectSound;
 	Audio::SoundHandle _speechSound;
 	int16 _speechKey = 0;
+	int16 _draggedIdentity = -1;
+	uint32 _identityPressTime = 0;
+	Common::Point _identityPressPosition;
+	Common::Point _identityDragPosition;
+	bool _identityPanelPressed = false;
 	bool _mouseDown = false;
 	bool _panning = false;
 	bool _timePanelHeld = false;

@@ -92,6 +92,14 @@ La routine `0x410330` usa il membro `252 + id` per l’immagine di trascinamento
 
 L’unica interazione GOG con identificatore a partire da 1000 usa `109(1001, 212)` nella scena 21/3/3. Durante il trascinamento `0x412c70` imposta temporaneamente il flag 53. Il nodo contiene un bersaglio con condizione 53 e il campo finale `-201`. La routine `0x409770` distingue la ricerca del bersaglio dalla sua attivazione. La scena fornisce un caso di collaudo per l’estensione futura dell’azione 109.
 
+## Camminata a tappe e uso delle identità
+
+L’azione 68 chiama `0x40c800` e passa un intervallo inclusivo di record di camminata al lettore `0x40ebc0`. A ogni confine il lettore controlla `0x4095b0` e il pulsante sinistro tramite `0x41ce80`. Tenendo premuto il pulsante si possono attraversare più nodi. Al rilascio, il motore completa il record in corso. Il runtime conserva il conteggio effettivo dei fotogrammi e usa l’arrivo del record completato. Le condizioni di sosta della tabella letta da `0x4095b0` restano da integrare.
+
+La griglia usa il membro BMP 28 e le miniature originali. Selezionare una miniatura invoca `0x4092b0` con indice 44 a `0x411348`. Nel caso di trascinamento, `0x4108c0` proietta il puntatore tenendo conto dell’offset del cursore. `0x409770` riserva i campi finali da `-200` a `-299` ai bersagli per le identità. Per un’identità specifica il valore è `-200 - id`. Il valore `-299` usa una lista impostata dall’azione 100. Il caso GOG si trova in 21/4/2 e coinvolge le identità 10, 11, 13, 17 e 16. Il motore attuale esegue i bersagli per un’identità specifica.
+
+Il bersaglio della scena 11/1/10 ha valore `-200`. Lo script passa per il record 21, chiama l’azione 39 e riproduce il segmento 1005 fino a 11/1/14. L’azione 39 chiama `0x409b20`, rimuove l’identità dalla lista e azzera il flag `52 + id`. Se l’identità rimossa era attiva, seleziona l’ultima rimasta oppure scrive `-1` nel flag 44.
+
 ## Prima destinazione temporale
 
 L’azione 156 blocca la visualizzazione del pannello superiore. La routine `0x418c50` seleziona il riquadro a partire dall’epoca. Nell’epoca 2 o 3 il riquadro proviene dal membro 110 di `graph.arc` e viene copiato a (128, 40). La routine `0x418700` imposta il flag 37 quando il puntatore lascia il pannello dopo averlo premuto. Lo script usa quel flag per completare la partenza. L’azione 44 rimuove l’oggetto dall’inventario. Il flag di acquisizione resta disponibile per gli script.

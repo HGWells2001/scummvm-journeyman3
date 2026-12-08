@@ -210,6 +210,9 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 
 	Graphics::ManagedSurface captionShade;
 	bool captionWasVisible = false;
+	bool walkButtonHeld = presentation.walkButtonHeld;
+	bool stoppedAtWaypoint = false;
+	uint waypoint = 0;
 	if (!presentation.unpaced)
 		movie.start();
 	while (presentation.unpaced ? playback.shownFrames < playback.totalFrames : !movie.endOfVideo()) {
@@ -217,6 +220,11 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 		while (system.getEventManager()->pollEvent(event)) {
 			if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE)
 				playback.skipped = true;
+			if (presentation.walkCount && event.type == Common::EVENT_LBUTTONUP) {
+				walkButtonHeld = false;
+				playback.releasedWalk = true;
+				playback.walkReleasePosition = event.mouse;
+			}
 		}
 		playback.canceled = Engine::shouldQuit();
 		if (playback.skipped || playback.canceled)
@@ -262,10 +270,18 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 			delete converted;
 		}
 		++playback.shownFrames;
+		if (waypoint + 1 < presentation.walkCount &&
+		    movie.getCurFrame() == presentation.walkSegments[waypoint].lastFrame) {
+			if (!walkButtonHeld) {
+				stoppedAtWaypoint = true;
+				break;
+			}
+			++waypoint;
+		}
 	}
 	playback.elapsedMs = presentation.unpaced ? uint64(playback.shownFrames) * 1000 / 15 : movie.getTime() - startTime;
 	movie.stop();
-	if (!playback.skipped && !playback.canceled &&
+	if (!playback.skipped && !playback.canceled && !stoppedAtWaypoint &&
 	    (!playback.shownFrames || (presentation.lastFrame >= 0 && playback.shownFrames != playback.totalFrames)))
 		return invalidMedia(node);
 	return Common::kNoError;

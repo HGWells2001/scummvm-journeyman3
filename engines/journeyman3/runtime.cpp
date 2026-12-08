@@ -34,6 +34,12 @@ const Common::Rect kViewport(0, kViewportTop, kScreenWidth, kViewportBottom);
 const Common::Rect kItemPreview(248, 364, 423, 471);
 const Common::Rect kIdentityPortrait(32, 364, 168, 459);
 const Common::Rect kIdentityDropArea(32, 364, 173, 461);
+const int kIdentityGridLeft = 98;
+const int kIdentityColumns = 7;
+const int kIdentityCellWidth = 66;
+const int kIdentityCellHeight = 50;
+const int kIdentitySlots = 21;
+const Common::Point kIdentityTargetOffset(12, 19);
 const Common::Rect kTimePanel(128, 40, 512, 64);
 const double kRadians = 3.14159265358979323846 / 180.0;
 
@@ -89,6 +95,8 @@ GogRuntime::GogRuntime(const Common::FSNode &root, OSystem &system, const Common
 	  _previousCursorVisible(CursorMan.isVisible()) {}
 
 GogRuntime::~GogRuntime() {
+	if (_draggedIdentity >= 0)
+		CursorMan.popCursor();
 	for (const AmbientTrack &track : _ambientTracks)
 		if (track.key)
 			_system.getMixer()->stopHandle(track.handle);
@@ -184,6 +192,8 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			return Result::kInvalid;
 		state.setFlag(a, _node / 100);
 		return Result::kContinue;
+	case 39:
+		return action.arity() == 1 ? removeIdentity(a) : Result::kInvalid;
 	case 42:
 	case 43:
 		return action.arity() == 1 ? collectItem(a, code == 43) : Result::kInvalid;
@@ -637,6 +647,87 @@ GogRuntime::Result GogRuntime::captureIdentity(int16 identity, int16 guard) {
 	return Result::kContinue;
 }
 
+GogRuntime::Result GogRuntime::removeIdentity(int16 identity) {
+	if (identity < 0 || identity >= 45)
+		return Result::kInvalid;
+	for (uint index = 0; index < _identities.size(); ++index) {
+		if (_identities[index] != identity)
+			continue;
+		if (_state.flag(44) == identity) {
+			const uint count = _identities.size();
+			const int16 next = count == 1 ? -1 : _identities[count - (index == count - 1 ? 2 : 1)];
+			const Result result = equipIdentity(next);
+			if (result != Result::kContinue)
+				return result;
+		}
+		_identities.remove_at(index);
+		_state.setFlag(52 + identity, 0);
+		present();
+		break;
+	}
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::equipIdentity(int16 identity) {
+	if (identity == _state.flag(44))
+		return Result::kContinue;
+	Graphics::ManagedSurface portrait;
+	if (identity >= 0) {
+		Common::File file;
+		ImageArchive archive;
+		if (!file.open(_root.getChild("graph.arc")) || !archive.readIndex(file, ImageKind::kBitmap) ||
+		    !loadGraphBitmap(archive, file, 162 + identity, _system.getScreenFormat(), portrait) ||
+		    portrait.w < kIdentityPortrait.width() || portrait.h < kIdentityPortrait.height())
+			return Result::kInvalid;
+	}
+	_state.setFlag(44, identity);
+	_identityPortrait = Common::move(portrait);
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::openIdentityGrid() {
+	_identityPanelPressed = false;
+	const uint count = MIN<uint>(_identities.size(), kIdentitySlots);
+	if (!count)
+		return Result::kContinue;
+	Common::File file;
+	ImageArchive archive;
+	Graphics::ManagedSurface background;
+	const auto format = _system.getScreenFormat();
+	const uint rows = (count + kIdentityColumns - 1) / kIdentityColumns;
+	const Common::Rect bounds(kIdentityColumns * kIdentityCellWidth + 1, rows * kIdentityCellHeight + 1);
+	if (!file.open(_root.getChild("graph.arc")) || !archive.readIndex(file, ImageKind::kBitmap) ||
+	    !loadGraphBitmap(archive, file, 28, format, background) ||
+	    background.w < bounds.width() || background.h < bounds.height())
+		return Result::kInvalid;
+	Graphics::ManagedSurface grid(bounds.width(), bounds.height(), format);
+	grid.blitFrom(background, bounds, Common::Point());
+	for (uint cell = 0; cell < count; ++cell) {
+		Graphics::ManagedSurface thumbnail;
+		if (!loadGraphBitmap(archive, file, 117 + _identities[cell], format, thumbnail))
+			return Result::kInvalid;
+		grid.blitFrom(thumbnail, Common::Point(2 + cell % kIdentityColumns * kIdentityCellWidth,
+		                                       2 + cell / kIdentityColumns * kIdentityCellHeight));
+	}
+	_identityGrid = Common::move(grid);
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::startIdentityDrag(int16 identity) {
+	Common::File file;
+	ImageArchive archive;
+	Graphics::ManagedSurface drag;
+	const auto format = _system.getScreenFormat();
+	if (!file.open(_root.getChild("graph.arc")) || !archive.readIndex(file, ImageKind::kBitmap) ||
+	    !loadGraphBitmap(archive, file, 252 + identity, format, drag))
+		return Result::kInvalid;
+	_identityGrid.free();
+	_draggedIdentity = identity;
+	_identityDragPosition = _mouse;
+	CursorMan.pushCursor(drag.rawSurface(), drag.w / 2, drag.h / 2, format.RGBToColor(255, 255, 255));
+	return Result::kContinue;
+}
+
 GogRuntime::Result GogRuntime::showTimeBanner() {
 	int member;
 	switch (_room->group) {
@@ -802,6 +893,41 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 	trackInput(event);
 	if (_inputLocks > 0)
 		return Result::kContinue;
+	const bool escape = event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE;
+	if (_draggedIdentity >= 0) {
+		if (event.type != Common::EVENT_LBUTTONUP && !escape)
+			return Result::kContinue;
+		const int16 identity = _draggedIdentity;
+		_draggedIdentity = -1;
+		CursorMan.popCursor();
+		if (escape)
+			return Result::kContinue;
+		const Result equip = equipIdentity(identity);
+		if (equip != Result::kContinue)
+			return equip;
+		const bool moved = ABS(_mouse.x - _identityDragPosition.x) > 4 || ABS(_mouse.y - _identityDragPosition.y) > 4;
+		const Interaction *target = moved ? hitTest(node, identity) : nullptr;
+		return target ? dispatchInteraction(*target) : Result::kContinue;
+	}
+	if (_identityPanelPressed && (event.type == Common::EVENT_LBUTTONUP ||
+	    (event.type == Common::EVENT_MOUSEMOVE && (ABS(_mouse.x - _identityPressPosition.x) > 4 ||
+	                                              ABS(_mouse.y - _identityPressPosition.y) > 4))))
+		return openIdentityGrid();
+	if (_identityGrid.getPixels()) {
+		if (event.type == Common::EVENT_LBUTTONDOWN) {
+			const int x = _mouse.x - kIdentityGridLeft;
+			const int y = _mouse.y - (kViewportBottom - _identityGrid.h);
+			if (x > 0 && x < kIdentityColumns * kIdentityCellWidth && y > 0 && _mouse.y < kViewportBottom) {
+				const uint cell = (y - 1) / kIdentityCellHeight * kIdentityColumns + x / kIdentityCellWidth;
+				if (cell < _identities.size())
+					return startIdentityDrag(_identities[cell]);
+			}
+			_identityGrid.free();
+		} else if (escape) {
+			_identityGrid.free();
+		}
+		return Result::kContinue;
+	}
 	if (event.type == Common::EVENT_MOUSEMOVE) {
 		if (!hasViewport())
 			return hover(node);
@@ -813,6 +939,12 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 	if (event.type != Common::EVENT_LBUTTONDOWN)
 		return Result::kContinue;
 
+	if (hasViewport() && !_identities.empty() && kIdentityDropArea.contains(_mouse)) {
+		_identityPanelPressed = true;
+		_identityPressTime = _system.getMillis();
+		_identityPressPosition = _mouse;
+		return Result::kContinue;
+	}
 	if (_timeBanner.getPixels() && kTimePanel.contains(_mouse) && !_state.flag(46)) {
 		_timePanelHeld = true;
 		return Result::kContinue;
@@ -830,6 +962,10 @@ GogRuntime::Result GogRuntime::tickPanorama(const Node &node, uint32 second) {
 		if (_state.flag(13) > 0)
 			_state.setFlag(13, _state.flag(13) - 1);
 	}
+	if (_identityPanelPressed && _system.getMillis() - _identityPressTime >= 400)
+		return openIdentityGrid();
+	if (_identityPanelPressed || _identityGrid.getPixels() || _draggedIdentity >= 0)
+		return Result::kContinue;
 	if (_panning) {
 		// Legacy.exe integrates the offset from the native viewport center.
 		_yaw = fmod(_yaw + (_mouse.x - kViewport.width() / 2) / 64.0, 360.0);
@@ -841,8 +977,8 @@ GogRuntime::Result GogRuntime::tickPanorama(const Node &node, uint32 second) {
 	return hover(node);
 }
 
-const Interaction *GogRuntime::hitTest(const Node &node) {
-	Common::Point position = _mouse;
+const Interaction *GogRuntime::hitTest(const Node &node, int16 disguise) {
+	Common::Point position = disguise >= 0 ? _mouse - kIdentityTargetOffset : _mouse;
 	if (_panorama.getPixels()) {
 		if (!kViewport.contains(position))
 			return nullptr;
@@ -855,6 +991,11 @@ const Interaction *GogRuntime::hitTest(const Node &node) {
 		position.y -= kViewportTop;
 	}
 	for (const Interaction &interaction : node.interactions) {
+		if (interaction.spatialWords.empty())
+			continue;
+		const int16 target = interaction.spatialWords.back();
+		if (disguise >= 0 ? target != -200 - disguise : target >= -299 && target <= -200)
+			continue;
 		bool enabled;
 		if (interaction.selector == -1 || !_state.testCondition(interaction.selector, enabled) || !enabled)
 			continue;
@@ -1001,6 +1142,9 @@ void GogRuntime::drawInterfacePanels() {
 		_system.copyRectToScreen(_identityPortrait.getPixels(), _identityPortrait.pitch,
 		                         kIdentityPortrait.left, kIdentityPortrait.top,
 		                         kIdentityPortrait.width(), kIdentityPortrait.height());
+	if (_identityGrid.getPixels())
+		_system.copyRectToScreen(_identityGrid.getPixels(), _identityGrid.pitch, kIdentityGridLeft,
+		                         kViewportBottom - _identityGrid.h, _identityGrid.w, _identityGrid.h);
 	if (_timeBanner.getPixels())
 		_system.copyRectToScreen(_timeBanner.getPixels(), _timeBanner.pitch, kTimePanel.left, kTimePanel.top,
 		                         kTimePanel.width() - 1, kTimePanel.height() - 1);
@@ -1154,7 +1298,7 @@ GogRuntime::Result GogRuntime::enterMovieDestination(const MovieSegment &segment
 
 GogRuntime::Result GogRuntime::playMovieRange(const Room &room, const MovieSegment &first,
                                             const MovieSegment &last, MoviePlayback &playback,
-                                            Graphics::ManagedSurface *lastFrame) {
+                                            Graphics::ManagedSurface *lastFrame, uint walkCount) {
 	const bool windowed = hasViewport();
 	const Common::String name = Common::String::format("%s%s.mov", room.archiveTag,
 	                                                 first.key >= 1000 ? "anim" : "walk");
@@ -1165,12 +1309,21 @@ GogRuntime::Result GogRuntime::playMovieRange(const Room &room, const MovieSegme
 	presentation.firstFrame = first.firstFrame;
 	presentation.lastFrame = last.lastFrame;
 	presentation.lastFrameImage = lastFrame;
+	presentation.walkSegments = &first;
+	presentation.walkCount = walkCount;
+	presentation.walkButtonHeld = _mouseDown;
 	const Common::Error error = playMovie(directory.getChild(name), _system, playback, presentation);
 	if (error.getCode() != Common::kNoError) {
 		warning("Journeyman 3: %s", error.getDesc().c_str());
 		return Result::kInvalid;
 	}
 	_state.setFlag(24, playback.skipped);
+	if (playback.releasedWalk) {
+		Common::Event release;
+		release.type = Common::EVENT_LBUTTONUP;
+		release.mouse = playback.walkReleasePosition;
+		trackInput(release);
+	}
 	return playback.canceled ? Result::kHalt : Result::kContinue;
 }
 
@@ -1241,13 +1394,13 @@ GogRuntime::Result GogRuntime::walkMovieSegments(const Action &action) {
 	if (alignment != Result::kContinue)
 		return alignment;
 	MoviePlayback playback;
-	const Result result = playMovieRange(source, first, last, playback);
+	const Result result = playMovieRange(source, first, last, playback, nullptr, end - start + 1);
 	if (result != Result::kContinue)
 		return result;
 
 	int completed = end;
-	if (playback.skipped) {
-		const uint32 frame = first.firstFrame + playback.shownFrames;
+	if (playback.shownFrames < playback.totalFrames) {
+		const uint32 frame = first.firstFrame + MAX<uint32>(playback.shownFrames, 1) - 1;
 		for (int index = start; index < end; ++index) {
 			if (frame <= source.movieSegments[index].lastFrame) {
 				completed = index;
@@ -1569,6 +1722,95 @@ GogRuntime::Result GogRuntime::verifyFirstIdentity() {
 	return Result::kContinue;
 }
 
+GogRuntime::Result GogRuntime::verifyFirstDisguiseUse() {
+	// Point the camera at the center of the original hotspot before sending the mouse input.
+	auto pointAt = [this](const Interaction &interaction, Common::Point &point) {
+		const int16 *rect = &interaction.spatialWords[0];
+		const double u = (rect[0] + rect[2]) / 2.0;
+		const double v = (rect[1] + rect[3]) / 2.0;
+		const double pitch = (v / _panorama.h - 0.5) * 180;
+		const double yaw = fmod(u / _panorama.w * 360 + 270, 360);
+		if (alignView(pitch, yaw) != Result::kContinue)
+			return false;
+		ProjectionPoint target;
+		if (!panoramaProjection().screenPoint(u, v, target))
+			return false;
+		point = Common::Point(int(target.x + 0.5), int(target.y + 0.5) + kViewport.top);
+		return kViewport.contains(point);
+	};
+	const int16 walking[][3] = {{68, 1, 3}, {68, 3, 4}, {68, 4, 5}, {68, 5, 6}, {64, 17, 10}};
+	for (const auto &step : walking) {
+		const Node &node = *findNode(*_room, _node);
+		const Interaction *walk = nullptr;
+		for (const Interaction &interaction : node.interactions) {
+			if (interaction.spatialWords.size() == 5 && !interaction.actions.empty() &&
+			    interaction.actions.front().code() == uint(step[0]) && interaction.actions.front().words[0] == step[1]) {
+				walk = &interaction;
+				break;
+			}
+		}
+		Common::Event press;
+		press.type = Common::EVENT_LBUTTONDOWN;
+		if (!walk || !pointAt(*walk, press.mouse))
+			return Result::kInvalid;
+		Common::Event release = press;
+		release.type = Common::EVENT_LBUTTONUP;
+		if (step[0] == 68 && step[1] != 1)
+			_system.getEventManager()->pushEvent(release);
+		if (handleInput(node, press) != Result::kContinue || _node != step[2])
+			return Result::kInvalid;
+		trackInput(release);
+	}
+	const Node &node = *findNode(*_room, _node);
+	const Interaction *drop = nullptr;
+	for (const Interaction &interaction : node.interactions)
+		if (interaction.spatialWords.size() == 5 && interaction.spatialWords.back() == -200) {
+			drop = &interaction;
+			break;
+		}
+	Common::Point target;
+	if (!drop || !pointAt(*drop, target))
+		return Result::kInvalid;
+	Common::Event event;
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = target;
+	if (handleInput(node, event) != Result::kContinue || _node != 10)
+		return Result::kInvalid;
+	event.type = Common::EVENT_LBUTTONUP;
+	if (handleInput(node, event) != Result::kContinue)
+		return Result::kInvalid;
+
+	for (int attempt = 0; attempt < 3; ++attempt) {
+		event.type = Common::EVENT_LBUTTONDOWN;
+		event.mouse = Common::Point(kIdentityPortrait.left + 12, kIdentityPortrait.top + 12);
+		if (handleInput(node, event) != Result::kContinue || !_identityPanelPressed)
+			return Result::kInvalid;
+		event.type = Common::EVENT_LBUTTONUP;
+		if (handleInput(node, event) != Result::kContinue || !_identityGrid.getPixels())
+			return Result::kInvalid;
+		event.type = Common::EVENT_LBUTTONDOWN;
+		event.mouse = Common::Point(kIdentityGridLeft + kIdentityCellWidth / 2, kViewportBottom - kIdentityCellHeight / 2);
+		if (handleInput(node, event) != Result::kContinue || _draggedIdentity != 0)
+			return Result::kInvalid;
+		const bool valid = attempt == 2;
+		if (attempt) {
+			event.type = Common::EVENT_MOUSEMOVE;
+			event.mouse = valid ? target + kIdentityTargetOffset : Common::Point(kViewport.right - 1, kViewport.bottom - 1);
+			if (handleInput(node, event) != Result::kContinue)
+				return Result::kInvalid;
+		}
+		event.type = Common::EVENT_LBUTTONUP;
+		if (handleInput(node, event) != Result::kContinue || _draggedIdentity >= 0)
+			return Result::kInvalid;
+		if (!valid && (_node != 10 || _state.flag(44) != 0 || _state.flag(52) != 1))
+			return Result::kInvalid;
+	}
+	if (_node != 14 || _state.flag(44) != -1 || _state.flag(52) || !_identities.empty() || _identityPortrait.getPixels())
+		return Result::kInvalid;
+	debug("Journeyman 3 disguise use check: identity 0 removed by script, scene 11/1/14");
+	return Result::kContinue;
+}
+
 Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 	_unpacedNarrative = unpacedNarrative;
 	initGameScreen();
@@ -1667,6 +1909,9 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 				if (verifyFirstIdentity() != Result::kContinue)
 					return Common::Error(Common::kReadingFailed, Common::String::format(
 					    "First identity at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
+				if (verifyFirstDisguiseUse() != Result::kContinue)
+					return Common::Error(Common::kReadingFailed, Common::String::format(
+					    "First disguise use at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
 			}
 			return Common::kNoError;
 		}
