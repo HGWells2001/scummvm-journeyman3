@@ -87,7 +87,7 @@ if (!$media.Contains($mediaReport) -or $media.Contains('Unknown Cinepak chunk ID
 $media"
 }
 Write-Output $mediaReport
-$startup = Invoke-ScummVM -TimeoutMs 360000 -Arguments @(
+$startup = Invoke-ScummVM -TimeoutMs 420000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value
 )
@@ -158,10 +158,16 @@ foreach ($report in @(
     'Journeyman 3 speech: cue 1116, directory D_sounds, clip ASS03L1.aif',
     'Journeyman 3 speech: cue 1117, directory D_sounds, clip ASS03L2.aif',
     'Journeyman 3 speech: cue 1118, directory D_sounds, clip ASS03L3.aif',
-    'Journeyman 3 conversation check: four dialogue cues, Arthur activated, scene 11/1/7'
+    'Journeyman 3 conversation check: four dialogue cues, Arthur activated, scene 11/1/7',
+    'Journeyman 3 action 68: AS, segments 11-16, range 477-801, 325/325 frames, scene 11/1/1',
+    'Journeyman 3 speech: cue 1119, directory D_sounds, clip ASS04L1.aif',
+    'Journeyman 3 speech: cue 1120, directory D_sounds, clip ASS04L2.aif',
+    'Journeyman 3 action 89: ASanim.mov, segment 1010, range 1146-1321, 176/176 frames, skipped=0',
+    'Journeyman 3 identity capture: identity 0, availability flag 52, active 0',
+    'Journeyman 3 identity check: scene 11/1/1, canceled drag and successful capture'
 )) {
     if (!$startup.Contains($report)) {
-        throw "ScummVM did not complete the first time jump and walk. Log directory: $scratch`n$startup"
+        throw "ScummVM did not complete the route to the first disguise. Log directory: $scratch`n$startup"
     }
     Write-Output $report
 }

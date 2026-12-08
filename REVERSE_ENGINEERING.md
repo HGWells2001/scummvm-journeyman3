@@ -82,6 +82,16 @@ L’azione 3 seleziona la modalità di immagine piana nel riquadro a Y=64. Nella
 
 L’azione 162 apre il filmato `ArtN.mov` in `data/QT` e lo colloca a (494, 360), come `0x40f4e0`. L’indice zero abilita il flag 47. Nel dialogo iniziale questo passaggio segue la voce 1115 e precede le voci 1116, 1117 e 1118. L’azione 90 mantiene l’ultimo fotogramma nella vista piana mentre lo script attende la fine della battuta. Restano da integrare le indicazioni dinamiche di Arthur fuori da questa sequenza.
 
+## Acquisizione del primo travestimento
+
+Nel nodo 11/1/7, l’interazione 47 avvia i record 11–16 di `ASwalk.mov` e conduce a 11/1/1. Le azioni 130 e 131 consultano entrambe il flag associato alla voce. La 130 verifica anche che il canale della voce sia libero. L’azione 88 usa due angoli per allineare la vista. Le regole di arrivo richiamano 1119 (`ASS04L1.aif`), 1120 (`ASS04L2.aif`) e il segmento 1010 di `ASanim.mov`.
+
+L’azione 109, a `0x40b604`, disattiva il flag dell’hotspot e chiama la routine di trascinamento a `0x412c70`. La routine determina l’esito ordinario tramite lo stato impostato da `0x4191a0`. L’area utile comprende X da 32 a 172 e Y da 364 a 460, estremi inclusi. Un rilascio esterno ripristina il flag dell’hotspot e termina la lista di azioni. Il rilascio nell’area accoda l’identità, attiva il flag `52 + id` e assegna il flag 44. Il pannello usa il membro BMP `162 + id` di `graph.arc`. Il percorso con identificatore a partire da 1000 usa un bersaglio nello scenario e richiede un’implementazione separata.
+
+La routine `0x410330` usa il membro `252 + id` per l’immagine di trascinamento di 96 × 96. La griglia delle identità usa i membri `117 + id` per le miniature di 64 × 48. A `0x4117e0` il conteggio delle miniature determina l’origine verticale della griglia, a Y=293 per una riga, 243 per due e 193 per tre. Il calcolo della cella a `0x410b30` usa sette colonne da 66 pixel a partire da X=98 e righe da 50 pixel. Il timer nativo che apre la griglia quando si tiene premuto il pannello è avviato a `0x41862b` con una durata di 400 ms.
+
+L’unica interazione GOG con identificatore a partire da 1000 usa `109(1001, 212)` nella scena 21/3/3. Durante il trascinamento `0x412c70` imposta temporaneamente il flag 53. Il nodo contiene un bersaglio con condizione 53 e il campo finale `-201`. La routine `0x409770` distingue la ricerca del bersaglio dalla sua attivazione. La scena fornisce un caso di collaudo per l’estensione futura dell’azione 109.
+
 ## Prima destinazione temporale
 
 L’azione 156 blocca la visualizzazione del pannello superiore. La routine `0x418c50` seleziona il riquadro a partire dall’epoca. Nell’epoca 2 o 3 il riquadro proviene dal membro 110 di `graph.arc` e viene copiato a (128, 40). La routine `0x418700` imposta il flag 37 quando il puntatore lascia il pannello dopo averlo premuto. Lo script usa quel flag per completare la partenza. L’azione 44 rimuove l’oggetto dall’inventario. Il flag di acquisizione resta disponibile per gli script.

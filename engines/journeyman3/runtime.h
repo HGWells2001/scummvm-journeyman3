@@ -76,6 +76,7 @@ private:
 	void refreshSpeechState();
 	Result waitForCondition(int16 condition);
 	Result playArthurMovie(int16 clip);
+	Result captureIdentity(int16 identity, int16 guard);
 	Result showTimeBanner();
 	Result jumpToTimeZone(int16 slot);
 	Result playLogo(const Action &action);
@@ -83,6 +84,7 @@ private:
 	Result playMovieSegment(const Action &action);
 	Result walkMovieSegments(const Action &action);
 	Result alignForMovie(const MovieSegment &segment);
+	Result alignView(double pitch, double yaw);
 	Result enterMovieDestination(const MovieSegment &segment, uint index);
 	Result playMovieRange(const Room &room, const MovieSegment &first,
 	                      const MovieSegment &last, MoviePlayback &playback,
@@ -98,6 +100,7 @@ private:
 	Result verifyPanoramaPickup(const Node &node, const Interaction &hotspot);
 	Result verifyFirstTimeJump(const Node &departure);
 	Result verifyArthurConversation();
+	Result verifyFirstIdentity();
 	const Interaction *hitTest(const Node &node);
 	Common::Error runMenu();
 	void trackInput(const Common::Event &event);
@@ -128,6 +131,7 @@ private:
 	uint32 _lastScriptSecond = 0;
 	uint32 _randomSeed = 0;
 	Common::Array<int16> _inventory;
+	Common::Array<int16> _identities;
 	int16 _movieFallbackRoom = 0;
 	Common::Array<int16> _movieFallbackNodes;
 	Common::Array<Overlay> _overlays;
@@ -143,6 +147,7 @@ private:
 	Graphics::ManagedSurface _panoramaView;
 	Graphics::ManagedSurface _topPanel;
 	Graphics::ManagedSurface _bottomPanel;
+	Graphics::ManagedSurface _identityPortrait;
 	Graphics::ManagedSurface _timeBanner;
 	Common::Array<AmbientCue> _ambientPlan;
 	AmbientTrack _ambientTracks[2];

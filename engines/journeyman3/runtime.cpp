@@ -32,6 +32,8 @@ const int kViewportHeight = 280;
 const int kViewportBottom = kViewportTop + kViewportHeight;
 const Common::Rect kViewport(0, kViewportTop, kScreenWidth, kViewportBottom);
 const Common::Rect kItemPreview(248, 364, 423, 471);
+const Common::Rect kIdentityPortrait(32, 364, 168, 459);
+const Common::Rect kIdentityDropArea(32, 364, 173, 461);
 const Common::Rect kTimePanel(128, 40, 512, 64);
 const double kRadians = 3.14159265358979323846 / 180.0;
 
@@ -246,6 +248,8 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		return waitForInputOrTime(uint32(a) * 1000 / 30, code == 84) ? Result::kContinue : Result::kHalt;
 	case 85:
 		return action.arity() == 1 ? waitForCondition(a) : Result::kInvalid;
+	case 88:
+		return action.arity() == 2 ? alignView(a, b) : Result::kInvalid;
 	case 86: {
 		if (action.arity() != 1 || !_room || _depth >= 64)
 			return Result::kInvalid;
@@ -257,6 +261,8 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		--_depth;
 		return result;
 	}
+	case 109:
+		return action.arity() == 2 ? captureIdentity(a, b) : Result::kInvalid;
 	case 115:
 		if (!_selectingAmbience || action.arity() != 2 || b < 0 || b > 100 || _ambientPlan.size() >= 2)
 			return Result::kUnsupported;
@@ -264,6 +270,13 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		return Result::kContinue;
 	case 129:
 		return action.arity() == 1 ? startSpeech(a) : Result::kInvalid;
+	case 130:
+	case 131:
+		if (action.arity() != 1 || a < 0 || a >= 2048)
+			return Result::kInvalid;
+		if (state.flag(a) || (code == 130 && _system.getMixer()->isSoundHandleActive(_speechSound)))
+			return Result::kContinue;
+		return startSpeech(a);
 	case 132:
 		if (action.arity())
 			return Result::kInvalid;
@@ -567,6 +580,60 @@ GogRuntime::Result GogRuntime::collectItem(int16 item, bool showPickup) {
 	}
 	debug("Journeyman 3 pickup: item %d, flag %d, sound 1053, inventory count %u",
 	      item, 97 + item, _inventory.size());
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::captureIdentity(int16 identity, int16 guard) {
+	if (identity >= 1000)
+		return Result::kUnsupported;
+	if (identity < 0 || identity >= 45 || guard <= 0 || guard >= 2048 || !_panorama.getPixels())
+		return Result::kInvalid;
+
+	Common::File file;
+	ImageArchive archive;
+	Graphics::ManagedSurface drag, portrait;
+	const Graphics::PixelFormat format = _system.getScreenFormat();
+	if (!file.open(_root.getChild("graph.arc")) || !archive.readIndex(file, ImageKind::kBitmap) ||
+	    !loadGraphBitmap(archive, file, 252 + identity, format, drag) || drag.w != 96 || drag.h != 96 ||
+	    !loadGraphBitmap(archive, file, 162 + identity, format, portrait) ||
+	    portrait.w < kIdentityPortrait.width() || portrait.h < kIdentityPortrait.height())
+		return Result::kInvalid;
+
+	_state.setFlag(guard, 0);
+	_panning = false;
+	CursorMan.pushCursor(drag.rawSurface(), drag.w / 2, drag.h / 2, format.RGBToColor(255, 255, 255));
+	present();
+	bool canceled = false;
+	while (_mouseDown && !canceled && !Engine::shouldQuit()) {
+		Common::Event event;
+		while (_system.getEventManager()->pollEvent(event)) {
+			trackInput(event);
+			if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE)
+				canceled = true;
+			if (!_mouseDown || canceled)
+				break;
+		}
+		updateAmbience();
+		_system.updateScreen();
+		_system.delayMillis(10);
+	}
+	CursorMan.popCursor();
+	if (Engine::shouldQuit())
+		return Result::kHalt;
+	if (canceled || !kIdentityDropArea.contains(_mouse)) {
+		_state.setFlag(guard, 1);
+		present();
+		return Result::kReturn;
+	}
+	if (!_state.flag(52 + identity)) {
+		_identities.push_back(identity);
+		_state.setFlag(52 + identity, 1);
+		_state.setFlag(44, identity);
+		_identityPortrait = Common::move(portrait);
+	}
+	present();
+	debug("Journeyman 3 identity capture: identity %d, availability flag %d, active %d",
+	      identity, 52 + identity, _state.flag(44));
 	return Result::kContinue;
 }
 
@@ -930,6 +997,10 @@ void GogRuntime::drawInterfacePanels() {
 		_system.copyRectToScreen(_bottomPanel.getPixels(), _bottomPanel.pitch, 0, kViewportBottom,
 		                         _bottomPanel.w, _bottomPanel.h);
 	}
+	if (_identityPortrait.getPixels())
+		_system.copyRectToScreen(_identityPortrait.getPixels(), _identityPortrait.pitch,
+		                         kIdentityPortrait.left, kIdentityPortrait.top,
+		                         kIdentityPortrait.width(), kIdentityPortrait.height());
 	if (_timeBanner.getPixels())
 		_system.copyRectToScreen(_timeBanner.getPixels(), _timeBanner.pitch, kTimePanel.left, kTimePanel.top,
 		                         kTimePanel.width() - 1, kTimePanel.height() - 1);
@@ -1014,9 +1085,14 @@ GogRuntime::Result GogRuntime::playLogo(const Action &action) {
 
 GogRuntime::Result GogRuntime::alignForMovie(const MovieSegment &segment) {
 	double pitch, yaw;
-	if (!_panorama.getPixels() || !segmentView(segment, false, pitch, yaw))
+	if (!segmentView(segment, false, pitch, yaw))
 		return Result::kContinue;
+	return alignView(pitch, yaw);
+}
 
+GogRuntime::Result GogRuntime::alignView(double pitch, double yaw) {
+	if (!_panorama.getPixels())
+		return Result::kContinue;
 	const double pitchDelta = pitch - _pitch;
 	double yawDelta = fmod(yaw - _yaw + 720.0, 360.0);
 	if (yawDelta > 180)
@@ -1402,6 +1478,97 @@ GogRuntime::Result GogRuntime::verifyArthurConversation() {
 	return Result::kContinue;
 }
 
+GogRuntime::Result GogRuntime::verifyFirstIdentity() {
+	const Node &startNode = *findNode(*_room, _node);
+	Common::Event event;
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = Common::Point(620, kViewport.top + kViewport.height() / 2);
+	if (handleInput(startNode, event) != Result::kContinue || !_panning)
+		return Result::kInvalid;
+	for (uint i = 0; i < 19; ++i)
+		if (tickPanorama(startNode, 10) != Result::kContinue)
+			return Result::kInvalid;
+	event.type = Common::EVENT_LBUTTONUP;
+	if (handleInput(startNode, event) != Result::kContinue)
+		return Result::kInvalid;
+
+	const Interaction *walk = nullptr;
+	for (const Interaction &interaction : startNode.interactions)
+		if (interaction.selector == 47 && interaction.spatialWords.size() == 5) {
+			walk = &interaction;
+			break;
+		}
+	if (!walk)
+		return Result::kInvalid;
+	const int16 *rect = &walk->spatialWords[0];
+	ProjectionPoint target;
+	if (!panoramaProjection().screenPoint((rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0, target))
+		return Result::kInvalid;
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = Common::Point(int(target.x + 0.5), int(target.y + 0.5) + kViewport.top);
+	if (handleInput(startNode, event) != Result::kContinue || _node != 1)
+		return Result::kInvalid;
+	const Node &arrival = *findNode(*_room, _node);
+	event.type = Common::EVENT_LBUTTONUP;
+	if (handleInput(arrival, event) != Result::kContinue || tickPanorama(arrival, 10) != Result::kContinue ||
+	    _state.flag(1119) != 1 || _state.flag(1120) != 1 || _state.flag(139) != 1)
+		return Result::kInvalid;
+
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = Common::Point(kViewport.width() / 2, kViewport.bottom - 1);
+	if (handleInput(arrival, event) != Result::kContinue || !_panning)
+		return Result::kInvalid;
+	for (uint i = 0; i < 24; ++i)
+		if (tickPanorama(arrival, 10) != Result::kContinue)
+			return Result::kInvalid;
+	event.type = Common::EVENT_LBUTTONUP;
+	if (handleInput(arrival, event) != Result::kContinue)
+		return Result::kInvalid;
+
+	const Interaction *capture = nullptr;
+	for (const Interaction &interaction : arrival.interactions)
+		if (interaction.selector == -52 && interaction.spatialWords.size() == 5) {
+			capture = &interaction;
+			break;
+		}
+	if (!capture)
+		return Result::kInvalid;
+	rect = &capture->spatialWords[0];
+	if (!panoramaProjection().screenPoint((rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0, target))
+		return Result::kInvalid;
+
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = Common::Point(int(target.x + 0.5), int(target.y + 0.5) + kViewport.top);
+	Common::Event release = event;
+	release.type = Common::EVENT_LBUTTONUP;
+	_system.getEventManager()->pushEvent(release);
+	if (handleInput(arrival, event) != Result::kContinue || !_identities.empty() ||
+	    _state.flag(138) != 1 || _state.flag(52) || _state.flag(44) != -1)
+		return Result::kInvalid;
+
+	Common::Event move = event;
+	move.type = Common::EVENT_MOUSEMOVE;
+	move.mouse = Common::Point(kViewport.width() / 2, kIdentityDropArea.top);
+	release.mouse = move.mouse;
+	_system.getEventManager()->pushEvent(move);
+	_system.getEventManager()->pushEvent(release);
+	if (handleInput(arrival, event) != Result::kContinue || !_identities.empty() ||
+	    _state.flag(138) != 1 || _state.flag(52) || _state.flag(44) != -1)
+		return Result::kInvalid;
+
+	move.mouse = Common::Point(kIdentityDropArea.left + kIdentityDropArea.width() / 2,
+	                           kIdentityDropArea.top + kIdentityDropArea.height() / 2);
+	release.mouse = move.mouse;
+	_system.getEventManager()->pushEvent(move);
+	_system.getEventManager()->pushEvent(release);
+	if (handleInput(arrival, event) != Result::kContinue || _identities.size() != 1 || _identities.front() != 0 ||
+	    _state.flag(52) != 1 || _state.flag(44) != 0 || _state.flag(138) || !_identityPortrait.getPixels())
+		return Result::kInvalid;
+
+	debug("Journeyman 3 identity check: scene 11/1/1, canceled drag and successful capture");
+	return Result::kContinue;
+}
+
 Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 	_unpacedNarrative = unpacedNarrative;
 	initGameScreen();
@@ -1497,6 +1664,9 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 				if (verifyArthurConversation() != Result::kContinue)
 					return Common::Error(Common::kReadingFailed, Common::String::format(
 					    "First conversation at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
+				if (verifyFirstIdentity() != Result::kContinue)
+					return Common::Error(Common::kReadingFailed, Common::String::format(
+					    "First identity at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
 			}
 			return Common::kNoError;
 		}
