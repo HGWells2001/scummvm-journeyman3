@@ -32,6 +32,12 @@ py -3 -c "import sys, runpy; sys.argv[0]='tests/compare_native_white_fade.py'; r
 
 La prova confronta 589.824 combinazioni di pixel RGB565 e percentuale e controlla i livelli resi dalle due chiamate originali alla routine. Sostituisce DirectDraw e l’orologio con fixture sintetiche. Resta da integrare la dissolvenza nel percorso ScummVM.
 
+```powershell
+py -3 -c "import sys, runpy; sys.argv[0]='tests/compare_native_walk_stops.py'; runpy.run_path(sys.argv[0],run_name='__main__')" 'C:\Program Files (x86)\GOG Galaxy\Games\Journeyman Project 3\Legacy.exe'
+```
+
+La prova isolata delle soste condizionali confronta 228 casi della routine originale in 12 stanze con 15 regole. Sostituisce la selezione della stanza e propone combinazioni sintetiche di stato, oggetto selezionato e nodo di arrivo. La verifica riguarda la routine originale. Il runtime ScummVM deve ancora leggere queste regole.
+
 ### Build ScummVM su Windows
 
 Checkout ScummVM `93e4d4f1c214a08fc50dc4847b918e7e63d531c1`. Copiare `engines/journeyman3` nella directory `engines` del checkout di prova e applicare `patches/scummvm-cinepak-trailer.patch` dalla radice del checkout ScummVM con `git apply` e il percorso assoluto della patch. Da MSYS2 in modalità MINGW64, in una directory di build accanto a `scummvm`:
