@@ -100,6 +100,8 @@ private:
 	Result waitForCondition(int16 condition);
 	Result playArthurMovie(int16 clip);
 	Result captureIdentity(int16 identity, int16 guard);
+	Result grantIdentity(int16 value);
+	Result replaceIdentity(int16 original, int16 replacement);
 	Result equipIdentity(int16 identity);
 	Result removeIdentity(int16 identity);
 	Result openIdentityGrid();
@@ -152,6 +154,7 @@ private:
 	Result verifyShangriLaPassages();
 	Result verifyThirdReturn();
 	Result verifyAtlantisRevisit();
+	Result verifyAtlantisHarbor();
 	bool pointAtPanoramaRect(const int16 *rect, Common::Point &point);
 	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
 	const Interaction *hitTest(const Node &node, int16 disguise = -1);

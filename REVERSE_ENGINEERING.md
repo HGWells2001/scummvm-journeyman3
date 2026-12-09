@@ -164,6 +164,8 @@ Le scelte hanno condizione, chiave dell’etichetta, risposta, sottomenu e azion
 
 Un valore negativo del volume nelle azioni ambientali usa il modulo del valore. `0x40bfb0` imposta un bit per la traccia e `0x4166b0` avvia quella nuova al volume richiesto, saltando la rampa iniziale.
 
+L’azione 38 chiama `0x409a60` per aggiungere un’identità. Un valore a partire da 1000 usa il resto dopo la sottrazione di 1000 e lascia equipaggiata l’identità corrente. L’azione 40 chiama `0x409be0` per sostituire l’identità nello stesso posto del pannello, aggiornare i flag di disponibilità ed equipaggiare la nuova. In 21/6/108 il bersaglio −211 usa `40(11,17)` dopo il segmento 1013.
+
 L’azione 14 imposta un’oscillazione sinusoidale della visuale a partire dai tre operandi. `0x404275` calcola la fase sul doppio dei tick di gioco e `0x411ad0` applica la fase, l’ampiezza e l’azimut a inclinazione e rollio. La proiezione con rollio è stata confrontata con la routine x86 su 22.680 combinazioni di coordinate e angoli, con tolleranza 0,002 pixel di origine.
 
 ## Spezzoni QuickTime e timer panoramico

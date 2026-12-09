@@ -111,7 +111,7 @@ if (!$media.Contains($mediaReport) -or $media.Contains('Unknown Cinepak chunk ID
 $media"
 }
 Write-Output $mediaReport
-$startup = Invoke-ScummVM -TimeoutMs 1500000 -Arguments @(
+$startup = Invoke-ScummVM -TimeoutMs 1700000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value
 )
@@ -256,7 +256,11 @@ foreach ($report in @(
     'Journeyman 3 identity capture: identity 1, availability flag 53, active 1',
     'Journeyman 3 Atlantis revisit check: lookout condition and identity 1 used, scene 21/3/103',
     'Journeyman 3 action 69: AT, segments 14-16, range 419-486, 23/68 frames, scene 21/3/102',
-    'Journeyman 3 action 69: AT, segments 15-16, range 442-486, 45/45 frames, scene 21/3/105'
+    'Journeyman 3 action 69: AT, segments 15-16, range 442-486, 45/45 frames, scene 21/3/105',
+    'Journeyman 3 action 64: ATanim.mov, segment 1105, range 32-137, 106/106 frames, skipped=0',
+    'Journeyman 3 action 69: AD, segments 5-6, range 292-368, 77/77 frames, scene 21/2/9',
+    'Journeyman 3 pickup: item 7, flag 104, sound 1053',
+    'Journeyman 3 Atlantis harbor check: original item 7 acquired in 21/2/9'
 )) {
     if (!$startup.Contains($report)) {
         throw "ScummVM did not complete the scripted route after the first time jump. Log directory: $scratch`n$startup"

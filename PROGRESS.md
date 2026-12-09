@@ -37,6 +37,7 @@
 - Il primo viaggio dello script e i salti dal pannello eseguono la dissolvenza bianca di partenza e la transizione di arrivo.
 - Il pannello dell’inventario mostra gli oggetti disponibili nell’epoca corrente. La selezione aggiorna l’anteprima e il flag letto dagli script.
 - Il motore carica i 25 interlocutori e i loro menu dai dati originali. Una prova mirata usa l’oggetto 7 in 21/7/15, riproduce domande e risposte e conferma l’aggiornamento narrativo del flag 183.
+- Il percorso verso il porto di Atlantide attraversa i nodi di trasporto e raccoglie l’oggetto 7 in 21/2/9. Una prova separata verifica la sostituzione dell’identità 11 con la 17 al bersaglio in 21/6/108.
 - Il lettore esegue le 15 regole originali di sosta condizionale ai confini dei segmenti. Il collaudo con mouse premuto verifica la sosta a 22/4/33 senza oggetto selezionato e la prosecuzione fino a 22/4/32 con un oggetto escluso dalla regola.
 - Restano da integrare lo scorrimento ai bordi durante il trascinamento e i bersagli che accettano una lista di identità.
 - Zero percorsi di gioco completi verificati. Gli stati dinamici dei pannelli, la navigazione tra nodi, gran parte degli opcode, la progressione e i salvataggi restano da implementare.

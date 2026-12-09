@@ -273,8 +273,12 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			return Result::kInvalid;
 		state.setFlag(a, _node / 100);
 		return Result::kContinue;
+	case 38:
+		return action.arity() == 1 ? grantIdentity(a) : Result::kInvalid;
 	case 39:
 		return action.arity() == 1 ? removeIdentity(a) : Result::kInvalid;
+	case 40:
+		return action.arity() == 2 ? replaceIdentity(a, b) : Result::kInvalid;
 	case 42:
 	case 43:
 		return action.arity() == 1 ? collectItem(a, code == 43) : Result::kInvalid;
@@ -1057,7 +1061,7 @@ void GogRuntime::drawInventory() {
 GogRuntime::Result GogRuntime::captureIdentity(int16 identity, int16 guard) {
 	if (identity >= 1000)
 		return Result::kUnsupported;
-	if (identity < 0 || identity >= 45 || guard <= 0 || guard >= 2048 || !_panorama.getPixels())
+	if (identity < 0 || identity >= 45 || guard <= 0 || guard >= 2048 || !hasViewport())
 		return Result::kInvalid;
 
 	Common::File file;
@@ -1105,6 +1109,40 @@ GogRuntime::Result GogRuntime::captureIdentity(int16 identity, int16 guard) {
 	present();
 	debug("Journeyman 3 identity capture: identity %d, availability flag %d, active %d",
 	      identity, 52 + identity, _state.flag(44));
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::grantIdentity(int16 value) {
+	const bool equip = value < 1000;
+	const int16 identity = equip ? value : value - 1000;
+	if (identity < 0 || identity >= 45)
+		return Result::kInvalid;
+	if (_state.flag(52 + identity))
+		return Result::kContinue;
+	if (equip) {
+		const Result result = equipIdentity(identity);
+		if (result != Result::kContinue)
+			return result;
+	}
+	_identities.push_back(identity);
+	_state.setFlag(52 + identity, 1);
+	present();
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::replaceIdentity(int16 original, int16 replacement) {
+	if (original < 0 || original >= 45 || replacement < 0 || replacement >= 45 || _state.flag(52 + replacement))
+		return Result::kInvalid;
+	auto identity = Common::find(_identities.begin(), _identities.end(), original);
+	if (identity == _identities.end())
+		return Result::kInvalid;
+	const Result result = equipIdentity(replacement);
+	if (result != Result::kContinue)
+		return result;
+	*identity = replacement;
+	_state.setFlag(52 + original, 0);
+	_state.setFlag(52 + replacement, 1);
+	present();
 	return Result::kContinue;
 }
 
@@ -2946,6 +2984,29 @@ GogRuntime::Result GogRuntime::verifyAtlantisRevisit() {
 	return Result::kContinue;
 }
 
+GogRuntime::Result GogRuntime::verifyAtlantisHarbor() {
+	if (verifyWalkStep(18, 210, 705, false) != Result::kContinue ||
+	    verifyWalkStep(18, 210, 605, false) != Result::kContinue ||
+	    verifyWalkStep(18, 210, 505, false) != Result::kContinue ||
+	    verifyWalkStep(18, 210, 405, false) != Result::kContinue ||
+	    verifyWalkStep(18, 210, 205, false) != Result::kContinue ||
+	    verifyWalkStep(64, 24, 204, false) != Result::kContinue ||
+	    verifyWalkStep(64, 1204, 10, false) != Result::kContinue ||
+	    verifyWalkStep(68, 51, 12, false) != Result::kContinue ||
+	    verifyWalkStep(64, 1012, 1, false) != Result::kContinue || _room->key != 2)
+		return Result::kInvalid;
+	if (verifyWalkStep(69, 1, 2, true) != Result::kContinue ||
+	    verifyWalkStep(69, 2, 3, true) != Result::kContinue ||
+	    verifyWalkStep(64, 38, 5, false) != Result::kContinue ||
+	    verifyWalkStep(64, 4, 6, false) != Result::kContinue ||
+	    verifyWalkStep(64, 44, 7, false) != Result::kContinue ||
+	    verifyWalkStep(69, 5, 9, false) != Result::kContinue ||
+	    verifyWalkStep(43, 7, 9, false) != Result::kContinue || !_state.flag(104))
+		return Result::kInvalid;
+	debug("Journeyman 3 Atlantis harbor check: original item 7 acquired in 21/2/9");
+	return Result::kContinue;
+}
+
 Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 	_unpacedNarrative = unpacedNarrative;
 	initGameScreen();
@@ -3079,6 +3140,9 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 				if (verifyAtlantisRevisit() != Result::kContinue)
 					return Common::Error(Common::kReadingFailed, Common::String::format(
 					    "Atlantis revisit at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
+				if (verifyAtlantisHarbor() != Result::kContinue)
+					return Common::Error(Common::kReadingFailed, Common::String::format(
+					    "Atlantis harbor at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
 			}
 			return Common::kNoError;
 		}
