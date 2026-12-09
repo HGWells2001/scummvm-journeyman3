@@ -209,7 +209,13 @@ foreach ($report in @(
     'Journeyman 3 first return check: scene 2/1/100, Arthur debrief completed, return count 1',
     'Journeyman 3 time jump: slot 1, scene 12/1/28, pitch 0.0, yaw 0.0',
     'Journeyman 3 speech: cue 1158, directory D_sounds',
-    'Journeyman 3 time selection check: disabled slot 0, selected slot 1, scene 12/1/28'
+    'Journeyman 3 time selection check: disabled slot 0, selected slot 1, scene 12/1/28',
+    'Journeyman 3 speech: cue 1162, directory D_sounds, clip ED_LEVER.aif',
+    'Journeyman 3 action 89: EDanim.mov, segment 1001, range 0-24, 25/25 frames, skipped=0',
+    'Journeyman 3 action 64: EDanim.mov, segment 1002, range 25-167, 143/143 frames, skipped=0',
+    'Journeyman 3 action 64: EDanim.mov, segment 1003, range 168-222, 55/55 frames, skipped=0',
+    'Journeyman 3 ambient stinger: cue 1044',
+    'Journeyman 3 second identity check: identity 24, scene 12/1/30'
 )) {
     if (!$startup.Contains($report)) {
         throw "ScummVM did not complete the scripted route after the first time jump. Log directory: $scratch`n$startup"

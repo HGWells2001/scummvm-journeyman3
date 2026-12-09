@@ -71,6 +71,7 @@ private:
 	Result executeHostAction(const Action &action, ScriptState &state) override;
 	Result loadImage(const Action &action);
 	Result collectItem(int16 item, bool showPickup);
+	const SoundResource *findSound(int16 key) const;
 	Common::String soundFilename(int16 key) const;
 	Audio::RewindableAudioStream *openSound(const Common::FSNode &directory, int16 key, bool lowerCase) const;
 	bool playEffect(int16 key);
@@ -102,6 +103,8 @@ private:
 	Result setAmbience(int level, uint32 duration);
 	Result selectAmbience(int16 key);
 	void updateAmbience();
+	void updateStinger(uint32 now);
+	int randomInclusive(int min, int max);
 	Result dispatchRules(const Node &node);
 	Result dispatchInteraction(const Interaction &interaction);
 	Result hover(const Node &node);
@@ -115,6 +118,7 @@ private:
 	Result verifyCircularWalk();
 	Result verifyFirstReturn();
 	Result verifyNextTimeDestination();
+	Result verifySecondIdentity();
 	bool pointAtHotspot(const Interaction &interaction, Common::Point &point);
 	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
 	const Interaction *hitTest(const Node &node, int16 disguise = -1);
@@ -169,6 +173,14 @@ private:
 	Graphics::ManagedSurface _timeDestinations;
 	Common::Array<AmbientCue> _ambientPlan;
 	AmbientTrack _ambientTracks[2];
+	AmbientCue _ambientStingerPlan{0, 0};
+	const SoundResource *_stinger = nullptr;
+	Audio::SoundHandle _stingerSound;
+	uint32 _stingerStart = 0;
+	uint32 _stingerDelay = 0;
+	int _stingerVolume = 0;
+	int _stingerLastVariant = -1;
+	int _stingerYaw = 0;
 	Common::Point _mouse;
 	Audio::SoundHandle _effectSound;
 	Audio::SoundHandle _speechSound;

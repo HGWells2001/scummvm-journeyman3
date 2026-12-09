@@ -130,6 +130,7 @@ GogRuntime::~GogRuntime() {
 			_system.getMixer()->stopHandle(track.handle);
 	_system.getMixer()->stopHandle(_effectSound);
 	_system.getMixer()->stopHandle(_speechSound);
+	_system.getMixer()->stopHandle(_stingerSound);
 	CursorMan.showMouse(_previousCursorVisible);
 }
 
@@ -218,10 +219,7 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 	case 33: {
 		if (action.arity() != 3 || a <= 0 || a >= 2048 || c < b)
 			return Result::kInvalid;
-		const uint32 elapsed = _system.getMillis() - _timeOrigin;
-		const uint32 ticks = uint64(elapsed) * 30 / 1000;
-		_randomSeed = _randomSeed * 1664525u + 1013904223u + (ticks & 127);
-		state.setFlag(a, b + (_randomSeed & 0x7fff) % (int(c) - b + 1));
+		state.setFlag(a, randomInclusive(b, c));
 		return Result::kContinue;
 	}
 	case 35:
@@ -326,8 +324,20 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			return Result::kUnsupported;
 		_ambientPlan.push_back(AmbientCue{a, b ? b : int16(1)});
 		return Result::kContinue;
+	case 122:
+		if (!_selectingAmbience || action.arity() != 2 || b < 0 || b > 100)
+			return Result::kUnsupported;
+		_ambientStingerPlan = AmbientCue{a, b};
+		return Result::kContinue;
 	case 129:
+	case 126:
 		return action.arity() == 1 ? startSpeech(a) : Result::kInvalid;
+	case 125: {
+		if (action.arity() != 1)
+			return Result::kInvalid;
+		const Result result = startSpeech(a);
+		return result == Result::kContinue ? waitForCondition(27) : result;
+	}
 	case 130:
 	case 131:
 		if (action.arity() != 1 || a < 0 || a >= 2048)
@@ -489,13 +499,16 @@ GogRuntime::Result GogRuntime::selectAmbience(int16 key) {
 	return Result::kContinue;
 }
 
+const SoundResource *GogRuntime::findSound(int16 key) const {
+	for (const SoundResource &sound : _sounds)
+		if (sound.key == key)
+			return &sound;
+	return nullptr;
+}
+
 Common::String GogRuntime::soundFilename(int16 key) const {
-	for (const SoundResource &sound : _sounds) {
-		if (sound.key != key)
-			continue;
-		return sound.stem + ".aif";
-	}
-	return Common::String();
+	const SoundResource *sound = findSound(key);
+	return sound ? sound->stem + ".aif" : Common::String();
 }
 
 Audio::RewindableAudioStream *GogRuntime::openSound(const Common::FSNode &directory, int16 key,
@@ -955,6 +968,7 @@ GogRuntime::Result GogRuntime::setAmbience(int level, uint32 duration) {
 	if (!_room || _selectingAmbience)
 		return Result::kInvalid;
 	_ambientPlan.clear();
+	_ambientStingerPlan = AmbientCue{0, 0};
 	_selectingAmbience = true;
 	Result result = selectAmbience(_node);
 	if (result == Result::kContinue && _ambientPlan.empty() && _node != -999)
@@ -962,9 +976,21 @@ GogRuntime::Result GogRuntime::setAmbience(int level, uint32 duration) {
 	_selectingAmbience = false;
 	if (result != Result::kContinue)
 		return result;
+	const SoundResource *stinger = _ambientStingerPlan.key ? findSound(_ambientStingerPlan.key) : nullptr;
+	if (_ambientStingerPlan.key && (!stinger || stinger->stingerVariants.empty()))
+		return Result::kInvalid;
 
 	Audio::Mixer *mixer = _system.getMixer();
 	updateAmbience();
+	_stingerVolume = Audio::Mixer::kMaxChannelVolume * level * _ambientStingerPlan.volume / 10000;
+	if (stinger != _stinger || !_stingerVolume) {
+		mixer->stopHandle(_stingerSound);
+		_stinger = _stingerVolume ? stinger : nullptr;
+		_stingerDelay = 0;
+		_stingerLastVariant = -1;
+	} else if (stinger) {
+		mixer->setChannelVolume(_stingerSound, _stingerVolume);
+	}
 	for (uint index = 0; index < ARRAYSIZE(_ambientTracks); ++index) {
 		AmbientTrack &track = _ambientTracks[index];
 		const AmbientCue cue = index < _ambientPlan.size() ? _ambientPlan[index] : AmbientCue{0, 0};
@@ -1015,6 +1041,62 @@ void GogRuntime::updateAmbience() {
 			track.key = 0;
 		}
 	}
+	updateStinger(now);
+}
+
+int GogRuntime::randomInclusive(int min, int max) {
+	const uint32 elapsed = _system.getMillis() - _timeOrigin;
+	const uint32 ticks = uint64(elapsed) * 30 / 1000;
+	_randomSeed = _randomSeed * 1664525u + 1013904223u + (ticks & 127);
+	return min + int((_randomSeed & 0x7fff) % (max - min + 1));
+}
+
+void GogRuntime::updateStinger(uint32 now) {
+	if (!_stinger)
+		return;
+	Audio::Mixer *mixer = _system.getMixer();
+	if (mixer->isSoundHandleActive(_stingerSound)) {
+		mixer->setChannelBalance(_stingerSound, int(127 * sin((_stingerYaw - _yaw) * kRadians)));
+		return;
+	}
+	if (!_stingerDelay) {
+		_stingerStart = now;
+		_stingerDelay = randomInclusive(_stinger->stingerMin, _stinger->stingerMax) * 1000 / 15;
+		return;
+	}
+	if (now - _stingerStart < _stingerDelay)
+		return;
+	_stingerDelay = 0;
+
+	const auto &variants = _stinger->stingerVariants;
+	int variant = randomInclusive(0, variants.size() - 1 - (_stingerLastVariant >= 0 && variants.size() > 1));
+	if (variants.size() > 1 && _stingerLastVariant >= 0 && variant >= _stingerLastVariant)
+		++variant;
+	_stingerLastVariant = variant;
+	uint startFrame = 0;
+	for (int i = 0; i < variant; ++i)
+		startFrame += variants[i];
+	Common::ScopedPtr<Audio::RewindableAudioStream> sound(openSound(_root.getChild("J3data"), _stinger->key, true));
+	auto *seekable = dynamic_cast<Audio::SeekableAudioStream *>(sound.get());
+	if (!seekable) {
+		warning("Journeyman 3: cannot seek ambient cue %d", _stinger->key);
+		_stinger = nullptr;
+		return;
+	}
+	const Audio::Timestamp start(0, startFrame, 15);
+	const Audio::Timestamp end(0, startFrame + variants[variant], 15);
+	if (start >= seekable->getLength()) {
+		warning("Journeyman 3: ambient cue %d variant outside the audio", _stinger->key);
+		_stinger = nullptr;
+		return;
+	}
+	Audio::AudioStream *clip = new Audio::SubSeekableAudioStream(seekable, start, MIN(end, seekable->getLength()));
+	sound.release();
+	_stingerYaw = randomInclusive(0, 359);
+	mixer->playStream(Audio::Mixer::kSFXSoundType, &_stingerSound, clip, -1, _stingerVolume,
+	                  int(127 * sin((_stingerYaw - _yaw) * kRadians)));
+	_state.setFlag(_stinger->key, 1);
+	debug("Journeyman 3 ambient stinger: cue %d, variant %d", _stinger->key, variant);
 }
 
 GogRuntime::Result GogRuntime::dispatchRules(const Node &node) {
@@ -1947,9 +2029,12 @@ GogRuntime::Result GogRuntime::verifyFirstIdentity() {
 }
 
 bool GogRuntime::pointAtHotspot(const Interaction &interaction, Common::Point &point) {
+	if (!_panorama.getPixels())
+		return false;
 	const int16 *rect = &interaction.spatialWords[0];
-	const double u = (rect[0] + rect[2]) / 2.0;
-	const double v = (rect[1] + rect[3]) / 2.0;
+	const double u = fmod((rect[0] + rect[2]) / 2.0, _panorama.w);
+	const int top = rect[1] >= 1000 ? rect[1] - 1000 : rect[1];
+	const double v = (top + rect[3]) / 2.0;
 	const double pitch = (v / _panorama.h - 0.5) * 180;
 	const double yaw = fmod(u / _panorama.w * 360 + 270, 360);
 	if (alignView(pitch, yaw) != Result::kContinue)
@@ -1965,7 +2050,7 @@ GogRuntime::Result GogRuntime::verifyWalkStep(uint opcode, int16 segment, int16 
 	const Node &node = *findNode(*_room, _node);
 	const Interaction *walk = nullptr;
 	for (const Interaction &interaction : node.interactions) {
-		if (interaction.spatialWords.size() == 5 && interaction.spatialWords.back() >= 0 && !interaction.actions.empty() &&
+		if (interaction.spatialWords.size() >= 5 && interaction.spatialWords.back() >= 0 && !interaction.actions.empty() &&
 		    interaction.actions.front().code() == opcode && interaction.actions.front().words[0] == segment) {
 			walk = &interaction;
 			break;
@@ -2114,6 +2199,44 @@ GogRuntime::Result GogRuntime::verifyNextTimeDestination() {
 	return Result::kContinue;
 }
 
+GogRuntime::Result GogRuntime::verifySecondIdentity() {
+	if (verifyWalkStep(126, 1162, 28, false) != Result::kContinue || !_state.flag(141) || !_state.flag(1162) ||
+	    waitForCondition(27) != Result::kContinue ||
+	    verifyWalkStep(89, 1001, 28, false) != Result::kContinue || !_state.flag(142) ||
+	    verifyWalkStep(64, 1002, 29, false) != Result::kContinue ||
+	    verifyWalkStep(64, 1003, 30, false) != Result::kContinue)
+		return Result::kInvalid;
+
+	const Node &node = *findNode(*_room, _node);
+	const Interaction *capture = nullptr;
+	for (const Interaction &interaction : node.interactions) {
+		if (interaction.spatialWords.size() == 5 && !interaction.actions.empty() && interaction.actions.front().code() == 109) {
+			capture = &interaction;
+			break;
+		}
+	}
+	Common::Event press;
+	press.type = Common::EVENT_LBUTTONDOWN;
+	if (!capture || !pointAtHotspot(*capture, press.mouse))
+		return Result::kInvalid;
+	Common::Event move;
+	move.type = Common::EVENT_MOUSEMOVE;
+	move.mouse = Common::Point(kIdentityPortrait.left + 20, kIdentityPortrait.top + 20);
+	Common::Event release = move;
+	release.type = Common::EVENT_LBUTTONUP;
+	_system.getEventManager()->pushEvent(move);
+	_system.getEventManager()->pushEvent(release);
+	if (handleInput(node, press) != Result::kContinue || !_state.flag(76) || _state.flag(44) != 24 ||
+	    _state.flag(143) || !_identityPortrait.getPixels())
+		return Result::kInvalid;
+	if (!_state.flag(1044) && !waitForInputOrTime(4200, false))
+		return Result::kHalt;
+	if (!_state.flag(1044))
+		return Result::kInvalid;
+	debug("Journeyman 3 second identity check: identity 24, scene 12/1/30");
+	return Result::kContinue;
+}
+
 Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 	_unpacedNarrative = unpacedNarrative;
 	initGameScreen();
@@ -2224,6 +2347,9 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 				if (verifyNextTimeDestination() != Result::kContinue)
 					return Common::Error(Common::kReadingFailed, Common::String::format(
 					    "Time destination selection at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
+				if (verifySecondIdentity() != Result::kContinue)
+					return Common::Error(Common::kReadingFailed, Common::String::format(
+					    "Second identity at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
 			}
 			return Common::kNoError;
 		}

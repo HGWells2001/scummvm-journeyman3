@@ -220,6 +220,29 @@ bool readSounds(const DataSection &data, Common::Array<SoundResource> &loaded) {
 	}
 }
 
+bool readStingers(const DataSection &data, Common::Array<SoundResource> &sounds) {
+	WordStream stream(data, 0x44e448);
+	int16 key;
+	while (stream.take(key)) {
+		if (!key)
+			return true;
+		SoundResource *resource = nullptr;
+		for (SoundResource &sound : sounds)
+			if (sound.key == key) {
+				resource = &sound;
+				break;
+			}
+		if (!resource || !resource->stingerVariants.empty() || !stream.take(resource->stingerMin) ||
+		    !stream.take(resource->stingerMax) || resource->stingerMin <= 0 || resource->stingerMax < resource->stingerMin ||
+		    !readTerminatedWords(stream, resource->stingerVariants) || resource->stingerVariants.empty())
+			return false;
+		for (int16 duration : resource->stingerVariants)
+			if (duration < 0)
+				return false;
+	}
+	return false;
+}
+
 bool readNodes(WordStream &stream, Room &room) {
 	for (;;) {
 		int16 key;
@@ -264,7 +287,7 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 
 	Common::Array<SoundResource> loadedSounds;
 	Common::Array<NarrativeCue> loadedCues;
-	if (!readSounds(data, loadedSounds) || !readNarrativeCues(data, loadedCues))
+	if (!readSounds(data, loadedSounds) || !readStingers(data, loadedSounds) || !readNarrativeCues(data, loadedCues))
 		return false;
 	Common::Array<Room> loaded;
 	Common::Array<TimePosition> positions;

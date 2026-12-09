@@ -57,6 +57,9 @@ struct NarrativeCue {
 struct SoundResource {
 	int16 key;
 	Common::String stem;
+	int16 stingerMin = 0;
+	int16 stingerMax = 0;
+	Common::Array<int16> stingerVariants;
 };
 
 struct MovieEndpoint {
