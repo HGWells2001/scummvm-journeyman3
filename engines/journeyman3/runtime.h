@@ -84,6 +84,8 @@ private:
 	Result openIdentityGrid();
 	Result startIdentityDrag(int16 identity);
 	Result showTimeBanner();
+	Result openTimeDestinations();
+	Result selectTimeDestination();
 	Result jumpToTimeZone(int16 slot);
 	Result playTimeArrival();
 	Result playLogo(const Action &action);
@@ -112,6 +114,7 @@ private:
 	Result verifyFirstDisguiseUse();
 	Result verifyCircularWalk();
 	Result verifyFirstReturn();
+	Result verifyNextTimeDestination();
 	bool pointAtHotspot(const Interaction &interaction, Common::Point &point);
 	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
 	const Interaction *hitTest(const Node &node, int16 disguise = -1);
@@ -163,6 +166,7 @@ private:
 	Graphics::ManagedSurface _identityPortrait;
 	Graphics::ManagedSurface _identityGrid;
 	Graphics::ManagedSurface _timeBanner;
+	Graphics::ManagedSurface _timeDestinations;
 	Common::Array<AmbientCue> _ambientPlan;
 	AmbientTrack _ambientTracks[2];
 	Common::Point _mouse;

@@ -124,6 +124,8 @@ L’azione 156 blocca la visualizzazione del pannello superiore. La routine `0x4
 
 L’azione 79 legge la destinazione dal flag `31 + slot`. `0x408fe0` salva la posizione corrente dell’epoca e recupera quella della destinazione. Le posizioni iniziali provengono dai 16 byte a +16 dei record della tabella a `0x44c4a0`. Ogni posizione include stanza, nodo, inclinazione, rotazione e oggetto selezionato. Il primo salto usa il gruppo 11, stanza 1, nodo 9 e orientamento (0°, 270°). L’effetto di transizione del lettore originale resta da implementare.
 
+La selezione da tastiera e mouse dello stato corrente passa da `0x418700` per la fascia superiore. Il selettore usa la bitmap 315 e applica la 355 agli slot con valore `-1`. `0x40e880` divide la coordinata verticale relativa a Y=64 per 41 e usa il flag 35 per la dimensione dell’area. Il rilascio del primo gruppo in 11/1/22 scrive `-1` nel flag 31. Il flag 32, inizializzato dallo script di avvio, conserva il gruppo 12. Il runtime riproduce il percorso interattivo da 2/1/100 con il fondale originale, la deselezione delle righe indisponibili e l’ingresso in 12/1/28. Restano da integrare le animazioni aggiuntive delle righe previste fuori dal gruppo 2.
+
 L’azione 14 imposta un’oscillazione sinusoidale della visuale a partire dai tre operandi. `0x404275` calcola la fase sul doppio dei tick di gioco e `0x411ad0` applica la fase, l’ampiezza e l’azimut a inclinazione e rollio. La proiezione con rollio è stata confrontata con la routine x86 su 22.680 combinazioni di coordinate e angoli, con tolleranza 0,002 pixel di origine.
 
 ## Spezzoni QuickTime e timer panoramico

@@ -42,6 +42,9 @@ const int kIdentityCellHeight = 50;
 const int kIdentitySlots = 21;
 const Common::Point kIdentityTargetOffset(12, 19);
 const Common::Rect kTimePanel(128, 40, 512, 64);
+const int kTimeListLeft = 130;
+const int kTimeListWidth = 379;
+const int kTimeDestinationHeight = 41;
 const Common::Rect kArthurHint(554, 364, 579, 389);
 const Common::Rect kArthurComment(530, 364, 553, 387);
 const double kRadians = 3.14159265358979323846 / 180.0;
@@ -140,6 +143,7 @@ GogRuntime::Result GogRuntime::enter(int16 group, int16 room, int16 node) {
 
 	_panning = false;
 	_timePanelHeld = false;
+	_timeDestinations.free();
 	_swayPeriod = 0;
 	_room = destination;
 	_node = node;
@@ -820,6 +824,39 @@ GogRuntime::Result GogRuntime::showTimeBanner() {
 	return Result::kContinue;
 }
 
+GogRuntime::Result GogRuntime::openTimeDestinations() {
+	Common::File file;
+	ImageArchive archive;
+	Graphics::ManagedSurface background, unavailable;
+	const auto format = _system.getScreenFormat();
+	const bool threeDestinations = _state.flag(35) == 1;
+	const Common::Rect bounds(kTimeListWidth, threeDestinations ? 121 : 41);
+	if (!file.open(_root.getChild("graph.arc")) || !archive.readIndex(file, ImageKind::kBitmap) ||
+	    !loadGraphBitmap(archive, file, 315, format, background) ||
+	    !loadGraphBitmap(archive, file, 355, format, unavailable) ||
+	    background.w < bounds.width() || background.h < bounds.height())
+		return Result::kInvalid;
+	_timeDestinations.create(bounds.width(), bounds.height(), format);
+	_timeDestinations.blitFrom(background, bounds, Common::Point());
+	for (int slot = 0; slot < (threeDestinations ? 3 : 1); ++slot)
+		if (_state.flag(31 + slot) == -1)
+			_timeDestinations.blitFrom(unavailable, Common::Point(2, 2 + slot * 40));
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::selectTimeDestination() {
+	const int maxY = kViewportTop + (_state.flag(35) == 1 ? 122 : 41);
+	_timeDestinations.free();
+	_state.setFlag(37, 1);
+	if (_mouse.y <= kViewportTop || _mouse.y >= maxY || _mouse.x <= 128 || _mouse.x >= 508 || _state.flag(36))
+		return Result::kContinue;
+	const int slot = (_mouse.y - kViewportTop) / kTimeDestinationHeight;
+	const int16 destination = _state.flag(31 + slot);
+	if (destination <= 0 || destination == _room->group)
+		return Result::kContinue;
+	return jumpToTimeZone(slot);
+}
+
 GogRuntime::Result GogRuntime::jumpToTimeZone(int16 slot) {
 	if (!_room || slot < 0 || slot > 4)
 		return Result::kInvalid;
@@ -1014,6 +1051,15 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 	if (_inputLocks > 0)
 		return Result::kContinue;
 	const bool escape = event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE;
+	if (_timeDestinations.getPixels()) {
+		if (escape) {
+			_timeDestinations.free();
+			return Result::kContinue;
+		}
+		if (event.type == Common::EVENT_LBUTTONDOWN && !kTimePanel.contains(_mouse))
+			return selectTimeDestination();
+		return Result::kContinue;
+	}
 	if (_draggedIdentity >= 0) {
 		if (event.type != Common::EVENT_LBUTTONUP && !escape)
 			return Result::kContinue;
@@ -1073,6 +1119,8 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 		_timePanelHeld = true;
 		return Result::kContinue;
 	}
+	if (hasViewport() && kTimePanel.contains(_mouse) && !_state.flag(46))
+		return openTimeDestinations();
 	const Interaction *hit = hitTest(node);
 	if (hit)
 		return dispatchInteraction(*hit);
@@ -1088,7 +1136,7 @@ GogRuntime::Result GogRuntime::tickPanorama(const Node &node, uint32 second) {
 	}
 	if (_identityPanelPressed && _system.getMillis() - _identityPressTime >= 400)
 		return openIdentityGrid();
-	if (_identityPanelPressed || _identityGrid.getPixels() || _draggedIdentity >= 0)
+	if (_identityPanelPressed || _identityGrid.getPixels() || _draggedIdentity >= 0 || _timeDestinations.getPixels())
 		return Result::kContinue;
 	if (_panning) {
 		// Legacy.exe integrates the offset from the native viewport center.
@@ -1272,6 +1320,9 @@ void GogRuntime::drawInterfacePanels() {
 	if (_timeBanner.getPixels())
 		_system.copyRectToScreen(_timeBanner.getPixels(), _timeBanner.pitch, kTimePanel.left, kTimePanel.top,
 		                         kTimePanel.width() - 1, kTimePanel.height() - 1);
+	if (_timeDestinations.getPixels())
+		_system.copyRectToScreen(_timeDestinations.getPixels(), _timeDestinations.pitch, kTimeListLeft, kViewportTop,
+		                         _timeDestinations.w, _timeDestinations.h);
 }
 
 PanoramaProjection GogRuntime::panoramaProjection(double fov) const {
@@ -2034,6 +2085,35 @@ GogRuntime::Result GogRuntime::verifyFirstReturn() {
 	return Result::kContinue;
 }
 
+GogRuntime::Result GogRuntime::verifyNextTimeDestination() {
+	const Node &current = *findNode(*_room, _node);
+	const Common::Point panel(kTimePanel.left + 12, kTimePanel.top + 10);
+	for (int slot = 0; slot < 2; ++slot) {
+		Common::Event press;
+		press.type = Common::EVENT_LBUTTONDOWN;
+		press.mouse = panel;
+		if (handleInput(current, press) != Result::kContinue || _timeDestinations.h != 121)
+			return Result::kInvalid;
+		Common::Event release = press;
+		release.type = Common::EVENT_LBUTTONUP;
+		if (handleInput(current, release) != Result::kContinue || !_timeDestinations.getPixels())
+			return Result::kInvalid;
+		press.mouse.y = kViewportTop + slot * kTimeDestinationHeight + 20;
+		if (handleInput(current, press) != Result::kContinue || _timeDestinations.getPixels())
+			return Result::kInvalid;
+		release.mouse = press.mouse;
+		trackInput(release);
+		if (!slot && (_room->group != 2 || _node != 100))
+			return Result::kInvalid;
+	}
+	if (_room->group != 12 || _room->key != 1 || _node != 28 || _pitch != 0 || _yaw != 0 ||
+	    tickPanorama(*findNode(*_room, _node), 12) != Result::kContinue || !_state.flag(1158) ||
+	    waitForCondition(27) != Result::kContinue)
+		return Result::kInvalid;
+	debug("Journeyman 3 time selection check: disabled slot 0, selected slot 1, scene 12/1/28");
+	return Result::kContinue;
+}
+
 Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 	_unpacedNarrative = unpacedNarrative;
 	initGameScreen();
@@ -2141,6 +2221,9 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 				if (verifyFirstReturn() != Result::kContinue)
 					return Common::Error(Common::kReadingFailed, Common::String::format(
 					    "First return at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
+				if (verifyNextTimeDestination() != Result::kContinue)
+					return Common::Error(Common::kReadingFailed, Common::String::format(
+					    "Time destination selection at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
 			}
 			return Common::kNoError;
 		}
