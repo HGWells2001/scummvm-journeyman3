@@ -74,13 +74,20 @@ public:
 			return Common::Error(Common::kReadingFailed, "Legacy.exe script data");
 
 		const int mode = ConfMan.getInt("boot_param");
-		if (mode == 0 || (mode >= 3 && mode <= 7)) {
+		if (mode == 0 || (mode >= 3 && mode <= 8)) {
 			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan);
+			Common::Error result;
 			if (mode == 6)
-				return runtime.verifyWalkStops();
-			if (mode == 7)
-				return runtime.verifyAtlantisFerry();
-			return mode == 3 ? runtime.playLogoActions() : runtime.start(mode != 0, mode == 4);
+				result = runtime.verifyWalkStops();
+			else if (mode == 7)
+				result = runtime.verifyAtlantisFerry();
+			else if (mode == 8)
+				result = runtime.verifyAtlantisIdentity();
+			else
+				result = mode == 3 ? runtime.playLogoActions() : runtime.start(mode != 0, mode == 4);
+			if (mode != 0 && result.getCode() != Common::kNoError)
+				warning("Journeyman 3 test mode %d: %s", mode, result.getDesc().c_str());
+			return result;
 		}
 		if (mode == 2) {
 			MediaSummary summary;

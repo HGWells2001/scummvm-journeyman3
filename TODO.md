@@ -1,6 +1,6 @@
 # Attività in ordine di dipendenza
 
-La seconda fase di Atlantide ha raggiunto 21/7/15 dal molo e il dialogo con l’oggetto 7 ha impostato il flag 183. Prove mirate hanno verificato il viaggio sbloccato fino a 21/1/1 e la raccolta dell’oggetto 1 in 21/1/8. Per proseguire con l’identità 5, verificare la conversazione 4 in 21/4/2, i bersagli per le identità 6 e 7 e il flag 166. Restano da verificare le altre conversazioni dell’azione 96 e la variante dell’azione 109 che richiede un bersaglio. Restano da integrare le altre opzioni del menu.
+La seconda fase di Atlantide ha raggiunto 21/1/120 e sostituito l’identità 5 con la 6. Il traghetto per 21/4/101, la conversazione 4 e il suo collegamento al flag 166 in 21/1/8 hanno prove mirate. Proseguire dal segmento 1023 e verificare gli usi dell’identità 6 e dell’oggetto 2, oltre alle altre conversazioni dell’azione 96. Restano da integrare le altre opzioni del menu.
 
 1. A partire dai 25 flussi verificati, mappare il dispatch delle azioni e i servizi del runtime richiesti dai comandi. Verificare il secondo campo della condizione 27 oltre allo stato già collegato al canale della voce. Dimostrare ciascun comportamento con test sintetici e confronto con l’originale.
 2. Tracciare i riferimenti da record di nodo a transizioni e dati multimediali. Stabilire come il lettore originale accede a `TDwalk.mov`. Verificare su esemplari CD, DVD e altre lingue prima di dichiarare supporto.

@@ -97,6 +97,12 @@ La modalità 7 è passata in Debug e Release. Una prova Release distinta ha pros
 
 Due prove mirate Release isolano la diramazione successiva. La prima prepara il flag 183 in 21/7/15, torna al traghettatore e sceglie 453 e 458. Verifica l’arrivo in 21/1/1 dopo lo spezzone 1001 e i due successivi di `APanim.mov`, fino al fotogramma 280. La seconda parte da 21/1/1 e raggiunge 21/1/8 con i segmenti 1–2, 3–6 e il ramo 19 dell’azione 66. Verifica il flag 182 e la raccolta dell’oggetto 1 con l’hotspot originale.
 
+In una prova Release in 21/4/2 il bersaglio 99 accetta l’identità 10 e respinge la 12. Il rilascio dell’identità 6 durante la conversazione 4 la consuma e imposta 166. Un’altra prova Release parte da 21/7/1, usa le opzioni del traghettatore 451 e 458, raccoglie l’oggetto 4 in 21/4/2 e usa la risposta 467 per impostare 166. La stessa prova prepara l’ingresso in 21/1/8 con lo stato ottenuto, riproduce il segmento 1002 e cattura l’identità 5.
+
+La prova mirata del trascinamento in 21/3/3 controlla un rilascio a vuoto e un rilascio valido senza aver acquisito prima l’identità 1. Il secondo esegue lo script del bersaglio, arriva a 21/3/103, imposta il flag 213 e lascia l’identità 1 consumata. Un’altra prova verifica la distinzione tra il bersaglio e il passaggio pedonale che condividono il segmento 21 di `ASwalk.mov`.
+
+La modalità 8 è passata in Debug e Release. Parte da 21/1/8 con il flag 166 preparato, cattura l’identità 5 e segue gli spostamenti fino al nodo piano 21/1/120. Il rilascio sul bersaglio originale riproduce il segmento 1028, imposta 1788 e sostituisce l’identità 5 con la 6 nel pannello.
+
 Il percorso verso il porto attiva i cinque segmenti originali da 21/3/105 a 21/3/205, prende il passaggio da 21/3/204 verso 21/3/10, attraversa 21/3/12 e arriva in 21/2/1. Il percorso al porto riproduce i 77 fotogrammi dei record 5–6 di `ADwalk.mov` e raccoglie l’oggetto 7. Una prova Debug distinta verifica che l’azione 38 possa concedere l’identità 11 senza equipaggiarla, poi trascina l’identità su un bersaglio in 21/6/108 e verifica la sostituzione con la 17 dopo 81 fotogrammi del segmento 1013.
 
 Il controllo mirato `--boot-param=6` parte dalla scena originale 22/4/35 e invia un clic che resta premuto per la sequenza 54–56. In Debug e Release, senza oggetto selezionato, la regola ferma la camminata a 22/4/33 dopo 39 dei 57 fotogrammi. Impostando l’oggetto 1 come dato di prova, l’interazione presenta tutti i 57 fotogrammi e raggiunge 22/4/32.

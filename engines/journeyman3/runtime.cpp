@@ -367,6 +367,9 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			return Result::kInvalid;
 		_conversation.stop = true;
 		return Result::kContinue;
+	case 100:
+		_identityTargetList = &action;
+		return Result::kContinue;
 	case 101:
 		if (action.arity() != 1 || a <= 0)
 			return Result::kInvalid;
@@ -601,8 +604,9 @@ GogRuntime::Result GogRuntime::loadImage(const Action &action) {
 		_panorama.blitFrom(surface);
 		_panoramaView.create(kScreenWidth, kViewportHeight, format);
 		_panoramaStart = _system.getMillis();
-		_panoramaPitch = 0;
-		_panoramaYaw = -90;
+		// The original panorama loader also uses the archive angles to rotate the sphere.
+		_panoramaPitch = image->x;
+		_panoramaYaw = image->y;
 		_pitch = image->x;
 		_yaw = image->y;
 		_background.free();
@@ -838,7 +842,8 @@ void GogRuntime::collectConversationOptions(const ConversationRule &rule, int16 
 }
 
 const ConversationOption *GogRuntime::chooseConversationOption(const Conversation &conversation,
-                                                                const Common::Array<const ConversationOption *> &options) {
+                                                                const Common::Array<const ConversationOption *> &options,
+                                                                Result &result) {
 	const Graphics::Font *font = FontMan.getFontByUsage(Graphics::FontManager::kConsoleFont);
 	if (!font || options.empty())
 		return nullptr;
@@ -850,6 +855,7 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 	const Common::Rect bounds(origin.x, origin.y, origin.x + list.w, origin.y + list.h);
 	int first = 0;
 	const int last = options.size() - visible;
+	const Node *node = findNode(*_room, _node);
 	if (!_verifyDialogueChoices.empty()) {
 		const int16 key = _verifyDialogueChoices.back();
 		const auto choice = Common::find_if(options.begin(), options.end(),
@@ -881,6 +887,16 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 		}
 		Common::Event event;
 		while (_system.getEventManager()->pollEvent(event)) {
+			const bool identityInput = _identityPanelPressed || _identityGrid.getPixels() || _draggedIdentity >= 0 ||
+			                           (event.type == Common::EVENT_LBUTTONDOWN && kIdentityDropArea.contains(event.mouse));
+			if (identityInput && node && !_identities.empty()) {
+				result = handleInput(*node, event);
+				if (result != Result::kContinue || node != findNode(*_room, _node))
+					return nullptr;
+				present();
+				redraw = true;
+				continue;
+			}
 			trackInput(event);
 			if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE)
 				return nullptr;
@@ -1034,7 +1050,7 @@ GogRuntime::Result GogRuntime::playConversation(const Action &action) {
 			Common::Array<const ConversationOption *> options;
 			collectConversationOptions(rule, _conversation.menu, 0, options);
 			present();
-			const ConversationOption *option = chooseConversationOption(*actor, options);
+			const ConversationOption *option = chooseConversationOption(*actor, options, result);
 			if (!option)
 				break;
 			present();
@@ -1214,8 +1230,9 @@ void GogRuntime::drawInventory() {
 }
 
 GogRuntime::Result GogRuntime::captureIdentity(int16 identity, int16 guard) {
-	if (identity >= 1000)
-		return Result::kUnsupported;
+	const bool targeted = identity >= 1000;
+	if (targeted)
+		identity -= 1000;
 	if (identity < 0 || identity >= 45 || guard <= 0 || guard >= 2048 || !hasViewport())
 		return Result::kInvalid;
 
@@ -1234,6 +1251,9 @@ GogRuntime::Result GogRuntime::captureIdentity(int16 identity, int16 guard) {
 	CursorMan.pushCursor(drag.rawSurface(), drag.w / 2, drag.h / 2, format.RGBToColor(255, 255, 255));
 	present();
 	bool canceled = false;
+	uint32 nextPan = _system.getMillis();
+	uint lowerEdgeVisits = 0;
+	bool atLowerEdge = false;
 	while (_mouseDown && !canceled && !Engine::shouldQuit()) {
 		Common::Event event;
 		while (_system.getEventManager()->pollEvent(event)) {
@@ -1243,6 +1263,22 @@ GogRuntime::Result GogRuntime::captureIdentity(int16 identity, int16 guard) {
 			if (!_mouseDown || canceled)
 				break;
 		}
+		const uint32 now = _system.getMillis();
+		const bool belowView = _mouse.y > kViewportBottom - 20;
+		if (belowView && !atLowerEdge)
+			++lowerEdgeVisits;
+		atLowerEdge = belowView;
+		if (_mouseDown && !canceled && _panorama.getPixels() && now >= nextPan) {
+			nextPan = now + 1000 / 30;
+			const double previousPitch = _pitch, previousYaw = _yaw;
+			// The native capture view pans only near the edges of the viewport.
+			if (_mouse.x < 20 || _mouse.x > 600)
+				_yaw = fmod(_yaw + (_mouse.x - kViewport.width() / 2) / 512.0 + 360, 360);
+			if (_mouse.y < kViewportTop + 20 || (belowView && lowerEdgeVisits > 1))
+				_pitch = CLIP<double>(_pitch + (_mouse.y - kViewport.top - kViewport.height() / 2) / 256.0, -80.0, 60.0);
+			if (_yaw != previousYaw || _pitch != previousPitch)
+				present();
+		}
 		updateAmbience();
 		_system.updateScreen();
 		_system.delayMillis(10);
@@ -1250,6 +1286,22 @@ GogRuntime::Result GogRuntime::captureIdentity(int16 identity, int16 guard) {
 	CursorMan.popCursor();
 	if (Engine::shouldQuit())
 		return Result::kHalt;
+	if (targeted && !canceled) {
+		const int16 flag = 52 + identity;
+		const int16 available = _state.flag(flag);
+		_state.setFlag(flag, 1);
+		const Node *node = findNode(*_room, _node);
+		const Interaction *target = node ? hitTest(*node, identity, false) : nullptr;
+		_state.setFlag(flag, available);
+		if (target) {
+			Result result = grantIdentity(identity + 1000);
+			if (result == Result::kContinue)
+				result = dispatchInteraction(*target);
+			// A scene drop runs the target script. Only the portrait accepts the capture itself.
+			_state.setFlag(guard, 1);
+			return result == Result::kContinue ? Result::kReturn : result;
+		}
+	}
 	if (canceled || !kIdentityDropArea.contains(_mouse)) {
 		_state.setFlag(guard, 1);
 		present();
@@ -1879,8 +1931,8 @@ GogRuntime::Result GogRuntime::tickPanorama(const Node &node, uint32 second) {
 	return hover(node);
 }
 
-const Interaction *GogRuntime::hitTest(const Node &node, int16 disguise) {
-	Common::Point position = disguise >= 0 ? _mouse - kIdentityTargetOffset : _mouse;
+const Interaction *GogRuntime::hitTest(const Node &node, int16 disguise, bool portraitDrag) {
+	Common::Point position = disguise >= 0 && portraitDrag ? _mouse - kIdentityTargetOffset : _mouse;
 	if (_panorama.getPixels()) {
 		if (!kViewport.contains(position))
 			return nullptr;
@@ -1896,8 +1948,18 @@ const Interaction *GogRuntime::hitTest(const Node &node, int16 disguise) {
 		if (interaction.spatialWords.empty())
 			continue;
 		const int16 target = interaction.spatialWords.back();
-		if (disguise >= 0 ? target != -200 - disguise : target >= -299 && target <= -200)
+		if (disguise < 0 && target >= -299 && target <= -200)
 			continue;
+		if (disguise >= 0) {
+			if (target == -299 && _identityTargetList) {
+				const int16 *begin = _identityTargetList->words;
+				const int16 *end = begin + _identityTargetList->arity();
+				if (Common::find(begin, end, disguise) == end)
+					continue;
+			} else if (target != -200 - disguise) {
+				continue;
+			}
+		}
 		bool enabled;
 		if (interaction.selector == -1 || !_state.testCondition(interaction.selector, enabled) || !enabled)
 			continue;
@@ -2523,6 +2585,31 @@ Common::Error GogRuntime::verifyAtlantisFerry() {
 	return Common::kNoError;
 }
 
+Common::Error GogRuntime::verifyAtlantisIdentity() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	_state.setFlag(166, 1);
+	if (!loadInterfacePanels() || enter(21, 1, 8) != Result::kContinue ||
+	    verifyWalkStep(89, 1002, 8, false) != Result::kContinue || !_state.flag(167) ||
+	    verifyIdentityCapture(5, 167) != Result::kContinue || _state.flag(166))
+		return Common::Error(Common::kReadingFailed, "Atlantis identity 5 capture");
+	if (verifyWalkStep(64, 21, 7, false) != Result::kContinue ||
+	    verifyWalkStep(69, 15, 3, false) != Result::kContinue ||
+	    verifyWalkStep(69, 3, 4, true) != Result::kContinue ||
+	    verifyWalkStep(69, 9, 18, false) != Result::kContinue ||
+	    verifyWalkStep(64, 49, 19, false) != Result::kContinue ||
+	    verifyWalkStep(64, 51, 20, false) != Result::kContinue ||
+	    verifyWalkStep(64, 1022, 120, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis identity path, node %d", _node));
+	if (verifyDisguiseDrop(5) != Result::kContinue || _state.flag(57) || !_state.flag(58) ||
+	    !_state.flag(1788) || _state.flag(44) != 6 || _node != 120)
+		return Common::Error(Common::kReadingFailed, "Atlantis identity 6 replacement");
+	debug("Journeyman 3 Atlantis identity check: captured identity 5, replaced by identity 6 in 21/1/120");
+	return Common::kNoError;
+}
+
 GogRuntime::Result GogRuntime::verifyPanoramaPickup(const Node &panorama, const Interaction &hotspot) {
 	Common::Event event;
 	event.type = Common::EVENT_LBUTTONDOWN;
@@ -2566,14 +2653,9 @@ GogRuntime::Result GogRuntime::verifyPanoramaPickup(const Node &panorama, const 
 	if (handleInput(panorama, event) != Result::kContinue || _panning)
 		return Result::kInvalid;
 
-	const int16 *rect = &hotspot.spatialWords[0];
-	const PanoramaProjection projection(_panorama.w, _panorama.h,
-	                                     _panoramaView.w, _panoramaView.h, _pitch, _yaw, 90);
-	ProjectionPoint target;
-	if (!projection.screenPoint((rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0, target))
+	if (!pointAtPanoramaRect(&hotspot.spatialWords[0], event.mouse))
 		return Result::kInvalid;
 	event.type = Common::EVENT_LBUTTONDOWN;
-	event.mouse = Common::Point(int(target.x + 0.5), int(target.y + 0.5) + kViewport.top);
 	const uint count = _inventory.size();
 	if (handleInput(panorama, event) != Result::kContinue || _inventory.size() != count + 1 ||
 	    _state.flag(97 + _inventory.back()) != 1 || hitTest(panorama) == &hotspot)
@@ -2609,14 +2691,8 @@ GogRuntime::Result GogRuntime::verifyFirstTimeJump(const Node &departure) {
 	    _inputLocks != 0 || _timeBanner.getPixels() || _ambientTracks[0].key != 1024)
 		return Result::kInvalid;
 
-	const PanoramaProjection projection = panoramaProjection();
 	const Node &arrival = *findNode(*_room, _node);
-	const int16 *rect = &arrival.interactions.front().spatialWords[0];
-	ProjectionPoint target;
-	if (!projection.screenPoint((rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0, target))
-		return Result::kInvalid;
-	_mouse = Common::Point(int(target.x + 0.5), int(target.y + 0.5) + kViewport.top);
-	if (!hitTest(arrival))
+	if (!pointAtPanoramaRect(&arrival.interactions.front().spatialWords[0], _mouse) || !hitTest(arrival))
 		return Result::kInvalid;
 
 	debug("Journeyman 3 arrival check: scene 11/1/9, ambient cue 1024, sway and navigation hotspot");
@@ -2651,12 +2727,9 @@ GogRuntime::Result GogRuntime::verifyArthurConversation() {
 		return Result::kInvalid;
 
 	const Interaction &hotspot = approach.interactions.front();
-	const int16 *rect = &hotspot.spatialWords[0];
-	ProjectionPoint target;
-	if (!panoramaProjection().screenPoint((rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0, target))
+	if (!pointAtPanoramaRect(&hotspot.spatialWords[0], event.mouse))
 		return Result::kInvalid;
 	event.type = Common::EVENT_LBUTTONDOWN;
-	event.mouse = Common::Point(int(target.x + 0.5), int(target.y + 0.5) + kViewport.top);
 	if (handleInput(approach, event) != Result::kContinue || _node != 107 ||
 	    !_backgroundInViewport || _background.w != kScreenWidth || _background.h != kViewportHeight)
 		return Result::kInvalid;
@@ -2691,14 +2764,9 @@ GogRuntime::Result GogRuntime::verifyFirstIdentity() {
 			walk = &interaction;
 			break;
 		}
-	if (!walk)
-		return Result::kInvalid;
-	const int16 *rect = &walk->spatialWords[0];
-	ProjectionPoint target;
-	if (!panoramaProjection().screenPoint((rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0, target))
+	if (!walk || !pointAtPanoramaRect(&walk->spatialWords[0], event.mouse))
 		return Result::kInvalid;
 	event.type = Common::EVENT_LBUTTONDOWN;
-	event.mouse = Common::Point(int(target.x + 0.5), int(target.y + 0.5) + kViewport.top);
 	if (handleInput(startNode, event) != Result::kContinue || _node != 1)
 		return Result::kInvalid;
 	const Node &arrival = *findNode(*_room, _node);
@@ -2724,14 +2792,10 @@ GogRuntime::Result GogRuntime::verifyFirstIdentity() {
 			capture = &interaction;
 			break;
 		}
-	if (!capture)
-		return Result::kInvalid;
-	rect = &capture->spatialWords[0];
-	if (!panoramaProjection().screenPoint((rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0, target))
+	if (!capture || !pointAtPanoramaRect(&capture->spatialWords[0], event.mouse))
 		return Result::kInvalid;
 
 	event.type = Common::EVENT_LBUTTONDOWN;
-	event.mouse = Common::Point(int(target.x + 0.5), int(target.y + 0.5) + kViewport.top);
 	Common::Event release = event;
 	release.type = Common::EVENT_LBUTTONUP;
 	_system.getEventManager()->pushEvent(release);
@@ -2812,8 +2876,12 @@ GogRuntime::Result GogRuntime::verifyWalkStep(uint opcode, int16 segment, int16 
 	const Node &node = *findNode(*_room, _node);
 	const Interaction *walk = nullptr;
 	for (const Interaction &interaction : node.interactions) {
-		if (interaction.spatialWords.size() >= 5 && !interaction.actions.empty() &&
-		    interaction.actions.front().code() == opcode && interaction.actions.front().words[0] == segment) {
+		if (interaction.spatialWords.size() < 5 || interaction.actions.empty())
+			continue;
+		const int16 cursor = interaction.spatialWords.back();
+		if (cursor >= -299 && cursor <= -200)
+			continue;
+		if (interaction.actions.front().code() == opcode && interaction.actions.front().words[0] == segment) {
 			walk = &interaction;
 			break;
 		}
@@ -3021,9 +3089,14 @@ GogRuntime::Result GogRuntime::verifyDisguiseDrop(int16 identity) {
 			break;
 		}
 	}
-	Common::Point target;
-	if (!drop || !pointAtPanoramaRect(&drop->spatialWords[0], target))
+	if (!drop)
 		return Result::kInvalid;
+	const int16 *rect = &drop->spatialWords[0];
+	Common::Point target((rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2);
+	if (_panorama.getPixels() && !pointAtPanoramaRect(rect, target))
+		return Result::kInvalid;
+	if (_backgroundInViewport)
+		target.y += kViewportTop;
 
 	uint cell = 0;
 	while (cell < _identities.size() && _identities[cell] != identity)
@@ -3273,11 +3346,14 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 				return Common::Error(Common::kReadingFailed, "Panorama hotspot missing");
 			const int16 *bounds = &hotspot->spatialWords[0];
 			const double u = (bounds[0] + bounds[2]) / 2.0;
+			const double v = (bounds[1] + bounds[3]) / 2.0;
 			const double previousYaw = _yaw;
-			_yaw = 90 + 360 * (u / _panorama.w - 0.5);
+			const double previousPitch = _pitch;
+			panoramaProjection().aimAt(u, v, _pitch, _yaw);
 			_mouse = Common::Point(_panoramaView.w / 2, _panoramaView.h / 2 + kViewportTop);
 			const bool inside = hitTest(panorama) == hotspot;
 			_yaw = previousYaw;
+			_pitch = previousPitch;
 			_mouse.y = kViewportTop - 1;
 			if (!inside || hitTest(panorama))
 				return Common::Error(Common::kReadingFailed, "Panorama hotspot");
