@@ -190,6 +190,8 @@ Il ciclo principale originale richiama `0x4090d0` durante l’esplorazione. A un
 
 ## Pannelli e coordinate delle interazioni
 
+Il comando Salva 40008 raggiunge `0x41c344` e verifica il flag 30 prima di aprire il dialogo nativo. `0x41a730` scrive un blocco di 2.440 byte a partire da `0x4e3220` fra due operazioni di metadati. I campi a +16, +20 e +22 contengono gruppo, stanza e nodo. Le due parole a virgola mobile a +24 e +28 sono inclinazione e azimut. L’intervallo da +392 fino a fine blocco contiene i 2.048 flag. `0x41a830` ricarica il blocco, ricostruisce le identità dai flag 52–96 e l’inventario dai flag della regione, quindi torna al nodo indicato. È verificata la scrittura del blocco con dati sintetici intercettando `WriteFile`. La persistenza ScummVM e il confronto con un salvataggio prodotto da una partita reale restano da realizzare.
+
 La routine `0x419790` carica nell’atlante dell’interfaccia i membri 30 e 31 di `graph.arc` a (0, 0) e (0, 64). L’azione 146 copia i rettangoli di schermo Y=0–63 e Y=344–479 dalla superficie di composizione. Il motore disegna le due immagini base originali negli stessi rettangoli. Le sovrascritture dinamiche della superficie restano da implementare. L’azione 18 con indice 30 imposta il flag e chiama `EnableMenuItem` per l’identificatore 40008, che la risorsa MENU 101 associa al salvataggio.
 
 La routine `0x411ca0` converte il puntatore in coordinate intere della texture tramite la proiezione inversa. La routine `0x40c6a0` verifica i rettangoli con il limite destro e inferiore escluso e gestisce quelli che attraversano la giunzione orizzontale. Il lettore ScummVM applica questa trasformazione nel rettangolo panoramico.

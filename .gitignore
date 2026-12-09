@@ -24,3 +24,4 @@
 !/tests/compare_native_panorama.py
 !/tests/compare_native_white_fade.py
 !/tests/compare_native_walk_stops.py
+!/tests/compare_native_save_layout.py

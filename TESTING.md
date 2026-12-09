@@ -44,6 +44,12 @@ py -3 -c "import sys, runpy; sys.argv[0]='tests/compare_native_panorama.py'; run
 
 La prova panoramica confronta 113.400 punti con `0x41ddb0`, costruendo cinque rotazioni della sfera con `0x41da40`. La tolleranza è di 0,002 pixel di origine lungo il parallelo e il meridiano. Il controllo C++ in modalità 1 verifica anche la trasformazione inversa e il puntamento di un hotspot dopo la rotazione.
 
+```powershell
+py -3 -c "import sys, runpy; sys.argv[0]='tests/compare_native_save_layout.py'; runpy.run_path(sys.argv[0],run_name='__main__')" 'C:\Program Files (x86)\GOG Galaxy\Games\Journeyman Project 3\Legacy.exe'
+```
+
+Il controllo del salvataggio nativo esegue `0x41a730` con dati sintetici e intercetta `WriteFile` in memoria. Verifica un singolo blocco di 2.440 byte con la posizione, gli angoli e 2.048 flag. I metadati esterni al blocco restano fuori dalla prova.
+
 ### Build ScummVM su Windows
 
 Checkout ScummVM `93e4d4f1c214a08fc50dc4847b918e7e63d531c1`. Copiare `engines/journeyman3` nella directory `engines` del checkout di prova e applicare `patches/scummvm-cinepak-trailer.patch` e `patches/scummvm-quicktime-track-enabled.patch` dalla radice del checkout ScummVM con `git apply` e i percorsi assoluti. Da MSYS2 in modalità MINGW64, in una directory di build accanto a `scummvm`:
