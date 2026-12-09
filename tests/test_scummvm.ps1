@@ -263,6 +263,11 @@ if (!$audioTail.Success -or [int]$audioTail.Groups[1].Value -lt 38500) {
     throw "ScummVM did not play the authored audio after the final video sample. Log directory: $scratch`n$startup"
 }
 
+$panelDepartures = [regex]::Matches($startup, 'Journeyman 3 time departure: effect 1055, panoramic transition, \d+ frames, white departure')
+if ($panelDepartures.Count -ne 4) {
+    throw "ScummVM did not animate the four scripted and panel time jumps. Log directory: $scratch"
+}
+
 $movies = Invoke-ScummVM -TimeoutMs 60000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=3', '-d1', $target.Groups[1].Value

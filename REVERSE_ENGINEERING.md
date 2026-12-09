@@ -144,6 +144,8 @@ L’azione 139 prepara la prima traccia disabilitata del MOV successivo. Il disp
 
 L’azione 80 chiama `0x415cb0(1)`. In una scena panoramica, i 30 impulsi a 30 Hz portano l’inclinazione a 90° e il campo visivo da 90° a 179°. Il riquadro sfuma verso il nero nell’ultimo 30% della transizione. Dopo `TDNIS_07.mov` il nodo 2/1/101 imposta i flag 31–33 ai gruppi 21, 22 e 23.
 
+Il primo salto e la selezione dal pannello convergono su `0x414e90`. Questa routine invoca `0x415cb0(0)`, salva i parametri della scena uscente, carica la destinazione e invoca `0x415ee0`. La partenza usa il bianco con la configurazione originale predefinita. Il runtime ripristina gli angoli memorizzati dopo il caricamento e li raggiunge con la transizione di arrivo.
+
 ## Ritorno ad Atlantide
 
 L’azione 59 di 21/3/8 passa due punti panoramici a `0x411d60`. La funzione proietta e arrotonda entrambi, aggiunge quattro pixel alla coordinata verticale e richiede che rientrino nel riquadro. Solo allora lo script scrive il flag 209. Il bersaglio −201 in 21/3/3 usa e rimuove l’identità 1, scrive il flag 213 e apre 21/3/103.

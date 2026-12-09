@@ -96,8 +96,8 @@ private:
 	Result selectTimeDestination();
 	Result jumpToTimeZone(int16 slot);
 	Result playTimeArrival();
-	Result playTimeDeparture();
-	Result playTimeTransition(bool arrival);
+	Result playTimeDeparture(bool white = false);
+	Result playTimeTransition(bool arrival, bool whiteDeparture = false);
 	Result playLogo(const Action &action);
 	Result playNarrative(const Action &action);
 	Result playMovieSegment(const Action &action);
@@ -145,7 +145,7 @@ private:
 	void trackInput(const Common::Event &event);
 	bool waitForInputOrTime(uint32 millis, bool waitForMouseRelease);
 	bool hasViewport() const;
-	void present(int black = 0);
+	void present(int black = 0, int white = 0);
 	void drawInterfacePanels();
 	void updateLightning();
 	void presentPanorama(double fov = 90, int white = 0, int black = 0);

@@ -968,22 +968,21 @@ GogRuntime::Result GogRuntime::jumpToTimeZone(int16 slot) {
 
 	*source = TimePosition{source->group, _room->key, _node, float(_pitch), float(_yaw), _state.flag(45)};
 	_timeBanner.free();
-	if (!playEffect(1055))
-		return Result::kInvalid;
-	const Result result = setAmbience(0, 15 * 1000 / 30);
+	const Result result = playTimeDeparture(true);
 	if (result != Result::kContinue)
 		return result;
 
 	_state.setFlag(45, destination->selectedItem);
+	_pictureEnabled = false;
 	const Result arrival = enter(group, destination->room, destination->node);
+	_pictureEnabled = true;
 	if (arrival != Result::kContinue)
 		return arrival;
 	_pitch = destination->pitch;
 	_yaw = destination->yaw;
-	present();
 	debug("Journeyman 3 time jump: slot %d, scene %d/%d/%d, pitch %.1f, yaw %.1f",
 	      slot, _room->group, _room->key, _node, _pitch, _yaw);
-	return setAmbience(100, 15 * 1000 / 30);
+	return playTimeArrival();
 }
 
 GogRuntime::Result GogRuntime::playTimeArrival() {
@@ -1010,7 +1009,7 @@ GogRuntime::Result GogRuntime::playTimeArrival() {
 	return playTimeTransition(true);
 }
 
-GogRuntime::Result GogRuntime::playTimeDeparture() {
+GogRuntime::Result GogRuntime::playTimeDeparture(bool white) {
 	if (!hasViewport())
 		return Result::kUnsupported;
 	const Result ambience = setAmbience(0, ambientFadeMillis(15));
@@ -1019,10 +1018,10 @@ GogRuntime::Result GogRuntime::playTimeDeparture() {
 	_arthurHint = _arthurComment = 0;
 	if (!playEffect(1055))
 		return Result::kInvalid;
-	return playTimeTransition(false);
+	return playTimeTransition(false, white);
 }
 
-GogRuntime::Result GogRuntime::playTimeTransition(bool arrival) {
+GogRuntime::Result GogRuntime::playTimeTransition(bool arrival, bool whiteDeparture) {
 	const bool panoramic = _panorama.getPixels() != nullptr;
 	const double pitch = _pitch;
 	const uint32 start = _system.getMillis();
@@ -1049,9 +1048,11 @@ GogRuntime::Result GogRuntime::playTimeTransition(bool arrival) {
 				presentPanorama(179 - 89 * eased, MAX(0, int(100 - 100 * linear / 0.3)));
 			} else if (panoramic) {
 				_pitch = pitch + (90 - pitch) * eased;
-				presentPanorama(90 + 89 * eased, 0, MAX(0, int(100 * (linear - 0.7) / 0.3)));
+				const int fade = MAX(0, int(100 * (linear - 0.7) / 0.3));
+				presentPanorama(90 + 89 * eased, whiteDeparture ? fade : 0, whiteDeparture ? 0 : fade);
 			} else {
-				present(int(tick / 2) * 10);
+				const int fade = int(tick / 2) * 10;
+				present(whiteDeparture ? 0 : fade, whiteDeparture ? fade : 0);
 			}
 			if (!arrival)
 				mixer->setChannelVolume(_speechSound, speechVolume * (duration - tick) / duration);
@@ -1065,15 +1066,16 @@ GogRuntime::Result GogRuntime::playTimeTransition(bool arrival) {
 	if (!arrival) {
 		mixer->stopHandle(_speechSound);
 		refreshSpeechState();
-		_system.fillScreen(kViewport, 0);
+		_system.fillScreen(kViewport, whiteDeparture ? _system.getScreenFormat().RGBToColor(255, 255, 255) : 0);
 		_system.updateScreen();
 	}
 	if (Engine::shouldQuit())
 		return Result::kHalt;
 	if (arrival)
 		present();
-	debug("Journeyman 3 time %s: effect 1055, %s transition, %u frames",
-	      arrival ? "arrival" : "departure", panoramic ? "panoramic" : "flat", frames);
+	debug("Journeyman 3 time %s: effect 1055, %s transition, %u frames%s",
+	      arrival ? "arrival" : "departure", panoramic ? "panoramic" : "flat", frames,
+	      whiteDeparture ? ", white departure" : "");
 	return Result::kContinue;
 }
 
@@ -1483,11 +1485,11 @@ bool GogRuntime::hasViewport() const {
 	return _panorama.getPixels() || _backgroundInViewport;
 }
 
-void GogRuntime::present(int black) {
+void GogRuntime::present(int black, int white) {
 	if (!_pictureEnabled)
 		return;
 	if (_panorama.getPixels()) {
-		presentPanorama(90, 0, black);
+		presentPanorama(90, white, black);
 		return;
 	}
 	if (!_background.getPixels())
@@ -1501,6 +1503,8 @@ void GogRuntime::present(int black) {
 	}
 	if (black)
 		adjustBrightness565(buffer, 100 - black, false);
+	if (white)
+		blendWhite565(buffer, white);
 	const int top = _backgroundInViewport ? kViewportTop : 0;
 	_system.copyRectToScreen(buffer.getPixels(), buffer.pitch, 0, top, buffer.w, buffer.h);
 	if (_backgroundInViewport)
