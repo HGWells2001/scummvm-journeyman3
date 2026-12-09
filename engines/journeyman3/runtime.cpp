@@ -823,6 +823,18 @@ GogRuntime::Result GogRuntime::playConversationClip(const Conversation &conversa
 		if (result != Result::kContinue)
 			return result;
 	}
+	// Negative records after a clip describe events in that clip's timeline.
+	auto event = clip + 1;
+	while (event != conversation.clips.end() && event->key == -1)
+		++event;
+	if (event != conversation.clips.end() && event->key == -2) {
+		const int16 identity = event->lastFrame;
+		if (identity < 0 || identity >= 45)
+			return Result::kInvalid;
+		const Result result = grantIdentity(1000 + identity);
+		if (result != Result::kContinue)
+			return result;
+	}
 	_state.setFlag(key, 1);
 	debug("Journeyman 3 conversation clip: %s, cue %d, range %d-%d",
 	      movie.c_str(), key, clip->firstFrame, clip->lastFrame);
@@ -2727,6 +2739,44 @@ Common::Error GogRuntime::verifyAtlantisIdentity() {
 	return Common::kNoError;
 }
 
+Common::Error GogRuntime::verifyElDoradoTemple() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	_state.setFlag(45, 14);
+	_state.setFlag(234, 1);
+	_state.setFlag(235, 1);
+	_state.setFlag(246, 3);
+	if (!loadInterfacePanels() || enter(22, 1, 1) != Result::kContinue ||
+	    verifyWalkStep(43, 10, 1, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "El Dorado temple dialogue entry");
+	const int16 choices[] = {853, 856, 854};
+	if (verifyConversationChoices(10, choices, ARRAYSIZE(choices)) != Result::kContinue ||
+	    !_state.flag(846) || !_state.flag(79) || _state.flag(44) != -1 || _state.flag(234))
+		return Common::Error(Common::kReadingFailed, "El Dorado temple dialogue identity");
+	debug("Journeyman 3 El Dorado temple check: dialogue clip 846 granted identity 27");
+
+	if (verifyWalkStep(19, 233, 2, false) != Result::kContinue ||
+	    verifyWalkStep(68, 21, 25, false) != Result::kContinue ||
+	    verifyWalkStep(64, 50, 26, false) != Result::kContinue ||
+	    verifyWalkStep(86, 1026, 1, false) != Result::kContinue || _room->key != 3 ||
+	    verifyWalkStep(68, 1, 2, true) != Result::kContinue ||
+	    verifyWalkStep(68, 4, 8, false) != Result::kContinue ||
+	    verifyWalkStep(68, 12, 10, false) != Result::kContinue ||
+	    verifyWalkStep(68, 48, 25, false) != Result::kContinue ||
+	    verifyWalkStep(68, 40, 23, false) != Result::kContinue ||
+	    verifyWalkStep(68, 29, 301, false) != Result::kContinue || _room->key != 2 ||
+	    verifyWalkStep(64, 1001, 501, false) != Result::kContinue ||
+	    verifyDisguiseDrop(27) != Result::kContinue || _node != 1 ||
+	    _state.flag(79) || !_state.flag(244) || _state.flag(246) ||
+	    verifyWalkStep(64, 1, 3, false) != Result::kContinue ||
+	    verifyWalkStep(64, 2, 4, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format("El Dorado temple entry, node %d, opcode %u", _node, _unsupported));
+	debug("Journeyman 3 El Dorado temple check: identity 27 readied the wheels at 22/2/4");
+	return runElDoradoWheels();
+}
+
 Common::Error GogRuntime::verifyElDoradoWheels() {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
@@ -2734,7 +2784,10 @@ Common::Error GogRuntime::verifyElDoradoWheels() {
 	_state.setFlag(44, -1);
 	if (!loadInterfacePanels() || enter(22, 2, 4) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "El Dorado wheel entry");
+	return runElDoradoWheels();
+}
 
+Common::Error GogRuntime::runElDoradoWheels() {
 	for (bool opensDoor : {false, true}) {
 		if (verifyWalkStep(64, 1020, 504, false) != Result::kContinue ||
 		    verifyWheelSetting(247, opensDoor ? 1 : 4) != Result::kContinue ||

@@ -40,6 +40,7 @@ public:
 	Common::Error verifyAtlantisFerry();
 	Common::Error verifyAtlantisIdentity();
 	Common::Error verifyElDoradoWheels();
+	Common::Error verifyElDoradoTemple();
 	Common::Error start(bool verifyPrefix, bool unpacedNarrative = false);
 
 private:
@@ -164,6 +165,7 @@ private:
 	Result verifySelectItem(int16 item);
 	Result verifyConversationChoices(int16 actor, const int16 *choices, uint count);
 	Result verifyWheelSetting(int16 flag, int16 value);
+	Common::Error runElDoradoWheels();
 	Result verifyFirstTimeJump(const Node &departure);
 	Result verifyArthurConversation();
 	Result verifyFirstIdentity();

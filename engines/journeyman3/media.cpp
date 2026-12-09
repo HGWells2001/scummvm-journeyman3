@@ -224,12 +224,16 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 		const Audio::Timestamp endTolerance(0, lastFrame, rate);
 		const Audio::Timestamp visualEnd(0, frameCount, rate);
 		const Audio::Timestamp duration = movie.getDuration();
-		if (duration < endTolerance || duration <= visualEnd)
+		if (duration > visualEnd) {
+			if (duration < endTolerance)
+				return invalidMedia(node);
+			if (end < duration)
+				movie.setEndTime(end);
+			includesAudioTail = true;
+		} else if (uint(lastFrame) != frameCount) {
 			return invalidMedia(node);
-		if (end < duration)
-			movie.setEndTime(end);
+		}
 		lastFrame = frameCount - 1;
-		includesAudioTail = true;
 	}
 	if (lastFrame >= 0) {
 		if (firstFrame < 0 || lastFrame < firstFrame || uint(lastFrame) >= frameCount ||
