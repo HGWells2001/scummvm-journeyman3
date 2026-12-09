@@ -156,6 +156,14 @@ Le azioni 117–118 configurano un loop ambientale con angolo e intensità del p
 
 `0x419a70` legge gli intervalli di disponibilità a `0x45cdf8` e `0x45ce00`. Il gruppo seleziona un intervallo di flag a partire da 98. I gruppi 2 e 3 usano il quarto intervallo. L’oggetto 0 è la scelta iniziale. `0x419c20` dispone le icone `81 + oggetto` sulla bitmap 102. Le celle misurano 66 × 50, su cinque colonne. La griglia apre una seconda riga sopra la prima quando gli oggetti sono più di cinque. `0x419980` passa l’oggetto scelto a `0x419ec0`, che aggiorna il flag 45. Il runtime usa l’anteprima `39 + oggetto` e il suono 1054. Le animazioni di anteprima al passaggio del puntatore restano da integrare.
 
+## Conversazioni condizionate dagli oggetti
+
+I record da 28 byte puntati da `stanza + 16` descrivono anche 25 interlocutori. I campi a +12, +16 e +20 puntano ai segmenti del filmato, alle etichette delle risposte e agli script del dialogo. Il campo a +24 rimanda alle soste condizionali già interpretate. L’azione 96 allinea la vista e chiama `0x40d810`. Il byte basso dell’intestazione e le eventuali parole immediatamente successive indicano gli oggetti ammessi. Il valore 99 vale per ogni oggetto. L’azione lascia attivo il flag 14 per la durata del dialogo, poi ripristina il volume ambiente.
+
+Le scelte hanno condizione, chiave dell’etichetta, risposta, sottomenu e azioni. La chiave dell’etichetta viene memorizzata tra i flag e abilita le opzioni collegate. La conversazione 106 in 21/7/15 con oggetto 7 usa `AWDW2.mov` per le risposte audio e `AWDW.aif` per le domande. I due contenitori usano gli intervalli originali a 15 Hz. Le conversazioni con marcatori speciali e la resa del menu nativo richiedono ulteriori prove.
+
+Un valore negativo del volume nelle azioni ambientali usa il modulo del valore. `0x40bfb0` imposta un bit per la traccia e `0x4166b0` avvia quella nuova al volume richiesto, saltando la rampa iniziale.
+
 L’azione 14 imposta un’oscillazione sinusoidale della visuale a partire dai tre operandi. `0x404275` calcola la fase sul doppio dei tick di gioco e `0x411ad0` applica la fase, l’ampiezza e l’azimut a inclinazione e rollio. La proiezione con rollio è stata confrontata con la routine x86 su 22.680 combinazioni di coordinate e angoli, con tolleranza 0,002 pixel di origine.
 
 ## Spezzoni QuickTime e timer panoramico

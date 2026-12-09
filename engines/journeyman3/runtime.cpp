@@ -5,6 +5,7 @@
 #include "journeyman3/runtime.h"
 #include "audio/audiostream.h"
 #include "audio/decoders/aiff.h"
+#include "audio/decoders/quicktime.h"
 #include "common/algorithm.h"
 #include "common/events.h"
 #include "common/file.h"
@@ -15,6 +16,8 @@
 #include "engines/engine.h"
 #include "engines/util.h"
 #include "graphics/cursorman.h"
+#include "graphics/font.h"
+#include "graphics/fontman.h"
 #include "image/bmp.h"
 #include "image/jpeg.h"
 #include "journeyman3/archive.h"
@@ -325,6 +328,14 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 	case 89:
 	case 90:
 		return playMovieSegment(action);
+	case 96: {
+		if (action.arity() != 4)
+			return Result::kInvalid;
+		state.setFlag(14, 1);
+		const Result result = playConversation(action);
+		state.setFlag(14, 0);
+		return result == Result::kContinue ? setAmbience(100, ambientFadeMillis(15)) : result;
+	}
 	case 65:
 	case 68:
 	case 69:
@@ -390,14 +401,14 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 	case 122: {
 		const bool stinger = code >= 119;
 		const uint arity = code == 118 || code == 121 ? 4 : code == 117 || code == 120 ? 3 : 2;
-		if (!_selectingAmbience || action.arity() != arity || b < 0 || b > 100 ||
+		if (!_selectingAmbience || action.arity() != arity || b < -100 || b > 100 ||
 		    (!stinger && _ambientPlan.size() >= 2))
 			return Result::kUnsupported;
 		const int16 angle = code == 122 ? -999 : arity >= 3 ? c : 0;
 		const int16 pan = arity == 4 ? action.words[3] : arity == 3 || code == 122 ? 85 : 0;
 		if (pan < 0 || pan > 100)
 			return Result::kUnsupported;
-		const AmbientCue cue{a, !b && !stinger ? int16(1) : b, angle, pan};
+		const AmbientCue cue{a, int16(!b && !stinger ? 1 : ABS(int(b))), angle, pan, b < 0};
 		if (stinger)
 			_ambientStingerPlan = cue;
 		else
@@ -575,8 +586,10 @@ GogRuntime::Result GogRuntime::selectAmbience(int16 key) {
 				continue;
 			uint failed = 0;
 			const Result result = _state.runRules(entry.rules, failed, this);
-			if (result != Result::kContinue)
+			if (result != Result::kContinue) {
+				warning("Journeyman 3: ambient action %u in scene %d/%d/%d", failed, _room->group, _room->key, _node);
 				return result;
+			}
 			break;
 		}
 	}
@@ -665,6 +678,219 @@ GogRuntime::Result GogRuntime::waitForCondition(int16 condition) {
 		updateAmbience();
 		_system.delayMillis(10);
 	}
+}
+
+GogRuntime::Result GogRuntime::playConversationAudio(Audio::SeekableAudioStream *stream, int16 first, int16 last) {
+	Common::ScopedPtr<Audio::SeekableAudioStream> source(stream);
+	if (!source || first < 0 || last < first)
+		return Result::kInvalid;
+	const Audio::Timestamp start(0, first, 15);
+	const Audio::Timestamp end(0, last + 1, 15);
+	if (start >= source->getLength())
+		return Result::kInvalid;
+	Audio::AudioStream *clip = new Audio::SubSeekableAudioStream(source.get(), start, MIN(end, source->getLength()));
+	source.release();
+	Audio::Mixer *mixer = _system.getMixer();
+	mixer->stopHandle(_speechSound);
+	mixer->playStream(Audio::Mixer::kSpeechSoundType, &_speechSound, clip);
+	_speechKey = 0;
+	return waitForCondition(27);
+}
+
+GogRuntime::Result GogRuntime::playConversationClip(const Conversation &conversation, int16 key) {
+	if (!key)
+		return Result::kContinue;
+	const auto clip = Common::find_if(conversation.clips.begin(), conversation.clips.end(),
+	                                 [key](const ConversationClip &candidate) { return candidate.key == key; });
+	if (clip == conversation.clips.end() || key <= 0 || key >= 2048 || clip->firstFrame < 0 || clip->lastFrame < clip->firstFrame)
+		return Result::kInvalid;
+	const Common::String movie = Common::String::format("%s%s.mov", _room->archiveTag, conversation.stem.c_str());
+	const auto directory = _root.getChild("data").getChild(_room->archiveTag);
+	const auto file = directory.getChild(movie);
+	MoviePresentation presentation;
+	presentation.top = hasViewport() ? kViewportTop : -1;
+	presentation.firstFrame = clip->firstFrame;
+	presentation.lastFrame = clip->lastFrame;
+	presentation.segmentFrameRate = 15;
+	presentation.preserveScreen = hasViewport();
+	presentation.allowAudioOnly = true;
+	const Common::Functor0Mem<void, GogRuntime> ambience(this, &GogRuntime::updateAmbience);
+	presentation.onTick = &ambience;
+	MoviePlayback playback;
+	const Common::Error error = playMovie(file, _system, playback, presentation);
+	if (error.getCode() != Common::kNoError)
+		return Result::kInvalid;
+	if (playback.canceled)
+		return Result::kHalt;
+	if (!playback.totalFrames) {
+		Common::SeekableReadStream *stream = file.createReadStream();
+		if (!stream)
+			return Result::kInvalid;
+		const Result result = playConversationAudio(Audio::makeQuickTimeStream(stream), clip->firstFrame, clip->lastFrame);
+		if (result != Result::kContinue)
+			return result;
+	}
+	_state.setFlag(key, 1);
+	debug("Journeyman 3 conversation clip: %s, cue %d, range %d-%d",
+	      movie.c_str(), key, clip->firstFrame, clip->lastFrame);
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::playConversationOption(const Conversation &conversation, const ConversationOption &option) {
+	const auto label = Common::find_if(conversation.labels.begin(), conversation.labels.end(),
+	                                  [&option](const ConversationLabel &candidate) { return candidate.key == option.label; });
+	if (label == conversation.labels.end() || option.label <= 0 || option.label >= 2048)
+		return Result::kInvalid;
+	if (label->lastFrame > 0) {
+		const Common::String &stem = conversation.voiceStem.empty() ? conversation.stem : conversation.voiceStem;
+		const Common::String name = Common::String::format("%s%s.aif", _room->archiveTag, stem.c_str());
+		const auto directory = _root.getChild("data").getChild(_room->archiveTag);
+		Audio::RewindableAudioStream *source = nullptr;
+		if (conversation.voiceKey) {
+			source = openSound(_root.getChild("data").getChild(_room->dialogueDirectory), conversation.voiceKey, false);
+		} else if (auto *file = directory.getChild(name).createReadStream()) {
+			source = Audio::makeAIFFStream(file, DisposeAfterUse::YES);
+		}
+		auto *seekable = dynamic_cast<Audio::SeekableAudioStream *>(source);
+		if (!seekable) {
+			delete source;
+			return Result::kInvalid;
+		}
+		const Result result = playConversationAudio(seekable, label->firstFrame, label->lastFrame);
+		if (result != Result::kContinue)
+			return result;
+	}
+	_state.setFlag(option.label, 1);
+	return option.reply > 0 ? playConversationClip(conversation, option.reply) : Result::kContinue;
+}
+
+void GogRuntime::collectConversationOptions(const ConversationRule &rule, int16 menuKey, int depth,
+                                             Common::Array<const ConversationOption *> &options) {
+	if (depth >= 8)
+		return;
+	for (const ConversationMenu &menu : rule.menus) {
+		if (menu.key != menuKey)
+			continue;
+		for (const ConversationOption &option : menu.options) {
+			bool enabled = false;
+			if (!_state.testCondition(option.condition, enabled) || !enabled)
+				continue;
+			options.push_back(&option);
+			if (option.nextMenu > 0 && option.label > 0 && option.label < 2048 && _state.flag(option.label))
+				collectConversationOptions(rule, option.nextMenu, depth + 1, options);
+		}
+		break;
+	}
+}
+
+const ConversationOption *GogRuntime::chooseConversationOption(const Conversation &conversation,
+                                                                const Common::Array<const ConversationOption *> &options) {
+	const Graphics::Font *font = FontMan.getFontByUsage(Graphics::FontManager::kConsoleFont);
+	if (!font || options.empty())
+		return nullptr;
+	const int rowHeight = font->getFontHeight() + 6;
+	const int visible = MIN<int>(options.size(), 8);
+	const Graphics::PixelFormat format = _system.getScreenFormat();
+	Graphics::ManagedSurface list(420, visible * rowHeight + 8, format);
+	const Common::Point origin((kScreenWidth - list.w) / 2, kViewportBottom - list.h);
+	const Common::Rect bounds(origin.x, origin.y, origin.x + list.w, origin.y + list.h);
+	int first = 0;
+	const int last = options.size() - visible;
+	bool redraw = true;
+	while (!Engine::shouldQuit()) {
+		if (redraw) {
+			list.clear(format.RGBToColor(20, 20, 20));
+			for (int row = 0; row < visible; ++row) {
+				const int16 key = options[first + row]->label;
+				const auto label = Common::find_if(conversation.labels.begin(), conversation.labels.end(),
+				                                  [key](const ConversationLabel &entry) { return entry.key == key; });
+				if (label != conversation.labels.end())
+					font->drawString(&list, label->text, 10, 4 + row * rowHeight, list.w - 20, format.RGBToColor(240, 240, 240));
+			}
+			_system.copyRectToScreen(list.getPixels(), list.pitch, origin.x, origin.y, list.w, list.h);
+			_system.updateScreen();
+			redraw = false;
+		}
+		Common::Event event;
+		while (_system.getEventManager()->pollEvent(event)) {
+			trackInput(event);
+			if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE)
+				return nullptr;
+			if (event.type == Common::EVENT_WHEELUP || event.type == Common::EVENT_WHEELDOWN) {
+				first = CLIP(first + (event.type == Common::EVENT_WHEELUP ? -1 : 1), 0, last);
+				redraw = true;
+			}
+			if (event.type == Common::EVENT_LBUTTONDOWN && bounds.contains(_mouse)) {
+				const int row = _mouse.y - origin.y - 4;
+				if (row >= 0 && row < rowHeight * visible)
+					return options[first + row / rowHeight];
+			}
+		}
+		updateAmbience();
+		_system.delayMillis(10);
+	}
+	return nullptr;
+}
+
+GogRuntime::Result GogRuntime::playConversation(const Action &action) {
+	const int16 key = action.words[0];
+	const auto actor = Common::find_if(_room->conversations.begin(), _room->conversations.end(),
+	                                  [key](const Conversation &conversation) { return conversation.key == key; });
+	if (actor == _room->conversations.end() || action.words[3] < 0 || action.words[3] > 100)
+		return Result::kInvalid;
+	const Result ambience = setAmbience(action.words[3], ambientFadeMillis(15));
+	if (ambience != Result::kContinue)
+		return ambience;
+	const Result view = alignView(action.words[1], action.words[2]);
+	if (view != Result::kContinue)
+		return view;
+
+	for (const ConversationRule &rule : actor->rules) {
+		if (rule.condition == -1) {
+			const Result result = _state.runActions(rule.actions, _unsupported, this);
+			if (result != Result::kContinue && result != Result::kReturn)
+				return result;
+			continue;
+		}
+		bool enabled;
+		if (!_state.testCondition(rule.condition, enabled))
+			return Result::kInvalid;
+		const int16 item = _state.flag(45);
+		if (!enabled || (Common::find(rule.items.begin(), rule.items.end(), item) == rule.items.end() &&
+		                 Common::find(rule.items.begin(), rule.items.end(), 99) == rule.items.end()))
+			continue;
+		if (rule.firstClip < 0 || rule.firstClip >= 2048)
+			return Result::kInvalid;
+		const int16 previous = _state.flag(rule.firstClip);
+		const bool rememberItem = rule.firstClip && rule.items.size() > 1 && rule.revisitClip > 0;
+		if (rememberItem && previous && previous != item + 1)
+			return playConversationClip(*actor, rule.revisitClip);
+		const int16 opening = previous ? rule.repeatClip : rule.firstClip;
+		Result result = playConversationClip(*actor, opening);
+		if (result == Result::kContinue && rememberItem && !previous)
+			_state.setFlag(rule.firstClip, item + 1);
+		if (result == Result::kContinue)
+			result = _state.runActions(rule.actions, _unsupported, this);
+		while (result == Result::kContinue && !rule.menus.empty()) {
+			Common::Array<const ConversationOption *> options;
+			collectConversationOptions(rule, rule.menus.front().key, 0, options);
+			present();
+			const ConversationOption *option = chooseConversationOption(*actor, options);
+			if (!option)
+				break;
+			present();
+			result = playConversationOption(*actor, *option);
+			if (result == Result::kContinue)
+				result = _state.runActions(option->actions, _unsupported, this);
+			if (option->nextMenu < 0)
+				break;
+		}
+		present();
+		if (Engine::shouldQuit())
+			return Result::kHalt;
+		return result == Result::kReturn ? Result::kContinue : result;
+	}
+	return Result::kContinue;
 }
 
 GogRuntime::Result GogRuntime::playArthurMovie(int16 clip) {
@@ -1202,7 +1428,7 @@ GogRuntime::Result GogRuntime::setAmbience(int level, uint32 duration) {
 			if (track.key)
 				mixer->stopHandle(track.handle);
 			mixer->playStream(Audio::Mixer::kMusicSoundType, &track.handle,
-			                  Audio::makeLoopingAudioStream(stream, 0), -1, 0);
+			                  Audio::makeLoopingAudioStream(stream, 0), -1, cue.immediate ? target : 0);
 			track.key = cue.key;
 		}
 		if (track.key) {

@@ -15,6 +15,7 @@ class OSystem;
 
 namespace Audio {
 class RewindableAudioStream;
+class SeekableAudioStream;
 }
 
 namespace Common {
@@ -59,6 +60,7 @@ private:
 
 	struct AmbientCue {
 		int16 key, volume, angle, pan;
+		bool immediate;
 	};
 
 	struct AmbientTrack {
@@ -78,6 +80,14 @@ private:
 	Result executeHostAction(const Action &action, ScriptState &state) override;
 	Result loadImage(const Action &action);
 	Result collectItem(int16 item, bool showPickup);
+	Result playConversation(const Action &action);
+	Result playConversationClip(const Conversation &conversation, int16 key);
+	Result playConversationOption(const Conversation &conversation, const ConversationOption &option);
+	Result playConversationAudio(Audio::SeekableAudioStream *stream, int16 first, int16 last);
+	void collectConversationOptions(const ConversationRule &rule, int16 menuKey, int depth,
+	                                Common::Array<const ConversationOption *> &options);
+	const ConversationOption *chooseConversationOption(const Conversation &conversation,
+	                                                   const Common::Array<const ConversationOption *> &options);
 	Result openInventoryGrid();
 	Result selectInventoryItem();
 	void drawInventory();

@@ -121,13 +121,21 @@ public:
 			}
 		}
 
-		uint ambient = 0, walkStops = 0;
+		uint ambient = 0, walkStops = 0, actors = 0, menus = 0, options = 0;
 		for (const Room &room : rooms) {
 			ambient += room.ambience.size();
 			walkStops += room.walkStops.size();
+			actors += room.conversations.size();
+			for (const Conversation &conversation : room.conversations)
+				for (const ConversationRule &rule : conversation.rules) {
+					menus += rule.menus.size();
+					for (const ConversationMenu &menu : rule.menus)
+						options += menu.options.size();
+				}
 		}
 		debug("Journeyman 3 sound catalog: %u resources, %u ambient entries", sounds.size(), ambient);
 		debug("Journeyman 3 walk stop catalog: %u rules", walkStops);
+		debug("Journeyman 3 conversation catalog: %u actors, %u menus, %u options", actors, menus, options);
 		debug("Journeyman 3 GOG check: %u rooms, %u nodes, %u rules, %u interactions, %u actions, %u BMP, %u JPEG",
 		      rooms.size(), nodes, rules, interactions, actions, bmps, jpegs);
 		return Common::kNoError;

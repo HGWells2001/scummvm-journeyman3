@@ -200,8 +200,10 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 	if (!file || presentation.left >= system.getWidth() || presentation.top >= system.getHeight())
 		return invalidMedia(node);
 	GogMovieDecoder movie;
-	if (!movie.loadStream(file.release()) || !movie.getFrameCount())
+	if (!movie.loadStream(file.release()))
 		return invalidMedia(node);
+	if (!movie.getFrameCount())
+		return presentation.allowAudioOnly && movie.getAudioTrackCount() ? Common::kNoError : invalidMedia(node);
 	movie.selectAudio(presentation.enableAlternateAudio);
 
 	playback = MoviePlayback();

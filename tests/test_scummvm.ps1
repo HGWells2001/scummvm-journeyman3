@@ -82,6 +82,11 @@ if (!$runtime.Contains($stopCatalog)) {
     throw "ScummVM did not load the original walk stop rules. Log directory: $scratch`n$runtime"
 }
 Write-Output $stopCatalog
+$conversationCatalog = 'Journeyman 3 conversation catalog: 25 actors, 143 menus, 407 options'
+if (!$runtime.Contains($conversationCatalog)) {
+    throw "ScummVM did not load the original actor dialogue tables. Log directory: $scratch"
+}
+Write-Output $conversationCatalog
 $walkStops = Invoke-ScummVM -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=6', '-d1', $target.Groups[1].Value

@@ -90,6 +90,42 @@ struct TimePosition {
 	int16 selectedItem;
 };
 
+struct ConversationClip {
+	int16 key, firstFrame, lastFrame;
+};
+
+struct ConversationLabel {
+	int16 key, firstFrame, lastFrame;
+	Common::String text;
+};
+
+struct ConversationOption {
+	int16 condition, label, reply, nextMenu;
+	Common::Array<Action> actions;
+};
+
+struct ConversationMenu {
+	int16 key;
+	Common::Array<ConversationOption> options;
+};
+
+struct ConversationRule {
+	int16 condition, firstClip, repeatClip, revisitClip;
+	Common::Array<int16> items;
+	Common::Array<Action> actions;
+	Common::Array<ConversationMenu> menus;
+};
+
+struct Conversation {
+	int16 key;
+	Common::String stem;
+	Common::String voiceStem;
+	int16 voiceKey;
+	Common::Array<ConversationClip> clips;
+	Common::Array<ConversationLabel> labels;
+	Common::Array<ConversationRule> rules;
+};
+
 struct Room {
 	int16 group;
 	int16 key;
@@ -101,6 +137,7 @@ struct Room {
 	Common::Array<AmbientEntry> ambience;
 	Common::Array<MovieSegment> movieSegments;
 	Common::Array<WalkStopRule> walkStops;
+	Common::Array<Conversation> conversations;
 };
 
 struct SoundPanPoint {

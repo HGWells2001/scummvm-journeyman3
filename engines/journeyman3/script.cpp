@@ -182,6 +182,140 @@ bool readWalkStops(const DataSection &data, uint32 address, Room &room) {
 	return true;
 }
 
+bool readConversationRules(WordStream &stream, Common::Array<ConversationRule> &rules) {
+	for (;;) {
+		ConversationRule rule{};
+		if (!stream.take(rule.condition))
+			return false;
+		if (!rule.condition)
+			return true;
+		if (rule.condition == -1) {
+			if (!readActions(stream, rule.actions))
+				return false;
+			rules.push_back(Common::move(rule));
+			continue;
+		}
+
+		int16 header;
+		if (!stream.take(header))
+			return false;
+		const uint itemCount = uint16(header) >> 12;
+		const uint wordCount = (uint16(header) >> 8) & 15;
+		if (!itemCount || (wordCount != itemCount + 2 && wordCount != itemCount + 3))
+			return false;
+		rule.items.push_back(header & 255);
+		for (uint i = 1; i < itemCount; ++i) {
+			int16 item;
+			if (!stream.take(item))
+				return false;
+			rule.items.push_back(item);
+		}
+		if (!stream.take(rule.firstClip) || !stream.take(rule.repeatClip) ||
+		    (wordCount == itemCount + 3 && !stream.take(rule.revisitClip)) || !readActions(stream, rule.actions))
+			return false;
+
+		int16 menuCount;
+		if (!stream.take(menuCount) || menuCount < 0 || menuCount > 32)
+			return false;
+		for (int i = 0; i < menuCount; ++i) {
+			ConversationMenu menu{};
+			if (!stream.take(menu.key) || menu.key <= 0)
+				return false;
+			for (;;) {
+				ConversationOption option{};
+				if (!stream.take(option.condition))
+					return false;
+				if (!option.condition)
+					break;
+				if (!stream.take(option.label) || !stream.take(option.reply) || !stream.take(option.nextMenu) ||
+				    !readActions(stream, option.actions))
+					return false;
+				menu.options.push_back(Common::move(option));
+			}
+			rule.menus.push_back(Common::move(menu));
+		}
+		rules.push_back(Common::move(rule));
+	}
+}
+
+bool readConversationClips(WordStream &stream, Common::Array<ConversationClip> &clips) {
+	for (;;) {
+		ConversationClip clip{};
+		if (!stream.take(clip.key))
+			return false;
+		if (!clip.key)
+			return true;
+		if (!stream.take(clip.firstFrame) || !stream.take(clip.lastFrame))
+			return false;
+		clips.push_back(clip);
+	}
+}
+
+bool readConversationLabels(const DataSection &data, uint32 address, Conversation &conversation) {
+	for (;; address += 12) {
+		const byte *record = data.at(address, 12);
+		if (!record)
+			return false;
+		const int16 key = READ_LE_INT16(record);
+		if (!key)
+			return true;
+		const uint32 text = READ_LE_UINT32(record + 8);
+		if (key == -1)
+			conversation.voiceKey = READ_LE_INT16(record + 2);
+		if (key == -2) {
+			for (uint i = 0; i < 10; ++i) {
+				const byte *ch = data.at(text + i, 1);
+				if (!ch)
+					return false;
+				if (!*ch)
+					break;
+				conversation.voiceStem += char(*ch);
+			}
+		}
+		if (key < 0 || !text)
+			continue;
+		ConversationLabel label{key, READ_LE_INT16(record + 2), READ_LE_INT16(record + 4), Common::String()};
+		for (uint i = 0; i < 256; ++i) {
+			const byte *ch = data.at(text + i, 1);
+			if (!ch || (i == 255 && *ch))
+				return false;
+			if (!*ch)
+				break;
+			label.text += char(*ch);
+		}
+		conversation.labels.push_back(Common::move(label));
+	}
+}
+
+bool readConversations(const DataSection &data, uint32 address, Room &room) {
+	while (address) {
+		const byte *record = data.at(address, 28);
+		if (!record)
+			return false;
+		const int16 key = READ_LE_INT16(record);
+		if (!key)
+			return true;
+		Conversation conversation{};
+		conversation.key = key;
+		for (uint i = 2; i < 12 && record[i]; ++i) {
+			const byte ch = record[i];
+			if (!((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')))
+				return false;
+			conversation.stem += char(ch);
+		}
+		const uint32 clipsAddress = READ_LE_UINT32(record + 12);
+		const uint32 labelsAddress = READ_LE_UINT32(record + 16);
+		const uint32 rulesAddress = READ_LE_UINT32(record + 20);
+		WordStream clips(data, clipsAddress), rules(data, rulesAddress);
+		if (key < 0 || conversation.stem.empty() || !readConversationClips(clips, conversation.clips) ||
+		    !readConversationLabels(data, labelsAddress, conversation) || !readConversationRules(rules, conversation.rules))
+			return false;
+		room.conversations.push_back(Common::move(conversation));
+		address += 28;
+	}
+	return true;
+}
+
 bool readNarrativeCues(const DataSection &data, Common::Array<NarrativeCue> &cues) {
 	for (uint32 address = 0x44e520;; address += 12) {
 		const byte *record = data.at(address, 12);
@@ -356,8 +490,9 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 			if (room.archiveTag[0] < 'A' || room.archiveTag[0] > 'Z' ||
 			    room.archiveTag[1] < 'A' || room.archiveTag[1] > 'Z')
 				return false;
+			const uint32 conversations = READ_LE_UINT32(record + 16);
 			if (!readNodes(stream, room) || !readMovieSegments(data, READ_LE_UINT32(record + 12), room) ||
-			    !readWalkStops(data, READ_LE_UINT32(record + 16), room))
+			    !readWalkStops(data, conversations, room) || !readConversations(data, conversations, room))
 				return false;
 			const uint32 ambient = READ_LE_UINT32(record + 8);
 			if (ambient) {
