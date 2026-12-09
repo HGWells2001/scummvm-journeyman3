@@ -39,6 +39,7 @@ public:
 	Common::Error verifyWalkStops();
 	Common::Error verifyAtlantisFerry();
 	Common::Error verifyAtlantisIdentity();
+	Common::Error verifyElDoradoWheels();
 	Common::Error start(bool verifyPrefix, bool unpacedNarrative = false);
 
 private:
@@ -48,6 +49,9 @@ private:
 		int16 condition;
 		uint frames;
 		uint frameRate;
+		uint32 start = 0;
+		bool oneShot = false;
+		bool playing = false;
 	};
 
 	struct LightCue {
@@ -159,6 +163,7 @@ private:
 	Result verifyInventorySelection();
 	Result verifySelectItem(int16 item);
 	Result verifyConversationChoices(int16 actor, const int16 *choices, uint count);
+	Result verifyWheelSetting(int16 flag, int16 value);
 	Result verifyFirstTimeJump(const Node &departure);
 	Result verifyArthurConversation();
 	Result verifyFirstIdentity();
@@ -184,6 +189,7 @@ private:
 	void trackInput(const Common::Event &event);
 	bool waitForInputOrTime(uint32 millis, bool waitForMouseRelease);
 	bool hasViewport() const;
+	int overlayFrame(Overlay &overlay, uint32 now);
 	void present(int black = 0, int white = 0);
 	void drawInterfacePanels();
 	void updateLightning();
@@ -227,7 +233,7 @@ private:
 	int16 _panoramaPitch = 0;
 	int16 _panoramaYaw = -90;
 	double _yaw = 90;
-	uint32 _panoramaStart = 0;
+	uint32 _imageStart = 0;
 	uint32 _swayStart = 0;
 	uint32 _swayPeriod = 0;
 	double _swayAmplitude = 0;

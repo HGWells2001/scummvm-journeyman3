@@ -115,7 +115,9 @@ La prova continua selezionando l’oggetto 2 in 21/1/19 e raggiungendo 21/1/9 da
 
 La modalità 8 raggiunge poi il bersaglio in 21/1/112 attraverso i sottoscript 9011 e 11111. Il rilascio usa l’identità 6, azzera 171 e imposta 173. In Debug e Release il rientro ha riprodotto i 30 fotogrammi del segmento 1007 di `APanim.mov` con l’azione 95 e i 36 fotogrammi del segmento 26 di `APwalk.mov`, fino a 21/1/10.
 
-La prova mirata del secondo uso dell’azione 95 prepara le quattro variabili del meccanismo in 22/2 e richiama il sottoscript originale 1500 dal panorama 619. Il motore presenta 54 fotogrammi di `EPanim.mov`, mantiene gli angoli di partenza e imposta i flag 236 e 237. La manipolazione delle quattro ruote resta da collaudare.
+La modalità 9 parte da 22/2/4 con il meccanismo pronto. Attraversa la sala e aziona tutte e quattro le ruote tramite gli hotspot originali. Ogni clic avvia il suono 1531 e attende la fine dell’animazione. La combinazione (4, 4, 3, 3) attiva il sottoscript 1500, riproduce i 54 fotogrammi dello spezzone 1046 di `EPanim.mov` e imposta i flag 236 e 237. La combinazione (1, 5, 3, 5) avvia il suono direzionale 1530 e apre la porta verso 22/2/108. Il test raggiunge poi 22/1/14 attraverso i passaggi tra le stanze e cattura l’identità 16 con il trascinamento previsto dal gioco. Il percorso e la cattura sono stati verificati in Debug e Release.
+
+Una prova mirata con stato preparato a Shangri-La ha verificato che l’azione 128 prosegue se manca il suono opzionale 1216. Nell’installazione GOG provata il file `sr_chort.aif` non è disponibile.
 
 Il percorso verso il porto attiva i cinque segmenti originali da 21/3/105 a 21/3/205, prende il passaggio da 21/3/204 verso 21/3/10, attraversa 21/3/12 e arriva in 21/2/1. Il percorso al porto riproduce i 77 fotogrammi dei record 5–6 di `ADwalk.mov` e raccoglie l’oggetto 7. Una prova Debug distinta verifica che l’azione 38 possa concedere l’identità 11 senza equipaggiarla, poi trascina l’identità su un bersaglio in 21/6/108 e verifica la sostituzione con la 17 dopo 81 fotogrammi del segmento 1013.
 

@@ -211,7 +211,8 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		_panoramaYaw = b;
 		return Result::kContinue;
 	case 6:
-		return action.arity() == 2 ? loadImage(action) : Result::kUnsupported;
+	case 7:
+		return loadImage(action);
 	case 13:
 		if (action.arity() != 3 || c < 0)
 			return Result::kInvalid;
@@ -471,6 +472,24 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			_ambientPlan.push_back(cue);
 		return Result::kContinue;
 	}
+	case 127:
+	case 128: {
+		const bool directional = code == 127;
+		const int16 pan = directional ? action.words[3] : 0;
+		if (action.arity() != (directional ? 4u : 1u) || a <= 0 || a >= 2048 ||
+		    (directional && (b < 0 || b > 100 || pan < 0 || pan > 100)))
+			return Result::kInvalid;
+		if (!playEffect(a)) {
+			debug("Journeyman 3 optional effect unavailable: cue %d", a);
+			return Result::kContinue;
+		}
+		if (directional) {
+			_system.getMixer()->setChannelVolume(_effectSound, Audio::Mixer::kMaxChannelVolume * b / 100);
+			positionAmbientSound(_effectSound, c, pan);
+		}
+		state.setFlag(a, 1);
+		return Result::kContinue;
+	}
 	case 129:
 	case 126:
 		return action.arity() == 1 ? startSpeech(a) : Result::kInvalid;
@@ -577,8 +596,9 @@ GogRuntime::Result GogRuntime::loadImage(const Action &action) {
 	const uint code = action.code();
 	const bool background = code == 3 || code == 4;
 	const bool panorama = code == 1;
-	const bool animatedOverlay = code == 5 || code == 6 || code == 9;
-	if (!_room || action.arity() != (code == 10 || code == 6 ? 2u : 1u) ||
+	const bool animatedOverlay = code == 5 || code == 6 || code == 7 || code == 9;
+	const bool conditionalOverlay = code == 6 || code == 7 || code == 10;
+	if (!_room || action.arity() != (conditionalOverlay ? 2u : 1u) ||
 	    (!background && !panorama && _overlays.size() >= 20))
 		return Result::kInvalid;
 
@@ -604,7 +624,7 @@ GogRuntime::Result GogRuntime::loadImage(const Action &action) {
 		_panorama.create(surface.w, surface.h, format);
 		_panorama.blitFrom(surface);
 		_panoramaView.create(kScreenWidth, kViewportHeight, format);
-		_panoramaStart = _system.getMillis();
+		_imageStart = _system.getMillis();
 		// The original panorama loader also uses the archive angles to rotate the sphere.
 		_panoramaPitch = image->x;
 		_panoramaYaw = image->y;
@@ -621,16 +641,19 @@ GogRuntime::Result GogRuntime::loadImage(const Action &action) {
 		_backgroundInViewport = code == 3;
 		_background.create(surface.w, surface.h, format);
 		_background.blitFrom(surface);
+		_imageStart = _system.getMillis();
 		_backgroundKey = action.words[0];
 	} else {
 		Overlay overlay;
 		overlay.image.create(surface.w, surface.h, format);
 		overlay.image.blitFrom(surface);
 		overlay.position = Common::Point(image->x, image->y);
-		overlay.condition = code == 5 || code == 9 ? 1 : action.words[1];
+		overlay.condition = conditionalOverlay ? action.words[1] : 1;
 		overlay.frames = animatedOverlay ? MAX<int>(image->frames, 1) : 1;
 		overlay.frameRate = animatedOverlay ? MAX<int>(image->frameRate, 0) : 0;
-		if (surface.w % overlay.frames)
+		overlay.oneShot = code == 7;
+		if (surface.w % overlay.frames || (overlay.oneShot &&
+		    (overlay.condition <= 0 || overlay.condition >= 2048 || overlay.frames < 2 || !overlay.frameRate)))
 			return Result::kInvalid;
 		_overlays.push_back(Common::move(overlay));
 	}
@@ -715,6 +738,10 @@ void GogRuntime::refreshSpeechState() {
 }
 
 GogRuntime::Result GogRuntime::waitForCondition(int16 condition) {
+	const bool waitsForOverlay = Common::find_if(_overlays.begin(), _overlays.end(), [condition](const Overlay &overlay) {
+		return overlay.oneShot && overlay.condition == condition;
+	}) != _overlays.end();
+	uint32 lastRender = _system.getMillis() - 33;
 	for (;;) {
 		refreshSpeechState();
 		bool waiting;
@@ -727,14 +754,21 @@ GogRuntime::Result GogRuntime::waitForCondition(int16 condition) {
 		while (_system.getEventManager()->pollEvent(event)) {
 			trackInput(event);
 			if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE) {
-				_system.getMixer()->stopHandle(_speechSound);
-				refreshSpeechState();
+				if (condition == 27) {
+					_system.getMixer()->stopHandle(_speechSound);
+					refreshSpeechState();
+				}
 				return Result::kContinue;
 			}
 		}
 		if (Engine::shouldQuit())
 			return Result::kHalt;
 		updateAmbience();
+		const uint32 now = _system.getMillis();
+		if (waitsForOverlay && now - lastRender >= 33) {
+			lastRender = now;
+			present();
+		}
 		_system.delayMillis(10);
 	}
 }
@@ -2053,9 +2087,35 @@ bool GogRuntime::hasViewport() const {
 	return _panorama.getPixels() || _backgroundInViewport;
 }
 
+int GogRuntime::overlayFrame(Overlay &overlay, uint32 now) {
+	bool enabled;
+	if (!_state.testCondition(overlay.condition, enabled) || !enabled) {
+		overlay.playing = false;
+		return -1;
+	}
+	if (!overlay.oneShot)
+		return (uint64(now - _imageStart) * overlay.frameRate / 1000) % overlay.frames;
+	if (!overlay.playing) {
+		overlay.playing = true;
+		overlay.start = now;
+	}
+	const uint64 frame = uint64(now - overlay.start) * overlay.frameRate / 1000;
+	if (frame < overlay.frames)
+		return frame;
+	overlay.playing = false;
+	_state.setFlag(overlay.condition, 0);
+	return overlay.frames - 1;
+}
+
 void GogRuntime::present(int black, int white) {
-	if (!_pictureEnabled)
+	if (!_pictureEnabled) {
+		const uint32 now = _system.getMillis();
+		for (Overlay &overlay : _overlays) {
+			if (overlay.oneShot)
+				overlayFrame(overlay, now);
+		}
 		return;
+	}
 	if (_panorama.getPixels()) {
 		presentPanorama(90, white, black);
 		return;
@@ -2064,10 +2124,13 @@ void GogRuntime::present(int black, int white) {
 		return;
 	Graphics::ManagedSurface buffer;
 	buffer.copyFrom(_background);
-	for (const Overlay &overlay : _overlays) {
-		bool enabled;
-		if (_state.testCondition(overlay.condition, enabled) && enabled)
-			buffer.blitFrom(overlay.image, overlay.position);
+	const uint32 now = _system.getMillis();
+	for (Overlay &overlay : _overlays) {
+		const int frame = overlayFrame(overlay, now);
+		if (frame >= 0) {
+			const int width = overlay.image.w / overlay.frames;
+			buffer.blitFrom(overlay.image, Common::Rect(frame * width, 0, (frame + 1) * width, overlay.image.h), overlay.position);
+		}
 	}
 	if (black)
 		adjustBrightness565(buffer, 100 - black, false);
@@ -2162,12 +2225,11 @@ void GogRuntime::updateLightning() {
 void GogRuntime::presentPanorama(double fov, int white, int black) {
 	Graphics::ManagedSurface source;
 	source.copyFrom(_panorama);
-	const uint32 elapsed = _system.getMillis() - _panoramaStart;
-	for (const Overlay &overlay : _overlays) {
-		bool enabled = false;
-		if (!_state.testCondition(overlay.condition, enabled) || !enabled)
+	const uint32 now = _system.getMillis();
+	for (Overlay &overlay : _overlays) {
+		const int frame = overlayFrame(overlay, now);
+		if (frame < 0)
 			continue;
-		const uint frame = (uint64(elapsed) * overlay.frameRate / 1000) % overlay.frames;
 		const int width = overlay.image.w / overlay.frames;
 		const int offset = frame * width;
 		const int x = (overlay.position.x % source.w + source.w) % source.w;
@@ -2665,6 +2727,63 @@ Common::Error GogRuntime::verifyAtlantisIdentity() {
 	return Common::kNoError;
 }
 
+Common::Error GogRuntime::verifyElDoradoWheels() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	if (!loadInterfacePanels() || enter(22, 2, 4) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "El Dorado wheel entry");
+
+	for (bool opensDoor : {false, true}) {
+		if (verifyWalkStep(64, 1020, 504, false) != Result::kContinue ||
+		    verifyWheelSetting(247, opensDoor ? 1 : 4) != Result::kContinue ||
+		    verifyWalkStep(86, 1504, 4, false) != Result::kContinue ||
+		    verifyWalkStep(68, 32, 6, false) != Result::kContinue ||
+		    verifyWalkStep(64, 1026, 606, false) != Result::kContinue ||
+		    verifyWheelSetting(249, 3) != Result::kContinue ||
+		    verifyWalkStep(86, 1606, 6, false) != Result::kContinue ||
+		    verifyWalkStep(64, 1032, 506, false) != Result::kContinue ||
+		    verifyWheelSetting(248, opensDoor ? 5 : 4) != Result::kContinue ||
+		    verifyWalkStep(86, 1506, 6, false) != Result::kContinue ||
+		    verifyWalkStep(68, 39, 8, false) != Result::kContinue ||
+		    verifyWalkStep(64, 1038, 508, false) != Result::kContinue ||
+		    verifyWheelSetting(250, opensDoor ? 5 : 3) != Result::kContinue ||
+		    hover(*findNode(*_room, _node)) != Result::kContinue)
+			return Common::Error(Common::kReadingFailed, Common::String::format("El Dorado wheel path, node %d, opcode %u", _node, _unsupported));
+
+		if (!opensDoor) {
+			if (_node != 508 || _state.flag(246) || !_state.flag(236) || !_state.flag(237) || !_state.flag(23) ||
+			    verifyWalkStep(86, 1508, 8, false) != Result::kContinue ||
+			    verifyWalkStep(64, 45, 4, false) != Result::kContinue)
+				return Common::Error(Common::kReadingFailed, "El Dorado secondary wheel combination");
+			debug("Journeyman 3 El Dorado wheels check: secondary combination, flags 236 and 237");
+		} else if (_node != 108 || _state.flag(246) != 1 || !_state.flag(1530)) {
+			return Common::Error(Common::kReadingFailed, "El Dorado temple door");
+		}
+	}
+	debug("Journeyman 3 El Dorado wheels check: door opened by four wheel inputs, scene 22/2/108");
+	if (verifyWalkStep(64, 44, 103, false) != Result::kContinue ||
+	    verifyWalkStep(64, 19, 101, false) != Result::kContinue ||
+	    verifyWalkStep(68, 20, 23, false) != Result::kContinue || _room->key != 3 ||
+	    verifyWalkStep(68, 27, 25, false) != Result::kContinue ||
+	    verifyWalkStep(68, 42, 26, true) != Result::kContinue ||
+	    verifyWalkStep(68, 43, 10, true) != Result::kContinue ||
+	    verifyWalkStep(68, 14, 2, false) != Result::kContinue ||
+	    verifyWalkStep(64, 8, 1, false) != Result::kContinue ||
+	    verifyWalkStep(64, 1001, 26, false) != Result::kContinue || _room->key != 1 ||
+	    verifyWalkStep(68, 51, 25, true) != Result::kContinue ||
+	    verifyWalkStep(68, 28, 2, false) != Result::kContinue ||
+	    verifyWalkStep(68, 21, 4, true) != Result::kContinue ||
+	    verifyWalkStep(68, 2, 11, false) != Result::kContinue ||
+	    verifyWalkStep(68, 7, 14, false) != Result::kContinue ||
+	    verifyIdentityCapture(16, 237) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format("El Dorado wheel reward, room %d, node %d, opcode %u",
+		                                                                  _room->key, _node, _unsupported));
+	debug("Journeyman 3 El Dorado wheels check: acquired identity 16 at 22/1/14");
+	return Common::kNoError;
+}
+
 GogRuntime::Result GogRuntime::verifyPanoramaPickup(const Node &panorama, const Interaction &hotspot) {
 	Common::Event event;
 	event.type = Common::EVENT_LBUTTONDOWN;
@@ -2935,6 +3054,31 @@ GogRuntime::Result GogRuntime::verifyConversationChoices(int16 actor, const int1
 		_verifyDialogueChoices.push_back(choices[index - 1]);
 	const Result result = handleInput(node, click);
 	return _verifyDialogueChoices.empty() ? result : Result::kInvalid;
+}
+
+GogRuntime::Result GogRuntime::verifyWheelSetting(int16 flag, int16 value) {
+	const Node &node = *findNode(*_room, _node);
+	for (const Interaction &choice : node.interactions) {
+		if (choice.spatialWords.size() < 5 || choice.actions.empty())
+			continue;
+		const Action &setting = choice.actions.back();
+		if (setting.code() != 20 || setting.arity() != 2 || setting.words[0] != flag || setting.words[1] != value)
+			continue;
+		const auto cue = Common::find_if(choice.actions.begin(), choice.actions.end(), [](const Action &step) {
+			return step.code() == 85;
+		});
+		Common::Event click;
+		click.type = Common::EVENT_LBUTTONDOWN;
+		if (cue == choice.actions.end() || !pointAtSceneRect(&choice.spatialWords[0], click.mouse))
+			return Result::kInvalid;
+		const uint32 start = _system.getMillis();
+		if (handleInput(node, click) != Result::kContinue || _state.flag(flag) != value ||
+		    _state.flag(cue->words[0]) || !_state.flag(1531) || _system.getMillis() - start < 1000)
+			return Result::kInvalid;
+		click.type = Common::EVENT_LBUTTONUP;
+		return handleInput(node, click);
+	}
+	return Result::kInvalid;
 }
 
 GogRuntime::Result GogRuntime::verifyInventorySelection() {

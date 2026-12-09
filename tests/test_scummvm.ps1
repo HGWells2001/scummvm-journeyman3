@@ -126,6 +126,21 @@ foreach ($identityReport in @(
     }
     Write-Output $identityReport
 }
+$wheels = Invoke-ScummVM -TimeoutMs 300000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=9', '-d1', $target.Groups[1].Value
+)
+foreach ($wheelReport in @(
+    'Journeyman 3 action 95: EPanim.mov, segment 1046, range 1458-1511, 54/54 frames, skipped=0',
+    'Journeyman 3 El Dorado wheels check: secondary combination, flags 236 and 237',
+    'Journeyman 3 El Dorado wheels check: door opened by four wheel inputs, scene 22/2/108',
+    'Journeyman 3 El Dorado wheels check: acquired identity 16 at 22/1/14'
+)) {
+    if (!$wheels.Contains($wheelReport)) {
+        throw "ScummVM did not pass the El Dorado wheel checkpoint. Log directory: $scratch`n$wheels"
+    }
+    Write-Output $wheelReport
+}
 $media = Invoke-ScummVM -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=2', '-d1', $target.Groups[1].Value
