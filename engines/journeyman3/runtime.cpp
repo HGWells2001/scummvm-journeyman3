@@ -2204,13 +2204,24 @@ GogRuntime::Result GogRuntime::verifySecondIdentity() {
 	    waitForCondition(27) != Result::kContinue ||
 	    verifyWalkStep(89, 1001, 28, false) != Result::kContinue || !_state.flag(142) ||
 	    verifyWalkStep(64, 1002, 29, false) != Result::kContinue ||
-	    verifyWalkStep(64, 1003, 30, false) != Result::kContinue)
+	    verifyWalkStep(64, 1003, 30, false) != Result::kContinue ||
+	    verifyIdentityCapture(24, 143) != Result::kContinue)
 		return Result::kInvalid;
 
+	if (!_state.flag(1044) && !waitForInputOrTime(4200, false))
+		return Result::kHalt;
+	if (!_state.flag(1044))
+		return Result::kInvalid;
+	debug("Journeyman 3 second identity check: identity 24, scene 12/1/30");
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::verifyIdentityCapture(int16 identity, int16 guard) {
 	const Node &node = *findNode(*_room, _node);
 	const Interaction *capture = nullptr;
 	for (const Interaction &interaction : node.interactions) {
-		if (interaction.spatialWords.size() == 5 && !interaction.actions.empty() && interaction.actions.front().code() == 109) {
+		if (interaction.spatialWords.size() == 5 && !interaction.actions.empty() && interaction.actions.front().code() == 109 &&
+		    interaction.actions.front().words[0] == identity) {
 			capture = &interaction;
 			break;
 		}
@@ -2226,14 +2237,85 @@ GogRuntime::Result GogRuntime::verifySecondIdentity() {
 	release.type = Common::EVENT_LBUTTONUP;
 	_system.getEventManager()->pushEvent(move);
 	_system.getEventManager()->pushEvent(release);
-	if (handleInput(node, press) != Result::kContinue || !_state.flag(76) || _state.flag(44) != 24 ||
-	    _state.flag(143) || !_identityPortrait.getPixels())
+	if (handleInput(node, press) != Result::kContinue || !_state.flag(52 + identity) || _state.flag(44) != identity ||
+	    _state.flag(guard) || !_identityPortrait.getPixels())
 		return Result::kInvalid;
-	if (!_state.flag(1044) && !waitForInputOrTime(4200, false))
-		return Result::kHalt;
-	if (!_state.flag(1044))
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::verifyDisguiseDrop(int16 identity) {
+	const Node &node = *findNode(*_room, _node);
+	const Interaction *drop = nullptr;
+	for (const Interaction &interaction : node.interactions) {
+		if (interaction.spatialWords.size() >= 5 && interaction.spatialWords.back() == -200 - identity) {
+			drop = &interaction;
+			break;
+		}
+	}
+	Common::Point target;
+	if (!drop || !pointAtHotspot(*drop, target))
 		return Result::kInvalid;
-	debug("Journeyman 3 second identity check: identity 24, scene 12/1/30");
+
+	uint cell = 0;
+	while (cell < _identities.size() && _identities[cell] != identity)
+		++cell;
+	if (cell == _identities.size())
+		return Result::kInvalid;
+	Common::Event event;
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = Common::Point(kIdentityPortrait.left + 12, kIdentityPortrait.top + 12);
+	if (handleInput(node, event) != Result::kContinue)
+		return Result::kInvalid;
+	event.type = Common::EVENT_LBUTTONUP;
+	if (handleInput(node, event) != Result::kContinue || !_identityGrid.getPixels())
+		return Result::kInvalid;
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = Common::Point(kIdentityGridLeft + (cell % kIdentityColumns) * kIdentityCellWidth + kIdentityCellWidth / 2,
+	                            kViewportBottom - _identityGrid.h + (cell / kIdentityColumns) * kIdentityCellHeight + kIdentityCellHeight / 2);
+	if (handleInput(node, event) != Result::kContinue || _draggedIdentity != identity)
+		return Result::kInvalid;
+	event.type = Common::EVENT_MOUSEMOVE;
+	event.mouse = target + kIdentityTargetOffset;
+	if (handleInput(node, event) != Result::kContinue)
+		return Result::kInvalid;
+	event.type = Common::EVENT_LBUTTONUP;
+	return handleInput(node, event);
+}
+
+GogRuntime::Result GogRuntime::verifyElDoradoDisguises() {
+	if (verifyWalkStep(66, 143, 1, false) != Result::kContinue ||
+	    verifyWalkStep(64, 19, 2, false) != Result::kContinue ||
+	    verifyWalkStep(68, 20, 3, true) != Result::kContinue ||
+	    verifyWalkStep(68, 21, 4, true) != Result::kContinue ||
+	    verifyWalkStep(68, 1, 11, false) != Result::kContinue ||
+	    verifyWalkStep(68, 7, 12, true) != Result::kContinue ||
+	    verifyIdentityCapture(25, 146) != Result::kContinue || !_state.flag(76) || _identities.size() != 2)
+		return Result::kInvalid;
+	if (verifyWalkStep(64, 68, 11, false) != Result::kContinue ||
+	    verifyWalkStep(68, 13, 4, false) != Result::kContinue ||
+	    verifyWalkStep(68, 22, 25, false) != Result::kContinue ||
+	    verifyWalkStep(64, 51, 26, false) != Result::kContinue ||
+	    verifyDisguiseDrop(24) != Result::kContinue || _node != 26 || !_state.flag(144) ||
+	    _state.flag(76) || _state.flag(44) != 25 || !_identityPortrait.getPixels())
+		return Result::kInvalid;
+	if (verifyWalkStep(64, 1004, 126, false) != Result::kContinue ||
+	    verifyDisguiseDrop(25) != Result::kContinue || _node != 226 || _state.flag(77) ||
+	    _state.flag(44) != -1 || !_identities.empty() || _identityPortrait.getPixels())
+		return Result::kInvalid;
+	debug("Journeyman 3 El Dorado disguise check: identities 24 and 25 used and removed, scene 12/1/226");
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::verifySecondReturn() {
+	if (verifyWalkStep(64, 1006, 326, false) != Result::kContinue ||
+	    verifyWalkStep(140, 0, 100, false) != Result::kContinue || _room->group != 2 || _room->key != 1 ||
+	    _state.flag(118) != 2 || _state.flag(32) != -1 || !_state.flag(1096) || _inputLocks)
+		return Result::kInvalid;
+	const Node &arrival = *findNode(*_room, _node);
+	if (tickPanorama(arrival, 13) != Result::kContinue || !_state.flag(1093) || !_state.flag(1094) ||
+	    _state.flag(3) || _inputLocks || _node != 100 || _state.flag(118) != 2)
+		return Result::kInvalid;
+	debug("Journeyman 3 second return check: scene 2/1/100, Arthur debrief completed, return count 2");
 	return Result::kContinue;
 }
 
@@ -2350,6 +2432,12 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 				if (verifySecondIdentity() != Result::kContinue)
 					return Common::Error(Common::kReadingFailed, Common::String::format(
 					    "Second identity at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
+				if (verifyElDoradoDisguises() != Result::kContinue)
+					return Common::Error(Common::kReadingFailed, Common::String::format(
+					    "El Dorado disguises at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
+				if (verifySecondReturn() != Result::kContinue)
+					return Common::Error(Common::kReadingFailed, Common::String::format(
+					    "Second return at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
 			}
 			return Common::kNoError;
 		}

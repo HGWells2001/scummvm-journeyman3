@@ -106,7 +106,7 @@ if (!$media.Contains($mediaReport) -or $media.Contains('Unknown Cinepak chunk ID
 $media"
 }
 Write-Output $mediaReport
-$startup = Invoke-ScummVM -TimeoutMs 690000 -Arguments @(
+$startup = Invoke-ScummVM -TimeoutMs 900000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value
 )
@@ -215,7 +215,19 @@ foreach ($report in @(
     'Journeyman 3 action 64: EDanim.mov, segment 1002, range 25-167, 143/143 frames, skipped=0',
     'Journeyman 3 action 64: EDanim.mov, segment 1003, range 168-222, 55/55 frames, skipped=0',
     'Journeyman 3 ambient stinger: cue 1044',
-    'Journeyman 3 second identity check: identity 24, scene 12/1/30'
+    'Journeyman 3 second identity check: identity 24, scene 12/1/30',
+    'Journeyman 3 identity capture: identity 25, availability flag 77, active 25',
+    'Journeyman 3 action 64: EDanim.mov, segment 1004, range 242-422, 181/181 frames, skipped=0',
+    'Journeyman 3 action 64: EDanim.mov, segment 1005, range 423-754, 332/332 frames, skipped=0',
+    'Journeyman 3 El Dorado disguise check: identities 24 and 25 used and removed, scene 12/1/226',
+    'Journeyman 3 action 64: EDanim.mov, segment 1006, range 755-1234, 480/480 frames, skipped=0',
+    'Journeyman 3 action 89: EDanim.mov, segment 1009, range 1345-1460, 116/116 frames, skipped=0',
+    'Journeyman 3 action 90: EDanim.mov, segment 1010, range 1464-1985, 511/511 frames, skipped=0',
+    'Journeyman 3 speech: cue 1096, directory D_sounds, clip ANS10.aif',
+    'Journeyman 3 speech: cue 1093, directory D_sounds, clip ANS03.aif',
+    'Journeyman 3 Arthur video: Art3.mov, 194/194 frames, skipped=0',
+    'Journeyman 3 speech: cue 1094, directory D_sounds, clip ANS04.aif',
+    'Journeyman 3 second return check: scene 2/1/100, Arthur debrief completed, return count 2'
 )) {
     if (!$startup.Contains($report)) {
         throw "ScummVM did not complete the scripted route after the first time jump. Log directory: $scratch`n$startup"

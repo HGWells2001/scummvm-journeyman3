@@ -119,6 +119,10 @@ private:
 	Result verifyFirstReturn();
 	Result verifyNextTimeDestination();
 	Result verifySecondIdentity();
+	Result verifyIdentityCapture(int16 identity, int16 guard);
+	Result verifyDisguiseDrop(int16 identity);
+	Result verifyElDoradoDisguises();
+	Result verifySecondReturn();
 	bool pointAtHotspot(const Interaction &interaction, Common::Point &point);
 	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
 	const Interaction *hitTest(const Node &node, int16 disguise = -1);

@@ -30,8 +30,9 @@
 - Il primo rientro prosegue da 11/1/22 a 2/1/100. Il motore mantiene l’ultimo fotogramma del segmento 1011 mentre termina l’audio, esegue il cambio di campo visivo con dissolvenza bianca e riproduce il resoconto di Arthur, incluso `Art2.mov`.
 - Il pannello temporale permette di ripartire da 2/1/100. Il selettore lascia disabilitato il primo slot consumato dallo script e l’apertura del secondo slot conduce alla scena 12/1/28 con la voce 1158.
 - La leva in 12/1/28 riproduce la voce 1162. I tre spezzoni originali di `EDanim.mov` conducono a 12/1/30, dove si acquisisce l’identità 24 tramite il pannello. Il motore avvia anche la traccia ambientale intermittente 1044 a partire dalla tabella originale.
+- A El Dorado si possono acquisire e tenere insieme le identità 24 e 25. I bersagli originali usano e rimuovono le identità in sequenza. Il percorso arriva al secondo rientro e al resoconto di Arthur con `Art3.mov`.
 - Il lettore esegue le 15 regole originali di sosta condizionale ai confini dei segmenti. Il collaudo con mouse premuto verifica la sosta a 22/4/33 senza oggetto selezionato e la prosecuzione fino a 22/4/32 con un oggetto escluso dalla regola.
-- Restano da integrare lo scorrimento ai bordi durante il trascinamento e i bersagli che accettano una lista di identità. La selezione tra più identità resta da verificare in partita.
+- Restano da integrare lo scorrimento ai bordi durante il trascinamento e i bersagli che accettano una lista di identità.
 - Zero percorsi di gioco completi verificati. Gli stati dinamici dei pannelli, la navigazione tra nodi, gran parte degli opcode, la progressione e i salvataggi restano da implementare.
 
 L'ultimo checkpoint verificato si identifica con `git log -1 --oneline` nel checkout pulito. La corrispondenza col remoto si verifica con `git rev-parse HEAD` e `git ls-remote origin refs/heads/main`.

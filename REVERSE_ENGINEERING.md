@@ -132,6 +132,8 @@ L’azione 126 avvia la voce e lascia proseguire lo script. La 125 attende che t
 
 L’azione 122 configura un suono intermittente. `0x40b760` chiama `0x40c090` per configurarlo e `0x416b40` lo avvia al termine dell’attesa. La tabella a `0x44e448` contiene la chiave, la durata minima e massima dell’attesa e le durate delle varianti consecutive nella stessa traccia, sulla scala a 15 Hz. Per il suono 1044 l’attesa è di 45–60 fotogrammi e le varianti durano 40, 50, 50 e 50 fotogrammi. Il runtime esclude la variante appena riprodotta e aggiorna la posizione stereo in funzione dell’orientamento della vista. La curva di bilanciamento stereo resta da confrontare con l’originale.
 
+Lo script di 12/1/12 permette di acquisire l’identità 25 mentre il flag 146 è attivo. Il bersaglio −224 in 12/1/26 rimuove l’identità 24 e attiva il flag 144. Segue il segmento 1004 verso 12/1/126, dove il bersaglio −225 rimuove l’identità 25 e avvia il segmento 1005. Lo script di rientro in 12/1/326 usa i segmenti 1009 e 1010. Il segmento 1010 richiede 511 fotogrammi video e una coda audio. Il rientro disabilita lo slot con il flag 32, incrementa il flag 118 a 2 e sblocca il secondo resoconto in 2/1/100 dopo la voce 1096.
+
 L’azione 14 imposta un’oscillazione sinusoidale della visuale a partire dai tre operandi. `0x404275` calcola la fase sul doppio dei tick di gioco e `0x411ad0` applica la fase, l’ampiezza e l’azimut a inclinazione e rollio. La proiezione con rollio è stata confrontata con la routine x86 su 22.680 combinazioni di coordinate e angoli, con tolleranza 0,002 pixel di origine.
 
 ## Spezzoni QuickTime e timer panoramico
