@@ -261,7 +261,7 @@ bool readNodes(WordStream &stream, Room &room) {
 
 bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
                     Common::Array<SoundResource> &sounds, Common::Array<NarrativeCue> &narrativeCues,
-                    Common::Array<TimePosition> &timePositions) {
+                    Common::Array<TimePosition> &timePositions, Common::Array<SoundPanPoint> &soundPan) {
 	if (exe.size() != 443904 || !exe.seek(0) ||
 	    Common::computeStreamMD5AsString(exe) != "0a16615d63426eaa3efc31743259e293" || !exe.seek(0))
 		return false;
@@ -283,6 +283,20 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 		}
 	}
 	if (!data.bytes)
+		return false;
+
+	Common::Array<SoundPanPoint> loadedPan;
+	for (uint i = 0; i < 5; ++i) {
+		const byte *record = data.at(0x456e28 + i * 12, 12);
+		if (!record)
+			return false;
+		const SoundPanPoint point{READ_LE_INT32(record), READ_LE_INT32(record + 4), READ_LE_INT32(record + 8)};
+		if ((i && point.angle <= loadedPan.back().angle) || point.left < 0 || point.left > 100 ||
+		    point.right < 0 || point.right > 100)
+			return false;
+		loadedPan.push_back(point);
+	}
+	if (loadedPan.front().angle != -180 || loadedPan.back().angle != 180)
 		return false;
 
 	Common::Array<SoundResource> loadedSounds;
@@ -352,6 +366,7 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 	sounds.swap(loadedSounds);
 	narrativeCues.swap(loadedCues);
 	timePositions.swap(positions);
+	soundPan.swap(loadedPan);
 	return true;
 }
 

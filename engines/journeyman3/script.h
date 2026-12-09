@@ -101,12 +101,16 @@ struct Room {
 	Common::Array<WalkStopRule> walkStops;
 };
 
+struct SoundPanPoint {
+	int angle, left, right;
+};
+
 const Room *findRoom(const Common::Array<Room> &rooms, int16 group, int16 room);
 const Node *findNode(const Room &room, int16 node);
 bool testScriptInterpreter();
 bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
                     Common::Array<SoundResource> &sounds, Common::Array<NarrativeCue> &narrativeCues,
-                    Common::Array<TimePosition> &timePositions);
+                    Common::Array<TimePosition> &timePositions, Common::Array<SoundPanPoint> &soundPan);
 
 class ScriptState {
 public:

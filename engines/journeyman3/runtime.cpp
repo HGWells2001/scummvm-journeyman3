@@ -134,9 +134,9 @@ void initGameScreen() {
 
 GogRuntime::GogRuntime(const Common::FSNode &root, OSystem &system, const Common::Array<Room> &rooms,
                        const Common::Array<SoundResource> &sounds, const Common::Array<NarrativeCue> &narrativeCues,
-                       const Common::Array<TimePosition> &timePositions)
+                       const Common::Array<TimePosition> &timePositions, const Common::Array<SoundPanPoint> &soundPan)
 	: _root(root), _system(system), _rooms(rooms), _sounds(sounds), _narrativeCues(narrativeCues),
-	  _timePositions(timePositions),
+	  _timePositions(timePositions), _soundPan(soundPan),
 	  _previousCursorVisible(CursorMan.isVisible()) {}
 
 GogRuntime::~GogRuntime() {
@@ -279,6 +279,23 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			}
 		}
 		return Result::kContinue;
+	case 59: {
+		if (action.arity() != 4)
+			return Result::kInvalid;
+		if (!_panorama.getPixels())
+			return Result::kReturn;
+		const PanoramaProjection projection = panoramaProjection();
+		for (uint word = 0; word < 4; word += 2) {
+			ProjectionPoint point;
+			if (!projection.screenPoint(action.words[word], action.words[word + 1], point))
+				return Result::kReturn;
+			const int x = int(round(point.x));
+			const int y = int(round(point.y)) + 4;
+			if (x <= 0 || x >= kViewport.width() || y <= 0 || y >= kViewport.height())
+				return Result::kReturn;
+		}
+		return Result::kContinue;
+	}
 	case 60:
 		if (action.arity() != 4)
 			return Result::kInvalid;
@@ -359,16 +376,28 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		return action.arity() == 2 && a >= 0 && a <= 100 && b >= 0 ?
 		       setAmbience(a, ambientFadeMillis(b)) : Result::kInvalid;
 	case 115:
-		if (!_selectingAmbience || action.arity() != 2 || b < 0 || b > 100 || _ambientPlan.size() >= 2)
-			return Result::kUnsupported;
-		_ambientPlan.push_back(AmbientCue{a, b ? b : int16(1), false});
-		return Result::kContinue;
+	case 117:
+	case 118:
 	case 119:
-	case 122:
-		if (!_selectingAmbience || action.arity() != 2 || b < 0 || b > 100)
+	case 120:
+	case 121:
+	case 122: {
+		const bool stinger = code >= 119;
+		const uint arity = code == 118 || code == 121 ? 4 : code == 117 || code == 120 ? 3 : 2;
+		if (!_selectingAmbience || action.arity() != arity || b < 0 || b > 100 ||
+		    (!stinger && _ambientPlan.size() >= 2))
 			return Result::kUnsupported;
-		_ambientStingerPlan = AmbientCue{a, b, code == 122};
+		const int16 angle = code == 122 ? -999 : arity >= 3 ? c : 0;
+		const int16 pan = arity == 4 ? action.words[3] : arity == 3 || code == 122 ? 85 : 0;
+		if (pan < 0 || pan > 100)
+			return Result::kUnsupported;
+		const AmbientCue cue{a, !b && !stinger ? int16(1) : b, angle, pan};
+		if (stinger)
+			_ambientStingerPlan = cue;
+		else
+			_ambientPlan.push_back(cue);
 		return Result::kContinue;
+	}
 	case 129:
 	case 126:
 		return action.arity() == 1 ? startSpeech(a) : Result::kInvalid;
@@ -1051,6 +1080,7 @@ GogRuntime::Result GogRuntime::playTimeTransition(bool arrival) {
 GogRuntime::Result GogRuntime::setAmbience(int level, uint32 duration) {
 	if (!_room || _selectingAmbience)
 		return Result::kInvalid;
+	updateAmbience();
 	_ambientPlan.clear();
 	_ambientStingerPlan = AmbientCue{};
 	_selectingAmbience = true;
@@ -1065,9 +1095,8 @@ GogRuntime::Result GogRuntime::setAmbience(int level, uint32 duration) {
 		return Result::kInvalid;
 
 	Audio::Mixer *mixer = _system.getMixer();
-	updateAmbience();
 	_stingerVolume = Audio::Mixer::kMaxChannelVolume * level * _ambientStingerPlan.volume / 10000;
-	_stingerSpatial = _ambientStingerPlan.spatial;
+	_stingerPan = _ambientStingerPlan.pan;
 	if (stinger != _stinger || !_stingerVolume) {
 		mixer->stopHandle(_stingerSound);
 		_stinger = _stingerVolume ? stinger : nullptr;
@@ -1099,6 +1128,8 @@ GogRuntime::Result GogRuntime::setAmbience(int level, uint32 duration) {
 			track.key = cue.key;
 		}
 		if (track.key) {
+			track.angle = cue.angle;
+			track.pan = cue.pan;
 			track.startVolume = mixer->getChannelVolume(track.handle);
 			track.targetVolume = target;
 			track.startTime = _system.getMillis();
@@ -1109,12 +1140,37 @@ GogRuntime::Result GogRuntime::setAmbience(int level, uint32 duration) {
 	return Result::kContinue;
 }
 
+void GogRuntime::positionAmbientSound(Audio::SoundHandle handle, int angle, int pan) {
+	int left = 100;
+	int right = 100;
+	if (pan) {
+		const int offset = (int(angle - _yaw) % 360 + 540) % 360 - 180;
+		for (uint i = 1; i < _soundPan.size(); ++i) {
+			const SoundPanPoint &end = _soundPan[i];
+			if (offset > end.angle)
+				continue;
+			const SoundPanPoint &start = _soundPan[i - 1];
+			const int distance = offset - start.angle;
+			const int width = end.angle - start.angle;
+			left = (start.left * width + (end.left - start.left) * distance) / width;
+			right = (start.right * width + (end.right - start.right) * distance) / width;
+			left += (100 - left) * (100 - pan) / 100;
+			right += (100 - right) * (100 - pan) / 100;
+			break;
+		}
+	}
+	Audio::Mixer *mixer = _system.getMixer();
+	mixer->setChannelFaderL(handle, left * 255 / 100);
+	mixer->setChannelFaderR(handle, right * 255 / 100);
+}
+
 void GogRuntime::updateAmbience() {
 	Audio::Mixer *mixer = _system.getMixer();
 	const uint32 now = _system.getMillis();
 	for (AmbientTrack &track : _ambientTracks) {
 		if (!track.key)
 			continue;
+		positionAmbientSound(track.handle, track.angle, track.pan);
 		const uint32 elapsed = now - track.startTime;
 		if (elapsed < track.duration) {
 			const int volume = track.startVolume + int64(track.targetVolume - track.startVolume) * elapsed / track.duration;
@@ -1141,7 +1197,7 @@ void GogRuntime::updateStinger(uint32 now) {
 		return;
 	Audio::Mixer *mixer = _system.getMixer();
 	if (mixer->isSoundHandleActive(_stingerSound)) {
-		mixer->setChannelBalance(_stingerSound, _stingerSpatial ? int(127 * sin((_stingerYaw - _yaw) * kRadians)) : 0);
+		positionAmbientSound(_stingerSound, _stingerYaw, _stingerPan);
 		return;
 	}
 	if (!_stingerDelay) {
@@ -1177,10 +1233,9 @@ void GogRuntime::updateStinger(uint32 now) {
 	}
 	Audio::AudioStream *clip = new Audio::SubSeekableAudioStream(seekable, start, MIN(end, seekable->getLength()));
 	sound.release();
-	if (_stingerSpatial)
-		_stingerYaw = randomInclusive(0, 359);
-	const int balance = _stingerSpatial ? int(127 * sin((_stingerYaw - _yaw) * kRadians)) : 0;
-	mixer->playStream(Audio::Mixer::kSFXSoundType, &_stingerSound, clip, -1, _stingerVolume, balance);
+	_stingerYaw = _ambientStingerPlan.angle == -999 ? randomInclusive(0, 359) : _ambientStingerPlan.angle;
+	mixer->playStream(Audio::Mixer::kSFXSoundType, &_stingerSound, clip, -1, _stingerVolume);
+	positionAmbientSound(_stingerSound, _stingerYaw, _stingerPan);
 	_state.setFlag(_stinger->key, 1);
 	debug("Journeyman 3 ambient stinger: cue %d, variant %d", _stinger->key, variant);
 }
@@ -2147,10 +2202,9 @@ GogRuntime::Result GogRuntime::verifyFirstIdentity() {
 	return Result::kContinue;
 }
 
-bool GogRuntime::pointAtHotspot(const Interaction &interaction, Common::Point &point) {
+bool GogRuntime::pointAtPanoramaRect(const int16 *rect, Common::Point &point) {
 	if (!_panorama.getPixels())
 		return false;
-	const int16 *rect = &interaction.spatialWords[0];
 	const double u = fmod((rect[0] + rect[2]) / 2.0, _panorama.w);
 	const int top = rect[1] >= 1000 ? rect[1] - 1000 : rect[1];
 	const double v = (top + rect[3]) / 2.0;
@@ -2177,7 +2231,7 @@ GogRuntime::Result GogRuntime::verifyWalkStep(uint opcode, int16 segment, int16 
 	}
 	Common::Event press;
 	press.type = Common::EVENT_LBUTTONDOWN;
-	if (!walk || !pointAtHotspot(*walk, press.mouse))
+	if (!walk || !pointAtPanoramaRect(&walk->spatialWords[0], press.mouse))
 		return Result::kInvalid;
 	Common::Event release = press;
 	release.type = Common::EVENT_LBUTTONUP;
@@ -2207,7 +2261,7 @@ GogRuntime::Result GogRuntime::verifyFirstDisguiseUse() {
 			break;
 		}
 	Common::Point target;
-	if (!drop || !pointAtHotspot(*drop, target))
+	if (!drop || !pointAtPanoramaRect(&drop->spatialWords[0], target))
 		return Result::kInvalid;
 	Common::Event event;
 	event.type = Common::EVENT_LBUTTONDOWN;
@@ -2273,7 +2327,7 @@ GogRuntime::Result GogRuntime::verifyFirstReturn() {
 	}
 	Common::Event press;
 	press.type = Common::EVENT_LBUTTONDOWN;
-	if (!returnHotspot || !pointAtHotspot(*returnHotspot, press.mouse))
+	if (!returnHotspot || !pointAtPanoramaRect(&returnHotspot->spatialWords[0], press.mouse))
 		return Result::kInvalid;
 	if (handleInput(node, press) != Result::kContinue || _room->group != 2 || _room->key != 1 || _node != 100 ||
 	    _state.flag(118) != 1 || !_state.flag(1125) || _inputLocks || !_panorama.getPixels())
@@ -2354,7 +2408,7 @@ GogRuntime::Result GogRuntime::verifyIdentityCapture(int16 identity, int16 guard
 	}
 	Common::Event press;
 	press.type = Common::EVENT_LBUTTONDOWN;
-	if (!capture || !pointAtHotspot(*capture, press.mouse))
+	if (!capture || !pointAtPanoramaRect(&capture->spatialWords[0], press.mouse))
 		return Result::kInvalid;
 	Common::Event move;
 	move.type = Common::EVENT_MOUSEMOVE;
@@ -2379,7 +2433,7 @@ GogRuntime::Result GogRuntime::verifyDisguiseDrop(int16 identity) {
 		}
 	}
 	Common::Point target;
-	if (!drop || !pointAtHotspot(*drop, target))
+	if (!drop || !pointAtPanoramaRect(&drop->spatialWords[0], target))
 		return Result::kInvalid;
 
 	uint cell = 0;
@@ -2504,6 +2558,45 @@ GogRuntime::Result GogRuntime::verifyThirdReturn() {
 	    _pitch != 11 || _yaw != 180 || !_pictureEnabled)
 		return Result::kInvalid;
 	debug("Journeyman 3 third return check: scene 2/1/101, Arthur debrief and NIS 7 completed, return count 3");
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::verifyAtlantisRevisit() {
+	if (verifyTimePanelSelection(0) != Result::kContinue ||
+	    _room->group != 21 || _room->key != 3 || _node != 7 || _pitch != 0 || _yaw != 90)
+		return Result::kInvalid;
+	const AmbientTrack &waves = _ambientTracks[1];
+	const Audio::Mixer *mixer = _system.getMixer();
+	if (waves.key != 1010 || !mixer->isSoundHandleActive(waves.handle) ||
+	    mixer->getChannelFaderL(waves.handle) != 255 || mixer->getChannelFaderR(waves.handle) != 237 ||
+	    verifyWalkStep(64, 2, 8, false) != Result::kContinue)
+		return Result::kInvalid;
+	debug("Journeyman 3 directional ambience check: cue 1010, stereo gains 255 and 237");
+	const Node &lookout = *findNode(*_room, _node);
+	const Action *look = nullptr;
+	for (const Interaction &interaction : lookout.interactions) {
+		if (interaction.selector == -1 && !interaction.actions.empty() && interaction.actions.front().code() == 59) {
+			look = &interaction.actions.front();
+			break;
+		}
+	}
+	if (!look || tickPanorama(lookout, 16) != Result::kContinue || _state.flag(209))
+		return Result::kInvalid;
+	Common::Point center;
+	if (!pointAtPanoramaRect(look->words, center) ||
+	    tickPanorama(lookout, 17) != Result::kContinue || !_state.flag(209))
+		return Result::kInvalid;
+	if (verifyWalkStep(64, 3, 6, false) != Result::kContinue ||
+	    verifyWalkStep(64, 7, 2, false) != Result::kContinue ||
+	    verifyIdentityCapture(1, 212) != Result::kContinue ||
+	    verifyWalkStep(64, 113, 3, false) != Result::kContinue ||
+	    verifyDisguiseDrop(1) != Result::kContinue || _node != 103 || _state.flag(53) || _state.flag(213) != 1)
+		return Result::kInvalid;
+	debug("Journeyman 3 Atlantis revisit check: lookout condition and identity 1 used, scene 21/3/103");
+	if (verifyWalkStep(69, 14, 102, true) != Result::kContinue ||
+	    verifyWalkStep(69, 15, 105, false) != Result::kContinue)
+		return Result::kInvalid;
+	debug("Journeyman 3 Atlantis walk check: stopped at 21/3/102 and continued to 21/3/105");
 	return Result::kContinue;
 }
 
@@ -2635,6 +2728,9 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 				if (verifyThirdReturn() != Result::kContinue)
 					return Common::Error(Common::kReadingFailed, Common::String::format(
 					    "Third return at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
+				if (verifyAtlantisRevisit() != Result::kContinue)
+					return Common::Error(Common::kReadingFailed, Common::String::format(
+					    "Atlantis revisit at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
 			}
 			return Common::kNoError;
 		}

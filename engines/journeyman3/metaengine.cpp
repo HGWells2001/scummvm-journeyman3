@@ -69,12 +69,13 @@ public:
 		Common::Array<SoundResource> sounds;
 		Common::Array<NarrativeCue> narrativeCues;
 		Common::Array<TimePosition> timePositions;
-		if (!loadGogScripts(pe, rooms, sounds, narrativeCues, timePositions))
+		Common::Array<SoundPanPoint> soundPan;
+		if (!loadGogScripts(pe, rooms, sounds, narrativeCues, timePositions, soundPan))
 			return Common::Error(Common::kReadingFailed, "Legacy.exe script data");
 
 		const int mode = ConfMan.getInt("boot_param");
 		if (mode == 0 || (mode >= 3 && mode <= 6)) {
-			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions);
+			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan);
 			if (mode == 6)
 				return runtime.verifyWalkStops();
 			return mode == 3 ? runtime.playLogoActions() : runtime.start(mode != 0, mode == 4);

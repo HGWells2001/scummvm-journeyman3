@@ -144,6 +144,12 @@ L’azione 139 prepara la prima traccia disabilitata del MOV successivo. Il disp
 
 L’azione 80 chiama `0x415cb0(1)`. In una scena panoramica, i 30 impulsi a 30 Hz portano l’inclinazione a 90° e il campo visivo da 90° a 179°. Il riquadro sfuma verso il nero nell’ultimo 30% della transizione. Dopo `TDNIS_07.mov` il nodo 2/1/101 imposta i flag 31–33 ai gruppi 21, 22 e 23.
 
+## Ritorno ad Atlantide
+
+L’azione 59 di 21/3/8 passa due punti panoramici a `0x411d60`. La funzione proietta e arrotonda entrambi, aggiunge quattro pixel alla coordinata verticale e richiede che rientrino nel riquadro. Solo allora lo script scrive il flag 209. Il bersaglio −201 in 21/3/3 usa e rimuove l’identità 1, scrive il flag 213 e apre 21/3/103.
+
+Le azioni 117–118 configurano un loop ambientale con angolo e intensità del posizionamento stereo. Le 120–121 applicano gli stessi parametri ai suoni intermittenti. `0x417840` calcola la differenza di azimut rispetto alla vista e interpola le percentuali sinistra e destra della tabella a `0x456e28`. Il runtime carica i cinque record e usa i due fader del mixer. In 21/3/7 la traccia 1010 usa `117(1010,30,83)`, con intensità implicita 85 e arrivo orientato a 90°.
+
 L’azione 14 imposta un’oscillazione sinusoidale della visuale a partire dai tre operandi. `0x404275` calcola la fase sul doppio dei tick di gioco e `0x411ad0` applica la fase, l’ampiezza e l’azimut a inclinazione e rollio. La proiezione con rollio è stata confrontata con la routine x86 su 22.680 combinazioni di coordinate e angoli, con tolleranza 0,002 pixel di origine.
 
 ## Spezzoni QuickTime e timer panoramico

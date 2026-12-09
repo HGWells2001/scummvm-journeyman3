@@ -31,7 +31,7 @@ class GogRuntime final : public ScriptState::Host {
 public:
 	GogRuntime(const Common::FSNode &root, OSystem &system, const Common::Array<Room> &rooms,
 	           const Common::Array<SoundResource> &sounds, const Common::Array<NarrativeCue> &narrativeCues,
-	           const Common::Array<TimePosition> &timePositions);
+	           const Common::Array<TimePosition> &timePositions, const Common::Array<SoundPanPoint> &soundPan);
 	~GogRuntime() override;
 
 	Common::Error playLogoActions();
@@ -58,9 +58,7 @@ private:
 	};
 
 	struct AmbientCue {
-		int16 key;
-		int16 volume;
-		bool spatial;
+		int16 key, volume, angle, pan;
 	};
 
 	struct AmbientTrack {
@@ -70,6 +68,8 @@ private:
 		int targetVolume = 0;
 		uint32 startTime = 0;
 		uint32 duration = 0;
+		int16 angle = 0;
+		int16 pan = 0;
 	};
 
 	using Result = ScriptState::ActionResult;
@@ -112,6 +112,7 @@ private:
 	Result setAmbience(int level, uint32 duration);
 	Result selectAmbience(int16 key);
 	void updateAmbience();
+	void positionAmbientSound(Audio::SoundHandle handle, int angle, int pan);
 	void updateStinger(uint32 now);
 	int randomInclusive(int min, int max);
 	Result dispatchRules(const Node &node);
@@ -136,7 +137,8 @@ private:
 	Result verifyShangriLaArrival();
 	Result verifyShangriLaPassages();
 	Result verifyThirdReturn();
-	bool pointAtHotspot(const Interaction &interaction, Common::Point &point);
+	Result verifyAtlantisRevisit();
+	bool pointAtPanoramaRect(const int16 *rect, Common::Point &point);
 	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
 	const Interaction *hitTest(const Node &node, int16 disguise = -1);
 	Common::Error runMenu();
@@ -156,6 +158,7 @@ private:
 	const Common::Array<SoundResource> &_sounds;
 	const Common::Array<NarrativeCue> &_narrativeCues;
 	Common::Array<TimePosition> _timePositions;
+	const Common::Array<SoundPanPoint> &_soundPan;
 	ScriptState _state;
 	const Room *_room = nullptr;
 	int16 _node = 0;
@@ -205,7 +208,7 @@ private:
 	int _stingerVolume = 0;
 	int _stingerLastVariant = -1;
 	int _stingerYaw = 0;
-	bool _stingerSpatial = false;
+	int _stingerPan = 0;
 	Common::Point _mouse;
 	Audio::SoundHandle _effectSound;
 	Audio::SoundHandle _speechSound;
