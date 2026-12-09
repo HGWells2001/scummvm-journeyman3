@@ -1,6 +1,6 @@
 # Attività in ordine di dipendenza
 
-La seconda fase di Atlantide ha sbloccato 21/1/9 usando l’oggetto 2 con l’identità 6 ancora equipaggiata. Verificare il bersaglio dell’identità 6 in 21/1/112 e il rientro dal nodo 111, che richiede l’azione 95. Restano da integrare gli altri rami della seconda visita, le opzioni del menu e la persistenza dello stato.
+La seconda fase di Atlantide ha usato l’identità 6 in 21/1/112 e confermato il rientro a 21/1/10 con il flag 173 attivo. Verificare la prosecuzione attraverso i sottoscript 9000 e 9112 e il bersaglio dell’identità 26. Per il meccanismo 22/2 di El Dorado, integrare l’animazione a ciclo singolo dell’azione 7 e il suono 128. Restano da integrare gli altri rami della seconda visita, le opzioni del menu e la persistenza ScummVM sulla base del blocco di stato nativo verificato.
 
 1. A partire dai 25 flussi verificati, mappare il dispatch delle azioni e i servizi del runtime richiesti dai comandi. Verificare il secondo campo della condizione 27 oltre allo stato già collegato al canale della voce. Dimostrare ciascun comportamento con test sintetici e confronto con l’originale.
 2. Tracciare i riferimenti da record di nodo a transizioni e dati multimediali. Stabilire come il lettore originale accede a `TDwalk.mov`. Verificare su esemplari CD, DVD e altre lingue prima di dichiarare supporto.

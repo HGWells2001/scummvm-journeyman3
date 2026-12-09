@@ -342,6 +342,7 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 	case 67:
 	case 89:
 	case 90:
+	case 95:
 		return playMovieSegment(action);
 	case 96: {
 		if (action.arity() != 4)
@@ -2336,10 +2337,12 @@ GogRuntime::Result GogRuntime::playMovieRange(const Room &room, const MovieSegme
 GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
 	const bool conditional = action.code() == 66;
 	const bool extraAlignment = action.code() == 67;
-	if (action.arity() != (conditional || extraAlignment ? 3u : 1u) || !_room)
+	const bool separateAlignment = action.code() == 95;
+	const uint operands = conditional || extraAlignment ? 3 : separateAlignment ? 2 : 1;
+	if (action.arity() != operands || !_room)
 		return Result::kInvalid;
 
-	int16 key = action.words[0];
+	int16 key = action.words[separateAlignment ? 1 : 0];
 	if (conditional) {
 		bool enabled;
 		if (!_state.testCondition(key, enabled))
@@ -2353,9 +2356,14 @@ GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
 	const MovieSegment &segment = source.movieSegments[index];
 	const bool moves = action.code() == 64 || conditional || extraAlignment;
 	const bool enterBefore = moves && segment.end.yaw >= 0;
-	const Result alignment = alignForMovie(segment);
-	if (alignment != Result::kContinue)
-		return alignment;
+	if (!separateAlignment || action.words[0]) {
+		const int alignmentIndex = separateAlignment ? movieSegmentIndex(source, action.words[0]) : index;
+		if (alignmentIndex < 0)
+			return Result::kInvalid;
+		const Result alignment = alignForMovie(source.movieSegments[alignmentIndex]);
+		if (alignment != Result::kContinue)
+			return alignment;
+	}
 	if (enterBefore) {
 		const Result result = enterMovieDestination(segment, 0);
 		if (result != Result::kContinue)
@@ -2364,7 +2372,11 @@ GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
 
 	MoviePlayback playback;
 	Graphics::ManagedSurface *lastFrame = action.code() == 90 && _backgroundInViewport ? &_background : nullptr;
+	if (separateAlignment)
+		_state.setFlag(23, 0);
 	const Result result = playMovieRange(source, segment, segment, playback, lastFrame);
+	if (separateAlignment)
+		_state.setFlag(23, 1);
 	if (result != Result::kContinue)
 		return result;
 	if (moves && !enterBefore) {
@@ -2372,7 +2384,7 @@ GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
 		if (arrival != Result::kContinue)
 			return arrival;
 	}
-	if (_panorama.getPixels())
+	if (_panorama.getPixels() && !separateAlignment)
 		segmentView(segment, true, _pitch, _yaw);
 	if (extraAlignment && enterBefore && action.words[2] >= 0) {
 		const Result reorientation = alignView(action.words[1], action.words[2]);
@@ -2590,7 +2602,9 @@ Common::Error GogRuntime::verifyAtlantisIdentity() {
 	_timeOrigin = _system.getMillis();
 	_state.setFlag(1, 1);
 	_state.setFlag(44, -1);
+	_state.setFlag(164, 1);
 	_state.setFlag(166, 1);
+	_state.setFlag(171, 1);
 	_state.setFlag(185, 1);
 	if (!loadInterfacePanels() || enter(21, 1, 8) != Result::kContinue ||
 	    verifyWalkStep(43, 1, 8, false) != Result::kContinue ||
@@ -2638,6 +2652,16 @@ Common::Error GogRuntime::verifyAtlantisIdentity() {
 	    _state.flag(14) || _state.flag(44) != 6 || _node != 9)
 		return Common::Error(Common::kReadingFailed, "Atlantis item 2 nested dialogue at node 9");
 	debug("Journeyman 3 Atlantis nested dialogue check: item 2, options 359 and 369, unlocked scene 21/1/9");
+	if (verifyWalkStep(69, 13, 10, true) != Result::kContinue ||
+	    verifyWalkStep(66, 164, 11, false) != Result::kContinue ||
+	    verifyWalkStep(18, 169, 111, false) != Result::kContinue ||
+	    verifyWalkStep(86, 11111, 112, false) != Result::kContinue ||
+	    verifyDisguiseDrop(6) != Result::kContinue || _state.flag(58) || _state.flag(171) || !_state.flag(173))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis identity 6 use, node %d", _node));
+	if (verifyWalkStep(66, 164, 111, false) != Result::kContinue ||
+	    verifyWalkStep(95, 26, 10, false) != Result::kContinue || !_state.flag(23) || !_state.flag(173))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis animation before walking, node %d", _node));
+	debug("Journeyman 3 Atlantis identity use check: left identity 6 in 21/1/112, returned to 21/1/10");
 	return Common::kNoError;
 }
 

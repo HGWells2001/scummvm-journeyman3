@@ -48,7 +48,7 @@ La prova panoramica confronta 113.400 punti con `0x41ddb0`, costruendo cinque ro
 py -3 -c "import sys, runpy; sys.argv[0]='tests/compare_native_save_layout.py'; runpy.run_path(sys.argv[0],run_name='__main__')" 'C:\Program Files (x86)\GOG Galaxy\Games\Journeyman Project 3\Legacy.exe'
 ```
 
-Il controllo del salvataggio nativo esegue `0x41a730` con dati sintetici e intercetta `WriteFile` in memoria. Verifica un singolo blocco di 2.440 byte con la posizione, gli angoli e 2.048 flag. I metadati esterni al blocco restano fuori dalla prova.
+Il controllo del salvataggio nativo esegue `0x41a730` e `0x41a830` con dati sintetici e intercetta `WriteFile` e `ReadFile` in memoria. Verifica la scrittura e il ripristino di un singolo blocco di 2.440 byte con la posizione, gli angoli e 2.048 flag. Verifica anche il rifiuto di un identificatore incompatibile. I metadati esterni al blocco restano fuori dalla prova.
 
 ### Build ScummVM su Windows
 
@@ -112,6 +112,10 @@ La modalità 8 è passata in Debug e Release. Parte da 21/1/8 con il flag 166 pr
 La stessa prova raccoglie l’oggetto 1 in 21/1/8 e, dopo l’uscita 1023 dal nodo piano, raccoglie l’oggetto 2 in 21/1/20. Passa per 21/1/19 per selezionare l’oggetto 1 e ritorna al dialogo 2, dove verifica i segmenti 378, 398 e 399 di `APDO.mov`, il ripristino dei flag 189 e 190 e l’identità 6 ancora equipaggiata. La prova estesa è passata in Debug e Release.
 
 La prova continua selezionando l’oggetto 2 in 21/1/19 e raggiungendo 21/1/9 dal segmento 11 di `APwalk.mov`. Con il flag iniziale 185 attivo, l’opzione 359 mostra il sottomenu. La risposta 369 libera l’inventario e azzera 185 e 187. Entrambe le build hanno riprodotto i segmenti 353, 364 e 373 di `APDP.mov` e confermato il nuovo stato della scena.
+
+La modalità 8 raggiunge poi il bersaglio in 21/1/112 attraverso i sottoscript 9011 e 11111. Il rilascio usa l’identità 6, azzera 171 e imposta 173. In Debug e Release il rientro ha riprodotto i 30 fotogrammi del segmento 1007 di `APanim.mov` con l’azione 95 e i 36 fotogrammi del segmento 26 di `APwalk.mov`, fino a 21/1/10.
+
+La prova mirata del secondo uso dell’azione 95 prepara le quattro variabili del meccanismo in 22/2 e richiama il sottoscript originale 1500 dal panorama 619. Il motore presenta 54 fotogrammi di `EPanim.mov`, mantiene gli angoli di partenza e imposta i flag 236 e 237. La manipolazione delle quattro ruote resta da collaudare.
 
 Il percorso verso il porto attiva i cinque segmenti originali da 21/3/105 a 21/3/205, prende il passaggio da 21/3/204 verso 21/3/10, attraversa 21/3/12 e arriva in 21/2/1. Il percorso al porto riproduce i 77 fotogrammi dei record 5–6 di `ADwalk.mov` e raccoglie l’oggetto 7. Una prova Debug distinta verifica che l’azione 38 possa concedere l’identità 11 senza equipaggiarla, poi trascina l’identità su un bersaglio in 21/6/108 e verifica la sostituzione con la 17 dopo 81 fotogrammi del segmento 1013.
 
