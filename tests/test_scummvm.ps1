@@ -101,6 +101,20 @@ foreach ($stopReport in @(
     }
     Write-Output $stopReport
 }
+$roomWalk = Invoke-ScummVM -TimeoutMs 120000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=12', '-d1', $target.Groups[1].Value
+)
+foreach ($roomWalkReport in @(
+    'Journeyman 3 room walk check: original El Dorado routes to 22/4/25 and 22/4/32',
+    'Journeyman 3 room walk check: original Shangri-La route to 23/8/33',
+    'Journeyman 3 room ambience check: restored cues 1047 and 1046 at 22/1/1'
+)) {
+    if (!$roomWalk.Contains($roomWalkReport)) {
+        throw "ScummVM did not pass the room transition checkpoint. Log directory: $scratch`n$roomWalk"
+    }
+    Write-Output $roomWalkReport
+}
 $ferry = Invoke-ScummVM -TimeoutMs 360000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=7', '-d1', $target.Groups[1].Value

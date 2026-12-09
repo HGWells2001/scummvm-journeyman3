@@ -175,6 +175,7 @@ GogRuntime::Result GogRuntime::enter(int16 group, int16 room, int16 node) {
 	_room = destination;
 	_node = node;
 	_overlays.clear();
+	_movieSourceRoom = nullptr;
 	_lightCues.clear();
 	_lightning = {};
 	_lightningStrength = 0;
@@ -291,6 +292,13 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		if (action.arity() != (code == 54 ? 1u : 2u))
 			return Result::kInvalid;
 		return state.flag(45) == a || (code == 55 && state.flag(45) == b) ? Result::kContinue : Result::kReturn;
+	case 56: {
+		if (action.arity() != 2)
+			return Result::kInvalid;
+		const int yaw = int(_yaw);
+		const bool inRange = a <= b ? yaw >= a && yaw <= b : yaw >= a || yaw <= b;
+		return inRange ? Result::kContinue : Result::kReturn;
+	}
 	case 42:
 	case 43:
 		return action.arity() == 1 ? collectItem(a, code == 43) : Result::kInvalid;
@@ -326,6 +334,11 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			return Result::kInvalid;
 		return a <= _mouse.x && _mouse.x <= c && b <= _mouse.y && _mouse.y <= action.words[3] ?
 		       Result::kContinue : Result::kReturn;
+	case 61:
+		if (action.arity() != 1 || !_room)
+			return Result::kInvalid;
+		_movieSourceRoom = findRoom(_rooms, _room->group, a);
+		return _movieSourceRoom ? Result::kContinue : Result::kInvalid;
 	case 62:
 	case 63: {
 		const uint offset = code == 63 ? 1 : 0;
@@ -444,11 +457,19 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		return action.arity() == 1 ? runRoomScript(1, 1, a) : Result::kInvalid;
 	case 109:
 		return action.arity() == 2 ? captureIdentity(a, b) : Result::kInvalid;
+	case 110: {
+		if (action.arity() != 2 || !_room)
+			return Result::kInvalid;
+		const Room *room = a ? findRoom(_rooms, _room->group, a) : _room;
+		return room ? prepareAmbience(*room, b ? b : _node) : Result::kInvalid;
+	}
 	case 111:
 		return action.arity() == 1 && a >= 0 ? setAmbience(100, ambientFadeMillis(a)) : Result::kInvalid;
 	case 112:
 		return action.arity() == 2 && a >= 0 && a <= 100 && b >= 0 ?
 		       setAmbience(a, ambientFadeMillis(b)) : Result::kInvalid;
+	case 114:
+		return action.arity() == 1 && a >= 0 ? applyAmbience(100, ambientFadeMillis(a)) : Result::kInvalid;
 	case 115:
 	case 117:
 	case 118:
@@ -661,15 +682,15 @@ GogRuntime::Result GogRuntime::loadImage(const Action &action) {
 	return Result::kContinue;
 }
 
-GogRuntime::Result GogRuntime::selectAmbience(int16 key) {
-	for (const AmbientEntry &entry : _room->ambience) {
+GogRuntime::Result GogRuntime::selectAmbience(const Room &room, int16 key) {
+	for (const AmbientEntry &entry : room.ambience) {
 		for (int16 entryKey : entry.keys) {
 			if (entryKey != key)
 				continue;
 			uint failed = 0;
 			const Result result = _state.runRules(entry.rules, failed, this);
 			if (result != Result::kContinue) {
-				warning("Journeyman 3: ambient action %u in scene %d/%d/%d", failed, _room->group, _room->key, _node);
+				warning("Journeyman 3: ambient action %u in scene %d/%d/%d", failed, room.group, room.key, key);
 				return result;
 			}
 			break;
@@ -1723,18 +1744,27 @@ GogRuntime::Result GogRuntime::playTimeTransition(bool arrival, bool whiteDepart
 }
 
 GogRuntime::Result GogRuntime::setAmbience(int level, uint32 duration) {
-	if (!_room || _selectingAmbience)
+	if (!_room)
 		return Result::kInvalid;
-	updateAmbience();
+	const Result result = prepareAmbience(*_room, _node);
+	return result == Result::kContinue ? applyAmbience(level, duration) : result;
+}
+
+GogRuntime::Result GogRuntime::prepareAmbience(const Room &room, int16 node) {
+	if (_selectingAmbience)
+		return Result::kInvalid;
 	_ambientPlan.clear();
 	_ambientStingerPlan = AmbientCue{};
 	_selectingAmbience = true;
-	Result result = selectAmbience(_node);
-	if (result == Result::kContinue && _ambientPlan.empty() && _node != -999)
-		result = selectAmbience(-999);
+	Result result = selectAmbience(room, node);
+	if (result == Result::kContinue && _ambientPlan.empty() && node != -999)
+		result = selectAmbience(room, -999);
 	_selectingAmbience = false;
-	if (result != Result::kContinue)
-		return result;
+	return result;
+}
+
+GogRuntime::Result GogRuntime::applyAmbience(int level, uint32 duration) {
+	updateAmbience();
 	const SoundResource *stinger = _ambientStingerPlan.key ? findSound(_ambientStingerPlan.key) : nullptr;
 	if (_ambientStingerPlan.key && (!stinger || stinger->stingerVariants.empty()))
 		return Result::kInvalid;
@@ -2480,7 +2510,8 @@ GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
 			return Result::kInvalid;
 		key = action.words[enabled ? 1 : 2];
 	}
-	const Room &source = *_room;
+	const Room &source = _movieSourceRoom ? *_movieSourceRoom : *_room;
+	_movieSourceRoom = nullptr;
 	const int index = movieSegmentIndex(source, key);
 	if (index < 0)
 		return Result::kInvalid;
@@ -2551,7 +2582,8 @@ GogRuntime::Result GogRuntime::walkMovieSegments(const Action &action) {
 	if (!_room || action.arity() != (single ? 1u : circular ? 3u : 2u))
 		return Result::kInvalid;
 	const int16 firstKey = action.words[0], lastKey = single ? firstKey : action.words[1];
-	const Room &source = *_room;
+	const Room &source = _movieSourceRoom ? *_movieSourceRoom : *_room;
+	_movieSourceRoom = nullptr;
 	const int start = movieSegmentIndex(source, firstKey);
 	const int end = start + lastKey - firstKey;
 	if (start < 0 || end < start || uint(end) >= source.movieSegments.size())
@@ -2811,6 +2843,38 @@ Common::Error GogRuntime::verifyElDoradoDialoguePickup() {
 	    verifyWalkStep(68, 92, 31, true) != Result::kContinue || verifySelectItem(14) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "El Dorado dialogue pickup");
 	debug("Journeyman 3 El Dorado dialogue pickup check: original item 14 selected, flag 235 set");
+	return Common::kNoError;
+}
+
+Common::Error GogRuntime::verifyWalkAcrossRooms() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	if (!loadInterfacePanels() || enter(22, 3, 28) != Result::kContinue ||
+	    verifyWalkStep(61, 4, 25, false) != Result::kContinue || _room->key != 4)
+		return Common::Error(Common::kReadingFailed, "El Dorado first walk into room 4");
+	_state.setFlag(257, 1);
+	if (enter(22, 3, 28) != Result::kContinue ||
+	    verifyWalkStep(61, 4, 32, false) != Result::kContinue || _room->key != 4)
+		return Common::Error(Common::kReadingFailed, "El Dorado second walk into room 4");
+	debug("Journeyman 3 room walk check: original El Dorado routes to 22/4/25 and 22/4/32");
+	if (enter(23, 3, 7) != Result::kContinue ||
+	    verifyWalkStep(61, 8, 33, false) != Result::kContinue || _room->key != 8)
+		return Common::Error(Common::kReadingFailed, "Shangri-La walk into room 8");
+	debug("Journeyman 3 room walk check: original Shangri-La route to 23/8/33");
+	if (enter(22, 1, 1) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "El Dorado ambient trigger entry");
+	const Node &scene = *findNode(*_room, _node);
+	_state.setFlag(233, 1);
+	_yaw = 270;
+	if (hover(scene) != Result::kContinue || !_state.flag(233))
+		return Common::Error(Common::kReadingFailed, "El Dorado ambient trigger outside view");
+	_yaw = 90;
+	if (hover(scene) != Result::kContinue || _state.flag(233) ||
+	    _ambientTracks[0].key != 1047 || _ambientTracks[1].key != 1046)
+		return Common::Error(Common::kReadingFailed, "El Dorado ambient trigger inside view");
+	debug("Journeyman 3 room ambience check: restored cues 1047 and 1046 at 22/1/1");
 	return Common::kNoError;
 }
 

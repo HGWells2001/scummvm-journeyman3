@@ -42,6 +42,7 @@ public:
 	Common::Error verifyElDoradoWheels();
 	Common::Error verifyElDoradoTemple();
 	Common::Error verifyElDoradoDialoguePickup();
+	Common::Error verifyWalkAcrossRooms();
 	Common::Error start(bool verifyPrefix, bool unpacedNarrative = false);
 
 private:
@@ -151,7 +152,9 @@ private:
 	                      const MovieSegment &last, MoviePlayback &playback,
 	                      Graphics::ManagedSurface *lastFrame = nullptr, const MovieWalk *walk = nullptr);
 	Result setAmbience(int level, uint32 duration);
-	Result selectAmbience(int16 key);
+	Result prepareAmbience(const Room &room, int16 node);
+	Result selectAmbience(const Room &room, int16 key);
+	Result applyAmbience(int level, uint32 duration);
 	void updateAmbience();
 	void positionAmbientSound(Audio::SoundHandle handle, int angle, int pan);
 	void updateStinger(uint32 now);
@@ -222,6 +225,7 @@ private:
 	uint32 _randomSeed = 0;
 	Common::Array<int16> _inventory;
 	Common::Array<int16> _identities;
+	const Room *_movieSourceRoom = nullptr;
 	int16 _movieFallbackRoom = 0;
 	ConversationState _conversation;
 	Common::Array<int16> _movieFallbackNodes;
