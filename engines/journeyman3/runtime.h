@@ -84,6 +84,7 @@ private:
 	Result startIdentityDrag(int16 identity);
 	Result showTimeBanner();
 	Result jumpToTimeZone(int16 slot);
+	Result playTimeArrival();
 	Result playLogo(const Action &action);
 	Result playNarrative(const Action &action);
 	Result playMovieSegment(const Action &action);
@@ -108,6 +109,7 @@ private:
 	Result verifyFirstIdentity();
 	Result verifyFirstDisguiseUse();
 	Result verifyCircularWalk();
+	Result verifyFirstReturn();
 	bool pointAtHotspot(const Interaction &interaction, Common::Point &point);
 	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
 	const Interaction *hitTest(const Node &node, int16 disguise = -1);
@@ -117,8 +119,8 @@ private:
 	bool hasViewport() const;
 	void present();
 	void drawInterfacePanels();
-	void presentPanorama();
-	PanoramaProjection panoramaProjection() const;
+	void presentPanorama(double fov = 90, int white = 0);
+	PanoramaProjection panoramaProjection(double fov = 90) const;
 	bool loadInterfacePanels();
 
 	const Common::FSNode _root;
@@ -165,6 +167,8 @@ private:
 	Audio::SoundHandle _effectSound;
 	Audio::SoundHandle _speechSound;
 	int16 _speechKey = 0;
+	int16 _arthurHint = 0;
+	int16 _arthurComment = 0;
 	int16 _draggedIdentity = -1;
 	uint32 _identityPressTime = 0;
 	Common::Point _identityPressPosition;

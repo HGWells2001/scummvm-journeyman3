@@ -196,9 +196,23 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 	const MovieWalk *walk = presentation.walk;
 	const int firstFrame = walk ? walk->segments[walk->start].firstFrame : presentation.firstFrame;
 	int lastFrame = presentation.lastFrame;
+	bool includesAudioTail = false;
 	// An original walk record can mark the end of the movie one frame past the last sample.
 	if (walk && uint(lastFrame) == frameCount)
 		--lastFrame;
+	if (!walk && lastFrame >= 0 && uint(lastFrame) >= frameCount && presentation.segmentFrameRate) {
+		const uint rate = presentation.segmentFrameRate;
+		const Audio::Timestamp end(0, lastFrame + 1, rate);
+		const Audio::Timestamp endTolerance(0, lastFrame, rate);
+		const Audio::Timestamp visualEnd(0, frameCount, rate);
+		const Audio::Timestamp duration = movie.getDuration();
+		if (duration < endTolerance || duration <= visualEnd)
+			return invalidMedia(node);
+		if (end < duration)
+			movie.setEndTime(end);
+		lastFrame = frameCount - 1;
+		includesAudioTail = true;
+	}
 	if (lastFrame >= 0) {
 		if (firstFrame < 0 || lastFrame < firstFrame || uint(lastFrame) >= frameCount ||
 		    (firstFrame && !movie.seekToFrame(firstFrame)))
@@ -237,6 +251,8 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 		playback.canceled = Engine::shouldQuit();
 		if (playback.skipped || playback.canceled)
 			break;
+		if (presentation.onTick)
+			(*presentation.onTick)();
 		if (!presentation.unpaced && !movie.needsUpdate()) {
 			system.delayMillis(CLIP<uint32>(movie.getTimeToNextFrame(), 1, 10));
 			continue;
@@ -298,6 +314,9 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 	else
 		playback.elapsedMs = walk && walk->loop ? system.getMillis() - wallStart : movie.getTime() - startTime;
 	movie.stop();
+	if (includesAudioTail && !playback.skipped && !playback.canceled)
+		debug("Journeyman 3 movie audio tail: %u visual frames, %u ms playback",
+		      playback.shownFrames, playback.elapsedMs);
 	if (!playback.skipped && !playback.canceled && !stoppedAtWaypoint &&
 	    (!playback.shownFrames || (lastFrame >= 0 && playback.shownFrames != playback.totalFrames)))
 		return invalidMedia(node);

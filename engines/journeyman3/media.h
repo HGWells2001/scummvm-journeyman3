@@ -6,6 +6,7 @@
 #define JOURNEYMAN3_MEDIA_H
 
 #include "common/error.h"
+#include "common/func.h"
 #include "graphics/managed_surface.h"
 #include "journeyman3/script.h"
 
@@ -58,9 +59,11 @@ struct MoviePresentation {
 	Graphics::ManagedSurface *lastFrameImage = nullptr;
 	int firstFrame = 0;
 	int lastFrame = -1;
+	uint segmentFrameRate = 0;
 	bool preserveScreen = false;
 	bool unpaced = false;
 	const MovieWalk *walk = nullptr;
+	const Common::Functor0<void> *onTick = nullptr;
 };
 
 Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayback &playback,

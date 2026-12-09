@@ -87,7 +87,7 @@ if (!$media.Contains($mediaReport) -or $media.Contains('Unknown Cinepak chunk ID
 $media"
 }
 Write-Output $mediaReport
-$startup = Invoke-ScummVM -TimeoutMs 570000 -Arguments @(
+$startup = Invoke-ScummVM -TimeoutMs 690000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value
 )
@@ -179,12 +179,25 @@ foreach ($report in @(
     'Journeyman 3 action 71: AS, segments 31-34, range 1211-1286, 12/76 frames, scene 11/1/18',
     'Journeyman 3 action 71: AS, segments 35-38, range 1287-1359, 10/72 frames, scene 11/1/17',
     'Journeyman 3 action 64: ASanim.mov, segment 1002, range 104-243, 140/140 frames, skipped=0',
-    'Journeyman 3 circular walk check: original forward and reverse segments, scene 11/1/22'
+    'Journeyman 3 circular walk check: original forward and reverse segments, scene 11/1/22',
+    'Journeyman 3 action 90: ASanim.mov, segment 1011, range 1322-1907, 560/560 frames, skipped=0',
+    'Journeyman 3 movie audio tail: 560 visual frames',
+    'Journeyman 3 speech: cue 1125, directory D_sounds, clip ASS14L2.aif',
+    'Journeyman 3 time arrival: effect 1055, panoramic transition',
+    'Journeyman 3 speech: cue 1091, directory D_sounds, clip ANS01.aif',
+    'Journeyman 3 Arthur video: Art2.mov, 230/230 frames, skipped=0',
+    'Journeyman 3 speech: cue 1092, directory D_sounds, clip ANS02.aif',
+    'Journeyman 3 first return check: scene 2/1/100, Arthur debrief completed, return count 1'
 )) {
     if (!$startup.Contains($report)) {
         throw "ScummVM did not complete the scripted route after the first time jump. Log directory: $scratch`n$startup"
     }
     Write-Output $report
+}
+
+$audioTail = [regex]::Match($startup, 'Journeyman 3 movie audio tail: 560 visual frames, (\d+) ms playback')
+if (!$audioTail.Success -or [int]$audioTail.Groups[1].Value -lt 38500) {
+    throw "ScummVM did not play the authored audio after the final video sample. Log directory: $scratch`n$startup"
 }
 
 $movies = Invoke-ScummVM -TimeoutMs 60000 -Arguments @(
