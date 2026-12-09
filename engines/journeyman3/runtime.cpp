@@ -2591,6 +2591,7 @@ Common::Error GogRuntime::verifyAtlantisIdentity() {
 	_state.setFlag(1, 1);
 	_state.setFlag(44, -1);
 	_state.setFlag(166, 1);
+	_state.setFlag(185, 1);
 	if (!loadInterfacePanels() || enter(21, 1, 8) != Result::kContinue ||
 	    verifyWalkStep(43, 1, 8, false) != Result::kContinue ||
 	    verifyWalkStep(89, 1002, 8, false) != Result::kContinue || !_state.flag(167) ||
@@ -2613,33 +2614,30 @@ Common::Error GogRuntime::verifyAtlantisIdentity() {
 	    verifyWalkStep(64, 52, 19, false) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Atlantis identity exit and item 2");
 
-	const Node &landing = *findNode(*_room, _node);
-	Common::Event click;
-	click.type = Common::EVENT_LBUTTONDOWN;
-	click.mouse = Common::Point(kInventoryPanel.left + 12, kInventoryPanel.top + 10);
-	if (handleInput(landing, click) != Result::kContinue || !_inventoryGrid.getPixels())
-		return Common::Error(Common::kReadingFailed, "Atlantis item inventory");
-	click.mouse = Common::Point(kInventoryGridLeft + 3 * kInventoryCellWidth / 2,
-	                            kViewportBottom - kInventoryCellHeight / 2);
-	if (handleInput(landing, click) != Result::kContinue || _state.flag(45) != 1 ||
+	if (verifySelectItem(1) != Result::kContinue ||
 	    verifyWalkStep(64, 51, 20, false) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Atlantis item 1 selection");
 
-	const Node &meeting = *findNode(*_room, _node);
-	const auto talk = Common::find_if(meeting.interactions.begin(), meeting.interactions.end(), [](const Interaction &entry) {
-		for (const Action &step : entry.actions)
-			if (step.code() == 96 && step.words[0] == 2)
-				return true;
-		return false;
-	});
-	_verifyDialogueChoices.push_back(390);
-	_verifyDialogueChoices.push_back(389);
-	if (talk == meeting.interactions.end() || !pointAtSceneRect(&talk->spatialWords[0], click.mouse) ||
-	    handleInput(meeting, click) != Result::kContinue || !_verifyDialogueChoices.empty() ||
+	const int16 firstChoices[] = {389, 390};
+	if (verifyConversationChoices(2, firstChoices, ARRAYSIZE(firstChoices)) != Result::kContinue ||
 	    !_state.flag(188) || !_state.flag(398) || !_state.flag(399) || !_state.flag(189) || _state.flag(190) ||
 	    _state.flag(14) || _state.flag(44) != 6 || _node != 20)
 		return Common::Error(Common::kReadingFailed, "Atlantis item-dependent dialogue at node 20");
 	debug("Journeyman 3 Atlantis item check: item 2 collected, item 1 shown, options 389 and 390 completed in 21/1/20");
+
+	if (verifyWalkStep(64, 52, 19, false) != Result::kContinue || verifySelectItem(2) != Result::kContinue ||
+	    verifyWalkStep(64, 50, 18, false) != Result::kContinue ||
+	    verifyWalkStep(69, 47, 4, false) != Result::kContinue ||
+	    verifyWalkStep(69, 4, 5, true) != Result::kContinue ||
+	    verifyWalkStep(69, 5, 6, true) != Result::kContinue ||
+	    verifyWalkStep(64, 11, 9, false) != Result::kContinue || !_state.flag(185) || !_state.flag(46))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis item 2 path, node %d", _node));
+	const int16 secondChoices[] = {359, 369};
+	if (verifyConversationChoices(1, secondChoices, ARRAYSIZE(secondChoices)) != Result::kContinue ||
+	    !_state.flag(364) || !_state.flag(373) || _state.flag(185) || _state.flag(187) || _state.flag(46) ||
+	    _state.flag(14) || _state.flag(44) != 6 || _node != 9)
+		return Common::Error(Common::kReadingFailed, "Atlantis item 2 nested dialogue at node 9");
+	debug("Journeyman 3 Atlantis nested dialogue check: item 2, options 359 and 369, unlocked scene 21/1/9");
 	return Common::kNoError;
 }
 
@@ -2876,6 +2874,43 @@ bool GogRuntime::pointAtSceneRect(const int16 *rect, Common::Point &point) {
 		return false;
 	point = Common::Point(int(target.x + 0.5), int(target.y + 0.5) + kViewport.top);
 	return kViewport.contains(point);
+}
+
+GogRuntime::Result GogRuntime::verifySelectItem(int16 item) {
+	const Node &node = *findNode(*_room, _node);
+	Common::Event click;
+	click.type = Common::EVENT_LBUTTONDOWN;
+	click.mouse = Common::Point(kInventoryPanel.left + 12, kInventoryPanel.top + 10);
+	if (handleInput(node, click) != Result::kContinue || !_inventoryGrid.getPixels())
+		return Result::kInvalid;
+	const auto choice = Common::find(_inventoryChoices.begin(), _inventoryChoices.end(), item);
+	if (choice == _inventoryChoices.end())
+		return Result::kInvalid;
+	const uint cell = choice - _inventoryChoices.begin();
+	click.mouse = Common::Point(kInventoryGridLeft + (cell % kInventoryColumns) * kInventoryCellWidth + kInventoryCellWidth / 2,
+	                            kViewportBottom - (cell / kInventoryColumns) * kInventoryCellHeight - kInventoryCellHeight / 2);
+	if (handleInput(node, click) != Result::kContinue || _state.flag(45) != item)
+		return Result::kInvalid;
+	click.type = Common::EVENT_LBUTTONUP;
+	return handleInput(node, click);
+}
+
+GogRuntime::Result GogRuntime::verifyConversationChoices(int16 actor, const int16 *choices, uint count) {
+	const Node &node = *findNode(*_room, _node);
+	const auto talk = Common::find_if(node.interactions.begin(), node.interactions.end(), [actor](const Interaction &entry) {
+		for (const Action &step : entry.actions)
+			if (step.code() == 96 && step.words[0] == actor)
+				return true;
+		return false;
+	});
+	Common::Event click;
+	click.type = Common::EVENT_LBUTTONDOWN;
+	if (talk == node.interactions.end() || !pointAtSceneRect(&talk->spatialWords[0], click.mouse))
+		return Result::kInvalid;
+	for (uint index = count; index > 0; --index)
+		_verifyDialogueChoices.push_back(choices[index - 1]);
+	const Result result = handleInput(node, click);
+	return _verifyDialogueChoices.empty() ? result : Result::kInvalid;
 }
 
 GogRuntime::Result GogRuntime::verifyInventorySelection() {

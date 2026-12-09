@@ -157,6 +157,8 @@ private:
 	Result handleInput(const Node &node, const Common::Event &event);
 	Result verifyPanoramaPickup(const Node &node, const Interaction &hotspot);
 	Result verifyInventorySelection();
+	Result verifySelectItem(int16 item);
+	Result verifyConversationChoices(int16 actor, const int16 *choices, uint count);
 	Result verifyFirstTimeJump(const Node &departure);
 	Result verifyArthurConversation();
 	Result verifyFirstIdentity();
