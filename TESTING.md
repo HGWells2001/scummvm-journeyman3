@@ -38,6 +38,12 @@ py -3 -c "import sys, runpy; sys.argv[0]='tests/compare_native_walk_stops.py'; r
 
 La prova isolata delle soste condizionali confronta 228 casi della routine originale in 12 stanze con 15 regole. Sostituisce la selezione della stanza e propone combinazioni sintetiche di stato, oggetto selezionato e nodo di arrivo. Il collaudo ScummVM controlla separatamente che vengano caricate tutte le 15 regole.
 
+```powershell
+py -3 -c "import sys, runpy; sys.argv[0]='tests/compare_native_panorama.py'; runpy.run_path(sys.argv[0],run_name='__main__')" 'C:\Program Files (x86)\GOG Galaxy\Games\Journeyman Project 3\Legacy.exe'
+```
+
+La prova panoramica confronta 113.400 punti con `0x41ddb0`, costruendo cinque rotazioni della sfera con `0x41da40`. La tolleranza è di 0,002 pixel di origine lungo il parallelo e il meridiano. Il controllo C++ in modalità 1 verifica anche la trasformazione inversa e il puntamento di un hotspot dopo la rotazione.
+
 ### Build ScummVM su Windows
 
 Checkout ScummVM `93e4d4f1c214a08fc50dc4847b918e7e63d531c1`. Copiare `engines/journeyman3` nella directory `engines` del checkout di prova e applicare `patches/scummvm-cinepak-trailer.patch` e `patches/scummvm-quicktime-track-enabled.patch` dalla radice del checkout ScummVM con `git apply` e i percorsi assoluti. Da MSYS2 in modalità MINGW64, in una directory di build accanto a `scummvm`:
@@ -82,6 +88,12 @@ Il collaudo richiede quattro dissolvenze bianche di partenza. Una viene avviata 
 Dopo aver raccolto l’oggetto 20 nel primo panorama, il test apre l’inventario, lo seleziona con il puntatore, verifica il flag 45 e l’anteprima originale, quindi seleziona nuovamente l’oggetto 0. Una prova mirata Debug ha popolato due righe con dati di prova e ha selezionato l’oggetto 7 dalla prima riga visibile.
 
 La modalità 1 carica 25 interlocutori, 143 menu e 407 opzioni originali. Una prova mirata Release in 21/7/15 rende disponibile l’oggetto 7 e lo seleziona nel pannello. Il clic nella scena avvia l’interlocutore 106. Tre clic riproducono l’apertura 520 e le risposte 529, 545 e 530, compresa l’azione che scrive il flag 183.
+
+Una prova mirata Release avvia la conversazione 3 in 21/7/1 con l’oggetto 7 selezionato dall’inventario. Le opzioni 450 e 458 richiamano i segmenti originali da 2001 in `AWanim.mov` e da 1001 in `ADanim.mov`. Il test attende le voci 1402 e 1407, verifica il nodo 21/2/19 e controlla che il flag di dialogo sia azzerato. Questa prova prepara lo stato iniziale per isolare il traghettatore.
+
+Il controllo `--boot-param=7` parte dal molo 21/2/9. Raccoglie l’oggetto 7, lo seleziona nell’inventario in 21/2/7 e raccoglie l’oggetto 3 in 21/2/18. Verifica le rotazioni a 21/2/10 e 21/2/20 e il ripristino tra i due nodi. Il clic sul traghettatore e le opzioni 452 e 457 portano a 21/7/1 dopo le voci 1402 e 1407. Il controllo usa il percorso di input normale e parte da uno stato preparato al molo.
+
+La modalità 7 è passata in Debug e Release. Una prova Release distinta ha proseguito a 21/7/15 senza ricaricare la scena. Dopo le opzioni 525, 538 e 526, gli script hanno impostato 183 e azzerato il flag di dialogo 14.
 
 Il percorso verso il porto attiva i cinque segmenti originali da 21/3/105 a 21/3/205, prende il passaggio da 21/3/204 verso 21/3/10, attraversa 21/3/12 e arriva in 21/2/1. Il percorso al porto riproduce i 77 fotogrammi dei record 5–6 di `ADwalk.mov` e raccoglie l’oggetto 7. Una prova Debug distinta verifica che l’azione 38 possa concedere l’identità 11 senza equipaggiarla, poi trascina l’identità su un bersaglio in 21/6/108 e verifica la sostituzione con la 17 dopo 81 fotogrammi del segmento 1013.
 

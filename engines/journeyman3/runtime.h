@@ -37,6 +37,7 @@ public:
 
 	Common::Error playLogoActions();
 	Common::Error verifyWalkStops();
+	Common::Error verifyAtlantisFerry();
 	Common::Error start(bool verifyPrefix, bool unpacedNarrative = false);
 
 private:
@@ -74,6 +75,20 @@ private:
 		int16 pan = 0;
 	};
 
+	struct ConversationState {
+		int16 menu = 1;
+		int16 firstClip = 0;
+		int16 repeatClip = 0;
+		bool stop = false;
+		int16 departure = 0;
+		int16 room = 0;
+		int16 node = 0;
+		int16 arrival = 0;
+		int16 departureCue = 0;
+		int16 arrivalCue = 0;
+		int16 arrivalCueCount = 0;
+	};
+
 	using Result = ScriptState::ActionResult;
 
 	Result enter(int16 group, int16 room, int16 node);
@@ -81,6 +96,9 @@ private:
 	Result loadImage(const Action &action);
 	Result collectItem(int16 item, bool showPickup);
 	Result playConversation(const Action &action);
+	Result runRoomScript(int16 group, int16 room, int16 node);
+	Result playConversationTravel();
+	Result playTravelSegments(const Room &room, int index, int16 cue);
 	Result playConversationClip(const Conversation &conversation, int16 key);
 	Result playConversationOption(const Conversation &conversation, const ConversationOption &option);
 	Result playConversationAudio(Audio::SeekableAudioStream *stream, int16 first, int16 last);
@@ -191,6 +209,7 @@ private:
 	Common::Array<int16> _inventory;
 	Common::Array<int16> _identities;
 	int16 _movieFallbackRoom = 0;
+	ConversationState _conversation;
 	Common::Array<int16> _movieFallbackNodes;
 	Common::Array<Overlay> _overlays;
 	Common::Array<LightCue> _lightCues;
@@ -201,6 +220,8 @@ private:
 	int _lightningStrength = 0;
 	bool _lightningFlicker = false;
 	double _pitch = 0;
+	int16 _panoramaPitch = 0;
+	int16 _panoramaYaw = -90;
 	double _yaw = 90;
 	uint32 _panoramaStart = 0;
 	uint32 _swayStart = 0;
@@ -247,6 +268,7 @@ private:
 	bool _pictureEnabled = true;
 	bool _selectingAmbience = false;
 	bool _unpacedNarrative = false;
+	Common::Array<int16> _verifyDialogueChoices;
 	Graphics::ManagedSurface _background;
 	bool _backgroundInViewport = false;
 };

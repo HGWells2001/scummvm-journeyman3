@@ -101,6 +101,15 @@ foreach ($stopReport in @(
     }
     Write-Output $stopReport
 }
+$ferry = Invoke-ScummVM -TimeoutMs 360000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=7', '-d1', $target.Groups[1].Value
+)
+$ferryReport = 'Journeyman 3 Atlantis ferry check: item 7, options 452 and 457, reached 21/7/1'
+if (!$ferry.Contains($ferryReport)) {
+    throw "ScummVM did not pass the Atlantis ferry checkpoint. Log directory: $scratch`n$ferry"
+}
+Write-Output $ferryReport
 $media = Invoke-ScummVM -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=2', '-d1', $target.Groups[1].Value

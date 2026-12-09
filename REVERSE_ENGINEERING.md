@@ -60,6 +60,10 @@ L’azione 158 passa l’identificatore a `0x40e590`. Il nome viene formato dal 
 
 ## Proiezione panoramica
 
+L’azione 2 chiama `0x414af0`, che passa a `0x41da40` la configurazione `(-90 − secondo operando, primo operando, 0, 90, 360)`. La routine applica una rotazione alla sfera dopo quella della camera. Nelle coordinate del motore gli angoli corrispondono a inclinazione pari all’opposto del primo operando e azimut pari al secondo operando più 90°. Il motore applica l’inversa per passare dalle coordinate degli hotspot a quelle dello schermo. I nodi 21/2/10 e 21/2/20 usano rispettivamente `2(20,-90)` e `2(-5,-90)`.
+
+L’ingresso nativo `0x411ed0` chiama anch’esso `0x414af0` con le parole a +10 e +12 del record immagine. Va verificata la composizione di questa inizializzazione con gli angoli correnti e con l’orientamento di arrivo dei filmati. Il motore riparte dalla trasformazione identità quando cambia panorama e applica le rotazioni esplicite dell’azione 2.
+
 La routine x86 a `0x41ddb0` converte le coordinate della vista in coordinate della texture equirettangolare. La vista usa il centro (320, 140), la rotazione orizzontale riferita a 90° e il rettangolo 640 × 280 a X=0 e Y=64. Il confronto con la routine emulata copre 7.560 punti sintetici con una tolleranza di 0,002 pixel di origine. Resta da confrontare l’uscita video con DirectDraw.
 
 L’azione 1 apre il JPEG originale. L’azione 5 usa i campi ai byte 14 e 16 dell’indice ARC per leggere il numero di fotogrammi affiancati e la frequenza. Gli ultimi due byte della voce restano da identificare. L’azione 13 registra le coordinate e l’intensità dei punti luce e l’azione 32 imposta inclinazione e rotazione. Il primo nodo combina sfondo, quattro sovrapposizioni e quattro punti luce prima di richiedere i pannelli con l’azione 146.
@@ -161,6 +165,8 @@ Le azioni 117–118 configurano un loop ambientale con angolo e intensità del p
 I record da 28 byte puntati da `stanza + 16` descrivono anche 25 interlocutori. I campi a +12, +16 e +20 puntano ai segmenti del filmato, alle etichette delle risposte e agli script del dialogo. Il campo a +24 rimanda alle soste condizionali già interpretate. L’azione 96 allinea la vista e chiama `0x40d810`. Il byte basso dell’intestazione e le eventuali parole immediatamente successive indicano gli oggetti ammessi. Il valore 99 vale per ogni oggetto. L’azione lascia attivo il flag 14 per la durata del dialogo, poi ripristina il volume ambiente.
 
 Le scelte hanno condizione, chiave dell’etichetta, risposta, sottomenu e azioni. La chiave dell’etichetta viene memorizzata tra i flag e abilita le opzioni collegate. La conversazione 106 in 21/7/15 con oggetto 7 usa `AWDW2.mov` per le risposte audio e `AWDW.aif` per le domande. I due contenitori usano gli intervalli originali a 15 Hz. Le conversazioni con marcatori speciali e la resa del menu nativo richiedono ulteriori prove.
+
+L’azione 87 esegue un sottoscript dal gruppo 1, stanza 1. Nel sottoscript 1000 del traghettatore, 54 e 55 condizionano le azioni successive all’oggetto selezionato. L’azione 98 specifica le battute iniziale e ripetuta, 99 chiude il dialogo, 97 cambia il menu attivo. Le azioni 101 e 102 indicano i segmenti di partenza e arrivo e il nodo di destinazione. Le azioni 103–106 configurano le voci e il ciclo delle battute di arrivo. L’azione 107 chiama `0x40e1f0`, che passa a `0x40ee80` tre record di filmato consecutivi per ogni tratta. Il record centrale si ripete durante la voce. Lo script originale decide sia la destinazione sia la voce associata al tragitto.
 
 Un valore negativo del volume nelle azioni ambientali usa il modulo del valore. `0x40bfb0` imposta un bit per la traccia e `0x4166b0` avvia quella nuova al volume richiesto, saltando la rampa iniziale.
 

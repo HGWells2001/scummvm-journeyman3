@@ -204,6 +204,12 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 	case 9:
 	case 10:
 		return loadImage(action);
+	case 2:
+		if (action.arity() != 2 || !_panorama.getPixels())
+			return Result::kInvalid;
+		_panoramaPitch = a;
+		_panoramaYaw = b;
+		return Result::kContinue;
 	case 6:
 		return action.arity() == 2 ? loadImage(action) : Result::kUnsupported;
 	case 13:
@@ -279,6 +285,11 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		return action.arity() == 1 ? removeIdentity(a) : Result::kInvalid;
 	case 40:
 		return action.arity() == 2 ? replaceIdentity(a, b) : Result::kInvalid;
+	case 54:
+	case 55:
+		if (action.arity() != (code == 54 ? 1u : 2u))
+			return Result::kInvalid;
+		return state.flag(45) == a || (code == 55 && state.flag(45) == b) ? Result::kContinue : Result::kReturn;
 	case 42:
 	case 43:
 		return action.arity() == 1 ? collectItem(a, code == 43) : Result::kInvalid;
@@ -340,6 +351,50 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		state.setFlag(14, 0);
 		return result == Result::kContinue ? setAmbience(100, ambientFadeMillis(15)) : result;
 	}
+	case 97:
+		if (action.arity() != 1 || a <= 0)
+			return Result::kInvalid;
+		_conversation.menu = a;
+		return Result::kContinue;
+	case 98:
+		if (action.arity() != 2)
+			return Result::kInvalid;
+		_conversation.firstClip = a;
+		_conversation.repeatClip = b;
+		return Result::kContinue;
+	case 99:
+		if (action.arity())
+			return Result::kInvalid;
+		_conversation.stop = true;
+		return Result::kContinue;
+	case 101:
+		if (action.arity() != 1 || a <= 0)
+			return Result::kInvalid;
+		_conversation.departure = a;
+		return Result::kContinue;
+	case 102:
+		if (action.arity() != 3 || a <= 0 || !b || c <= 0)
+			return Result::kInvalid;
+		_conversation.room = a;
+		_conversation.node = b;
+		_conversation.arrival = c;
+		return Result::kContinue;
+	case 103:
+	case 104:
+	case 105:
+	case 106:
+		if (action.arity() != (code == 103 || code == 106 ? 2u : 1u) || a < 0 || a >= 2048 ||
+		    b < 0 || (code == 103 && b >= 2048) || (code == 106 && (!a || !b || a + b > 2048)))
+			return Result::kInvalid;
+		if (code == 103 || code == 104)
+			_conversation.departureCue = a;
+		if (code != 104) {
+			_conversation.arrivalCue = code == 103 ? b : a;
+			_conversation.arrivalCueCount = code == 106 ? b : 0;
+		}
+		return Result::kContinue;
+	case 107:
+		return action.arity() == 0 ? playConversationTravel() : Result::kInvalid;
 	case 65:
 	case 68:
 	case 69:
@@ -378,17 +433,10 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		return action.arity() == 1 ? waitForCondition(a) : Result::kInvalid;
 	case 88:
 		return action.arity() == 2 ? alignView(a, b) : Result::kInvalid;
-	case 86: {
-		if (action.arity() != 1 || !_room || _depth >= 64)
-			return Result::kInvalid;
-		const Node *node = findNode(*_room, a);
-		if (!node)
-			return Result::kInvalid;
-		++_depth;
-		const Result result = dispatchRules(*node);
-		--_depth;
-		return result;
-	}
+	case 86:
+		return action.arity() == 1 && _room ? runRoomScript(_room->group, _room->key, a) : Result::kInvalid;
+	case 87:
+		return action.arity() == 1 ? runRoomScript(1, 1, a) : Result::kInvalid;
 	case 109:
 		return action.arity() == 2 ? captureIdentity(a, b) : Result::kInvalid;
 	case 111:
@@ -553,6 +601,8 @@ GogRuntime::Result GogRuntime::loadImage(const Action &action) {
 		_panorama.blitFrom(surface);
 		_panoramaView.create(kScreenWidth, kViewportHeight, format);
 		_panoramaStart = _system.getMillis();
+		_panoramaPitch = 0;
+		_panoramaYaw = -90;
 		_pitch = image->x;
 		_yaw = image->y;
 		_background.free();
@@ -800,6 +850,20 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 	const Common::Rect bounds(origin.x, origin.y, origin.x + list.w, origin.y + list.h);
 	int first = 0;
 	const int last = options.size() - visible;
+	if (!_verifyDialogueChoices.empty()) {
+		const int16 key = _verifyDialogueChoices.back();
+		const auto choice = Common::find_if(options.begin(), options.end(),
+		                                    [key](const ConversationOption *option) { return option->label == key; });
+		if (choice == options.end())
+			return nullptr;
+		_verifyDialogueChoices.pop_back();
+		const int index = choice - options.begin();
+		first = MIN(index, last);
+		Common::Event click;
+		click.type = Common::EVENT_LBUTTONDOWN;
+		click.mouse = Common::Point(origin.x + 14, origin.y + 5 + (index - first) * rowHeight);
+		_system.getEventManager()->pushEvent(click);
+	}
 	bool redraw = true;
 	while (!Engine::shouldQuit()) {
 		if (redraw) {
@@ -836,6 +900,91 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 	return nullptr;
 }
 
+GogRuntime::Result GogRuntime::runRoomScript(int16 group, int16 room, int16 key) {
+	if (_depth >= 64)
+		return Result::kInvalid;
+	const Room *source = findRoom(_rooms, group, room);
+	const Node *script = source ? findNode(*source, key) : nullptr;
+	if (!script)
+		return Result::kInvalid;
+	++_depth;
+	const Result result = dispatchRules(*script);
+	--_depth;
+	return result;
+}
+
+GogRuntime::Result GogRuntime::playTravelSegments(const Room &room, int index, int16 cue) {
+	const MovieSegment &first = room.movieSegments[index];
+	const MovieSegment &loop = room.movieSegments[index + 1];
+	const MovieSegment &last = room.movieSegments[index + 2];
+	if ((first.key < 1000) != (loop.key < 1000) || (first.key < 1000) != (last.key < 1000) ||
+	    first.lastFrame >= loop.firstFrame ||
+	    loop.lastFrame >= last.firstFrame)
+		return Result::kInvalid;
+	const Result speech = startSpeech(cue);
+	if (speech != Result::kContinue)
+		return speech;
+	MoviePlayback playback;
+	Result result = playMovieRange(room, first, loop, playback);
+	while (result == Result::kContinue && !playback.skipped && cue && _system.getMixer()->isSoundHandleActive(_speechSound))
+		result = playMovieRange(room, loop, loop, playback);
+	if (result == Result::kContinue && !playback.skipped)
+		result = playMovieRange(room, last, last, playback);
+	if (playback.skipped && cue) {
+		_system.getMixer()->stopHandle(_speechSound);
+		refreshSpeechState();
+	}
+	if (result == Result::kContinue && !playback.skipped)
+		debug("Journeyman 3 conversation travel: %s, from segment %d through frame %u",
+		      room.archiveTag, first.key, last.lastFrame);
+	return result;
+}
+
+GogRuntime::Result GogRuntime::playConversationTravel() {
+	const Room &source = *_room;
+	const int departure = movieSegmentIndex(source, _conversation.departure);
+	if (departure < 0 || uint(departure + 2) >= source.movieSegments.size())
+		return Result::kInvalid;
+	const MovieSegment &origin = source.movieSegments[departure];
+	const MovieSegment &end = source.movieSegments[departure + 2];
+	const int16 roomKey = _conversation.room ? _conversation.room : end.end.room;
+	const int16 node = _conversation.room ? _conversation.node : end.end.node;
+	const Room *destination = findRoom(_rooms, source.group, roomKey);
+	if (!destination || !findNode(*destination, node))
+		return Result::kInvalid;
+	const int arrival = _conversation.room ? movieSegmentIndex(*destination, _conversation.arrival) : -1;
+	if (_conversation.room && (arrival < 0 || uint(arrival + 2) >= destination->movieSegments.size()))
+		return Result::kInvalid;
+	Result result = alignForMovie(origin);
+	if (result != Result::kContinue)
+		return result;
+	result = setAmbience(arrival < 0 ? 65 : 0, ambientFadeMillis(15));
+	if (result != Result::kContinue)
+		return result;
+	result = playTravelSegments(source, departure, _conversation.departureCue);
+	if (result != Result::kContinue)
+		return result;
+	_conversation.stop = true;
+	result = enter(destination->group, destination->key, node);
+	if (result != Result::kContinue)
+		return result;
+	if (arrival >= 0) {
+		const int16 cue = _conversation.arrivalCue;
+		const int16 count = _conversation.arrivalCueCount;
+		const int16 offset = count ? CLIP<int>(_state.flag(cue), 0, count - 1) : 0;
+		result = playTravelSegments(*destination, arrival, cue + offset);
+		if (result != Result::kContinue)
+			return result;
+		if (count)
+			_state.setFlag(cue, (offset + 1) % count);
+		segmentView(destination->movieSegments[arrival], true, _pitch, _yaw);
+	} else {
+		segmentView(end, true, _pitch, _yaw);
+	}
+	present();
+	return setAmbience(100, ambientFadeMillis(30));
+}
+
 GogRuntime::Result GogRuntime::playConversation(const Action &action) {
 	const int16 key = action.words[0];
 	const auto actor = Common::find_if(_room->conversations.begin(), _room->conversations.end(),
@@ -849,11 +998,14 @@ GogRuntime::Result GogRuntime::playConversation(const Action &action) {
 	if (view != Result::kContinue)
 		return view;
 
+	_conversation = ConversationState();
 	for (const ConversationRule &rule : actor->rules) {
 		if (rule.condition == -1) {
 			const Result result = _state.runActions(rule.actions, _unsupported, this);
 			if (result != Result::kContinue && result != Result::kReturn)
 				return result;
+			if (_conversation.stop)
+				return Result::kContinue;
 			continue;
 		}
 		bool enabled;
@@ -863,21 +1015,24 @@ GogRuntime::Result GogRuntime::playConversation(const Action &action) {
 		if (!enabled || (Common::find(rule.items.begin(), rule.items.end(), item) == rule.items.end() &&
 		                 Common::find(rule.items.begin(), rule.items.end(), 99) == rule.items.end()))
 			continue;
-		if (rule.firstClip < 0 || rule.firstClip >= 2048)
+		const int16 firstClip = rule.firstClip ? rule.firstClip : _conversation.firstClip;
+		const int16 repeatClip = rule.repeatClip ? rule.repeatClip : _conversation.repeatClip;
+		if (firstClip < 0 || firstClip >= 2048)
 			return Result::kInvalid;
-		const int16 previous = _state.flag(rule.firstClip);
-		const bool rememberItem = rule.firstClip && rule.items.size() > 1 && rule.revisitClip > 0;
+		const int16 previous = _state.flag(firstClip);
+		const bool rememberItem = firstClip && rule.items.size() > 1 && rule.revisitClip > 0;
 		if (rememberItem && previous && previous != item + 1)
 			return playConversationClip(*actor, rule.revisitClip);
-		const int16 opening = previous ? rule.repeatClip : rule.firstClip;
+		const int16 opening = previous ? repeatClip : firstClip;
 		Result result = playConversationClip(*actor, opening);
 		if (result == Result::kContinue && rememberItem && !previous)
-			_state.setFlag(rule.firstClip, item + 1);
+			_state.setFlag(firstClip, item + 1);
 		if (result == Result::kContinue)
 			result = _state.runActions(rule.actions, _unsupported, this);
-		while (result == Result::kContinue && !rule.menus.empty()) {
+		const Room *conversationRoom = _room;
+		while (result == Result::kContinue && !rule.menus.empty() && !_conversation.stop && _room == conversationRoom) {
 			Common::Array<const ConversationOption *> options;
-			collectConversationOptions(rule, rule.menus.front().key, 0, options);
+			collectConversationOptions(rule, _conversation.menu, 0, options);
 			present();
 			const ConversationOption *option = chooseConversationOption(*actor, options);
 			if (!option)
@@ -1918,7 +2073,7 @@ PanoramaProjection GogRuntime::panoramaProjection(double fov) const {
 		roll = cos(direction) * offset;
 	}
 	return PanoramaProjection(_panorama.w, _panorama.h, _panoramaView.w, _panoramaView.h,
-	                          pitch, _yaw, fov, roll);
+	                          pitch, _yaw, fov, roll, -_panoramaPitch, _panoramaYaw + 90);
 }
 
 void GogRuntime::updateLightning() {
@@ -2318,6 +2473,56 @@ Common::Error GogRuntime::verifyWalkStops() {
 	return Common::kNoError;
 }
 
+Common::Error GogRuntime::verifyAtlantisFerry() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	if (!loadInterfacePanels() || enter(21, 2, 9) != Result::kContinue || collectItem(0, false) != Result::kContinue ||
+	    verifyWalkStep(43, 7, 9, false) != Result::kContinue || verifyWalkStep(69, 32, 7, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Atlantis dock, item 7 and return walk");
+
+	const Node &dock = *findNode(*_room, _node);
+	Common::Event click;
+	click.type = Common::EVENT_LBUTTONDOWN;
+	click.mouse = Common::Point(kInventoryPanel.left + 12, kInventoryPanel.top + 10);
+	if (handleInput(dock, click) != Result::kContinue || !_inventoryGrid.getPixels())
+		return Common::Error(Common::kReadingFailed, "Atlantis ferry inventory");
+	click.mouse = Common::Point(kInventoryGridLeft + 3 * kInventoryCellWidth / 2,
+	                            kViewportBottom - kInventoryCellHeight / 2);
+	if (handleInput(dock, click) != Result::kContinue || _state.flag(45) != 7)
+		return Common::Error(Common::kReadingFailed, "Atlantis ferry item selection");
+
+	if (verifyWalkStep(64, 45, 6, false) != Result::kContinue ||
+	    verifyWalkStep(64, 34, 5, false) != Result::kContinue ||
+	    verifyWalkStep(64, 39, 3, false) != Result::kContinue ||
+	    verifyWalkStep(69, 36, 2, true) != Result::kContinue ||
+	    verifyWalkStep(69, 40, 10, true) != Result::kContinue || _panoramaPitch != 20 ||
+	    verifyWalkStep(64, 41, 15, false) != Result::kContinue || _panoramaPitch != 0 ||
+	    verifyWalkStep(64, 14, 16, false) != Result::kContinue ||
+	    verifyWalkStep(64, 17, 18, false) != Result::kContinue ||
+	    verifyWalkStep(43, 3, 18, false) != Result::kContinue ||
+	    verifyWalkStep(64, 18, 19, false) != Result::kContinue ||
+	    verifyWalkStep(64, 19, 20, false) != Result::kContinue || _panoramaPitch != -5)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis ferry path, node %d", _node));
+
+	const Node &ferry = *findNode(*_room, _node);
+	const auto talk = Common::find_if(ferry.interactions.begin(), ferry.interactions.end(), [](const Interaction &entry) {
+		for (const Action &step : entry.actions)
+			if (step.code() == 96 && step.words[0] == 3)
+				return true;
+		return false;
+	});
+	_verifyDialogueChoices.push_back(457);
+	_verifyDialogueChoices.push_back(452);
+	if (talk == ferry.interactions.end() || !pointAtPanoramaRect(&talk->spatialWords[0], click.mouse) ||
+	    handleInput(ferry, click) != Result::kContinue || !_verifyDialogueChoices.empty() ||
+	    _room->group != 21 || _room->key != 7 || _node != 1 || !_state.flag(452) || !_state.flag(457) || _state.flag(14))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis ferry dialogue, room %d, node %d", _room->key, _node));
+	debug("Journeyman 3 Atlantis ferry check: item 7, options 452 and 457, reached 21/7/1");
+	return Common::kNoError;
+}
+
 GogRuntime::Result GogRuntime::verifyPanoramaPickup(const Node &panorama, const Interaction &hotspot) {
 	Common::Event event;
 	event.type = Common::EVENT_LBUTTONDOWN;
@@ -2563,8 +2768,8 @@ bool GogRuntime::pointAtPanoramaRect(const int16 *rect, Common::Point &point) {
 	const double u = fmod((rect[0] + rect[2]) / 2.0, _panorama.w);
 	const int top = rect[1] >= 1000 ? rect[1] - 1000 : rect[1];
 	const double v = (top + rect[3]) / 2.0;
-	const double pitch = (v / _panorama.h - 0.5) * 180;
-	const double yaw = fmod(u / _panorama.w * 360 + 270, 360);
+	double pitch, yaw;
+	panoramaProjection().aimAt(u, v, pitch, yaw);
 	if (alignView(pitch, yaw) != Result::kContinue)
 		return false;
 	ProjectionPoint target;
@@ -2607,7 +2812,7 @@ GogRuntime::Result GogRuntime::verifyWalkStep(uint opcode, int16 segment, int16 
 	const Node &node = *findNode(*_room, _node);
 	const Interaction *walk = nullptr;
 	for (const Interaction &interaction : node.interactions) {
-		if (interaction.spatialWords.size() >= 5 && interaction.spatialWords.back() >= 0 && !interaction.actions.empty() &&
+		if (interaction.spatialWords.size() >= 5 && !interaction.actions.empty() &&
 		    interaction.actions.front().code() == opcode && interaction.actions.front().words[0] == segment) {
 			walk = &interaction;
 			break;

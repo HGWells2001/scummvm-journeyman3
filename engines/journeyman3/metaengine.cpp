@@ -74,10 +74,12 @@ public:
 			return Common::Error(Common::kReadingFailed, "Legacy.exe script data");
 
 		const int mode = ConfMan.getInt("boot_param");
-		if (mode == 0 || (mode >= 3 && mode <= 6)) {
+		if (mode == 0 || (mode >= 3 && mode <= 7)) {
 			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan);
 			if (mode == 6)
 				return runtime.verifyWalkStops();
+			if (mode == 7)
+				return runtime.verifyAtlantisFerry();
 			return mode == 3 ? runtime.playLogoActions() : runtime.start(mode != 0, mode == 4);
 		}
 		if (mode == 2) {
