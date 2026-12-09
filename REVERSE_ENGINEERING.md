@@ -138,6 +138,12 @@ Lo script di 12/1/12 permette di acquisire l’identità 25 mentre il flag 146 �
 
 Il terzo slot punta al nodo 13/1/2, con inclinazione 0° e rotazione 310°. L’azione 15 chiama `0x4150f0` con gli intervalli di attesa in secondi, intensità in percentuale e durata su un clock a 30 Hz. `0x4042c9` aggiorna il lampo. Per intensità inferiori a 100, `0x403230` schiarisce il riquadro verso il bianco. Da 100 in poi, `0x4034c0` e `0x403730` attenuano la metà scura di ciascun canale e amplificano quella chiara. Lo script di arrivo usa `15(8,15,101,112,5,10)`. Nell’ambience, l’azione 119 imposta il suono 1060 con gli stessi dati per varianti dell’azione 122 e azimut fisso a zero. Il sottoscript 1002 legge i flag 149 e 150 per scegliere la camminata verso il nodo 1. I due hotspot in quel panorama acquisiscono le identità 29 e 30.
 
+Il bersaglio −229 del nodo 5 scrive il flag 151 e rimuove l’identità 29. Il segmento 1001 scrive 152 per aprire il percorso verso il nodo 8. L’azione 9 usa `0x411f60` per caricare le sovrapposizioni animate dai membri JPEG. Il bersaglio −230 del nodo 11 usa il segmento 1005 e imposta il flag 153.
+
+L’azione 139 prepara la prima traccia disabilitata del MOV successivo. Il dispatcher a `0x40b954` usa il flag della risorsa per impedire la ripetizione. La routine `0x40fd80` cerca nelle tracce disabilitate secondo l’ordine originale. Il decoder conserva il bit di abilitazione di `tkhd` e lo applica all’audio. La traccia opzionale di `SAanim.mov` ha indice audio 2, con inizio sul clock MOV a 70,467 secondi. Il segmento 1009 mantiene l’ultimo fotogramma fino alla fine della coda audio.
+
+L’azione 80 chiama `0x415cb0(1)`. In una scena panoramica, i 30 impulsi a 30 Hz portano l’inclinazione a 90° e il campo visivo da 90° a 179°. Il riquadro sfuma verso il nero nell’ultimo 30% della transizione. Dopo `TDNIS_07.mov` il nodo 2/1/101 imposta i flag 31–33 ai gruppi 21, 22 e 23.
+
 L’azione 14 imposta un’oscillazione sinusoidale della visuale a partire dai tre operandi. `0x404275` calcola la fase sul doppio dei tick di gioco e `0x411ad0` applica la fase, l’ampiezza e l’azimut a inclinazione e rollio. La proiezione con rollio è stata confrontata con la routine x86 su 22.680 combinazioni di coordinate e angoli, con tolleranza 0,002 pixel di origine.
 
 ## Spezzoni QuickTime e timer panoramico

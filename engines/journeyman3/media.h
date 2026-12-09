@@ -63,6 +63,7 @@ struct MoviePresentation {
 	uint segmentFrameRate = 0;
 	bool preserveScreen = false;
 	bool unpaced = false;
+	bool enableAlternateAudio = false;
 	const MovieWalk *walk = nullptr;
 	const Common::Functor0<void> *onTick = nullptr;
 };

@@ -21,6 +21,21 @@ namespace Journeyman3 {
 
 namespace {
 
+class GogMovieDecoder : public Video::QuickTimeDecoder {
+public:
+	void selectAudio(bool enableAlternate) {
+		for (uint i = 0; i < _audioTracks.size(); ++i) {
+			const bool originallyEnabled = _audioTracks[i]->getParent()->enabled;
+			auto *track = static_cast<Video::VideoDecoder::AudioTrack *>(getTrack(i));
+			track->setMute(!originallyEnabled && !enableAlternate);
+			if (!originallyEnabled && enableAlternate) {
+				debug("Journeyman 3 movie alternate audio: track %u", i);
+				enableAlternate = false;
+			}
+		}
+	}
+};
+
 bool testCinepakTrailer() {
 	// One synthetic 4x4 Cinepak strip, one grayscale codebook entry and a V1 vector.
 	const byte packet[] = {
@@ -184,9 +199,10 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 	Common::ScopedPtr<Common::SeekableReadStream> file(node.createReadStream());
 	if (!file || presentation.left >= system.getWidth() || presentation.top >= system.getHeight())
 		return invalidMedia(node);
-	Video::QuickTimeDecoder movie;
+	GogMovieDecoder movie;
 	if (!movie.loadStream(file.release()) || !movie.getFrameCount())
 		return invalidMedia(node);
+	movie.selectAudio(presentation.enableAlternateAudio);
 
 	playback = MoviePlayback();
 	const uint32 frameCount = movie.getFrameCount();

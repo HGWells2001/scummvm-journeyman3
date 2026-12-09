@@ -32,6 +32,7 @@
 - La leva in 12/1/28 riproduce la voce 1162. I tre spezzoni originali di `EDanim.mov` conducono a 12/1/30, dove si acquisisce l’identità 24 tramite il pannello. Il motore avvia anche la traccia ambientale intermittente 1044 a partire dalla tabella originale.
 - A El Dorado si possono acquisire e tenere insieme le identità 24 e 25. I bersagli originali usano e rimuovono le identità in sequenza. Il percorso arriva al secondo rientro e al resoconto di Arthur con `Art3.mov`.
 - Il terzo slot porta a Shangri-La. Il motore esegue i lampi e i suoni ambientali configurati dagli script. Si possono acquisire le identità 29 e 30 dopo la prima camminata.
+- A Shangri-La entrambi i travestimenti aprono i passaggi degli script. Il terzo rientro riproduce la traccia opzionale del filmato, il resoconto di Arthur e il filmato narrativo 7. Lo script in 2/1/101 rende disponibili i tre viaggi successivi.
 - Il lettore esegue le 15 regole originali di sosta condizionale ai confini dei segmenti. Il collaudo con mouse premuto verifica la sosta a 22/4/33 senza oggetto selezionato e la prosecuzione fino a 22/4/32 con un oggetto escluso dalla regola.
 - Restano da integrare lo scorrimento ai bordi durante il trascinamento e i bersagli che accettano una lista di identità.
 - Zero percorsi di gioco completi verificati. Gli stati dinamici dei pannelli, la navigazione tra nodi, gran parte degli opcode, la progressione e i salvataggi restano da implementare.

@@ -1,0 +1,33 @@
+diff --git a/common/formats/quicktime.cpp b/common/formats/quicktime.cpp
+index 57f860e8..654f0d3a 100644
+--- a/common/formats/quicktime.cpp
++++ b/common/formats/quicktime.cpp
+@@ -450,7 +450,7 @@ int QuickTimeParser::readTKHD(Atom atom) {
+ 	byte version = _fd->readByte();
+ 
+ 	_fd->readByte(); _fd->readByte();
+-	_fd->readByte(); // flags
++	track->enabled = (_fd->readByte() & 1) != 0;
+ 	//
+ 	//MOV_TRACK_ENABLED 0x0001
+ 	//MOV_TRACK_IN_MOVIE 0x0002
+@@ -1324,6 +1324,7 @@ QuickTimeParser::Track::Track() {
+ 	frameCount = 0;
+ 	duration = 0;
+ 	mediaDuration = 0;
++	enabled = true;
+ 	nlvlFrom = -1;
+ 	nlvlTo = -1;
+ 	graphicsMode = GraphicsMode::COPY;
+diff --git a/common/formats/quicktime.h b/common/formats/quicktime.h
+index f5daa2ae..5df88011 100644
+--- a/common/formats/quicktime.h
++++ b/common/formats/quicktime.h
+@@ -325,6 +325,7 @@ public:
+ 		uint32 frameCount;    // from stts
+ 		uint32 duration;      // movie time
+ 		uint32 mediaDuration; // media time
++		bool enabled;         // Track-header enabled bit
+ 		Rational scaleFactorX;
+ 		Rational scaleFactorY;
+ 

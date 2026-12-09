@@ -1,6 +1,6 @@
 # Attività in ordine di dipendenza
 
-Il percorso raggiunge Shangri-La e acquisisce le identità 29 e 30. Proseguire verso 13/1/5 e 13/1/11 per i due bersagli. Le soste condizionali della routine `0x4095b0` sono operative e l’azione 69 attende una prova in un ambiente che la usa. Restano da verificare l’uso dei bersagli con lista di identità e la variante dell’azione 109 che richiede un bersaglio. Restano da integrare l’effetto visivo della partenza e le altre opzioni del menu.
+Il terzo rientro raggiunge 2/1/101. Proseguire con il primo slot verso 21/3/7. Le soste condizionali della routine `0x4095b0` sono operative e l’azione 69 attende una prova in un ambiente che la usa. Restano da verificare l’uso dei bersagli con lista di identità e la variante dell’azione 109 che richiede un bersaglio. Restano da integrare l’effetto visivo della partenza dal pannello temporale e le altre opzioni del menu.
 
 1. A partire dai 25 flussi verificati, mappare il dispatch delle azioni e i servizi del runtime richiesti dai comandi. Verificare il secondo campo della condizione 27 oltre allo stato già collegato al canale della voce. Dimostrare ciascun comportamento con test sintetici e confronto con l’originale.
 2. Tracciare i riferimenti da record di nodo a transizioni e dati multimediali. Stabilire come il lettore originale accede a `TDwalk.mov`. Verificare su esemplari CD, DVD e altre lingue prima di dichiarare supporto.

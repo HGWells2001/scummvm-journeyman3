@@ -106,7 +106,7 @@ if (!$media.Contains($mediaReport) -or $media.Contains('Unknown Cinepak chunk ID
 $media"
 }
 Write-Output $mediaReport
-$startup = Invoke-ScummVM -TimeoutMs 1020000 -Arguments @(
+$startup = Invoke-ScummVM -TimeoutMs 1300000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value
 )
@@ -231,7 +231,20 @@ foreach ($report in @(
     'Journeyman 3 time jump: slot 2, scene 13/1/2, pitch 0.0, yaw 310.0',
     'Journeyman 3 lightning check: authored highlight flash at 13/1/2',
     'Journeyman 3 action 64: SAwalk.mov, segment 2, range 26-50, 25/25 frames, skipped=0',
-    'Journeyman 3 Shangri-La arrival check: selected slot 2, acquired identities 29 and 30, scene 13/1/1'
+    'Journeyman 3 Shangri-La arrival check: selected slot 2, acquired identities 29 and 30, scene 13/1/1',
+    'Journeyman 3 action 89: SAanim.mov, segment 1001, range 0-95, 96/96 frames, skipped=0',
+    'Journeyman 3 action 64: SAanim.mov, segment 1002, range 96-266, 171/171 frames, skipped=0',
+    'Journeyman 3 action 89: SAanim.mov, segment 1005, range 509-576, 68/68 frames, skipped=0',
+    'Journeyman 3 action 64: SAanim.mov, segment 1006, range 577-641, 65/65 frames, skipped=0',
+    'Journeyman 3 Shangri-La passages check: identities 29 and 30 used, scene 13/1/15',
+    'Journeyman 3 action 90: SAanim.mov, segment 1008, range 695-805, 111/111 frames, skipped=0',
+    'Journeyman 3 movie alternate audio: track 2',
+    'Journeyman 3 action 90: SAanim.mov, segment 1009, range 806-1414, 534/534 frames, skipped=0',
+    'Journeyman 3 speech: cue 1095, directory D_sounds, clip ANS05.aif',
+    'Journeyman 3 Arthur video: Art4.mov, 352/352 frames, skipped=0',
+    'Journeyman 3 time departure: effect 1055, panoramic transition',
+    'Journeyman 3 NIS 7: TDNIS_07.mov, 7399/7399 frames',
+    'Journeyman 3 third return check: scene 2/1/101, Arthur debrief and NIS 7 completed, return count 3'
 )) {
     if (!$startup.Contains($report)) {
         throw "ScummVM did not complete the scripted route after the first time jump. Log directory: $scratch`n$startup"

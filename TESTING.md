@@ -40,7 +40,7 @@ La prova isolata delle soste condizionali confronta 228 casi della routine origi
 
 ### Build ScummVM su Windows
 
-Checkout ScummVM `93e4d4f1c214a08fc50dc4847b918e7e63d531c1`. Copiare `engines/journeyman3` nella directory `engines` del checkout di prova e applicare `patches/scummvm-cinepak-trailer.patch` dalla radice del checkout ScummVM con `git apply` e il percorso assoluto della patch. Da MSYS2 in modalità MINGW64, in una directory di build accanto a `scummvm`:
+Checkout ScummVM `93e4d4f1c214a08fc50dc4847b918e7e63d531c1`. Copiare `engines/journeyman3` nella directory `engines` del checkout di prova e applicare `patches/scummvm-cinepak-trailer.patch` e `patches/scummvm-quicktime-track-enabled.patch` dalla radice del checkout ScummVM con `git apply` e i percorsi assoluti. Da MSYS2 in modalità MINGW64, in una directory di build accanto a `scummvm`:
 
 ```bash
 CXX=g++ ../scummvm/configure --host=x86_64-w64-mingw32 --disable-all-engines \
@@ -72,6 +72,8 @@ La verifica della seconda identità preme la leva in 12/1/28, attende la voce 11
 La prova acquisisce poi l’identità 25 a 12/1/12 mentre la 24 resta disponibile. Trascina la 24 e poi la 25 sui rispettivi bersagli. Dopo il primo trascinamento rimane equipaggiata la 25. Dopo il secondo il pannello si svuota. Il secondo rientro riproduce i segmenti 1006, 1009 e 1010 di `EDanim.mov`, quindi le voci 1096, 1093 e 1094 e i 194 fotogrammi di `Art3.mov`. Lo slot 1 deve risultare disabilitato e il contatore dei rientri deve valere 2.
 
 Il collaudo di Shangri-La verifica che i primi due slot risultino disabilitati. Seleziona il terzo, osserva un lampo con l’intensità prescritta in 13/1/2, richiede tutti i 25 fotogrammi del percorso scelto dai flag e acquisisce le identità 29 e 30 in 13/1/1.
+
+Il percorso usa i due travestimenti sui bersagli in 13/1/5 e 13/1/11 e prosegue fino al nodo 15. Il terzo rientro verifica i 111 e i 534 fotogrammi disponibili dei segmenti 1008–1009 di `SAanim.mov`, la coda audio, l’attivazione della traccia opzionale e il resoconto di Arthur con la voce 1095 e i 352 fotogrammi di `Art4.mov`. La partenza panoramica porta al filmato 7. Il collaudo accelera la decodifica dei suoi 7.399 fotogrammi e verifica che lo script abiliti le tre destinazioni successive in 2/1/101.
 
 Il controllo mirato `--boot-param=6` parte dalla scena originale 22/4/35 e invia un clic che resta premuto per la sequenza 54–56. In Debug e Release, senza oggetto selezionato, la regola ferma la camminata a 22/4/33 dopo 39 dei 57 fotogrammi. Impostando l’oggetto 1 come dato di prova, l’interazione presenta tutti i 57 fotogrammi e raggiunge 22/4/32.
 

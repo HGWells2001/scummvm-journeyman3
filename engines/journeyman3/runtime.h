@@ -96,6 +96,8 @@ private:
 	Result selectTimeDestination();
 	Result jumpToTimeZone(int16 slot);
 	Result playTimeArrival();
+	Result playTimeDeparture();
+	Result playTimeTransition(bool arrival);
 	Result playLogo(const Action &action);
 	Result playNarrative(const Action &action);
 	Result playMovieSegment(const Action &action);
@@ -132,6 +134,8 @@ private:
 	Result verifyElDoradoDisguises();
 	Result verifySecondReturn();
 	Result verifyShangriLaArrival();
+	Result verifyShangriLaPassages();
+	Result verifyThirdReturn();
 	bool pointAtHotspot(const Interaction &interaction, Common::Point &point);
 	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
 	const Interaction *hitTest(const Node &node, int16 disguise = -1);
@@ -139,10 +143,10 @@ private:
 	void trackInput(const Common::Event &event);
 	bool waitForInputOrTime(uint32 millis, bool waitForMouseRelease);
 	bool hasViewport() const;
-	void present();
+	void present(int black = 0);
 	void drawInterfacePanels();
 	void updateLightning();
-	void presentPanorama(double fov = 90, int white = 0);
+	void presentPanorama(double fov = 90, int white = 0, int black = 0);
 	PanoramaProjection panoramaProjection(double fov = 90) const;
 	bool loadInterfacePanels();
 
