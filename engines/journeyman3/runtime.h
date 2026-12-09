@@ -51,9 +51,16 @@ private:
 		int16 x, y, brightness;
 	};
 
+	struct Lightning {
+		int16 minDelay, maxDelay;
+		int16 minStrength, maxStrength;
+		int16 minDuration, maxDuration;
+	};
+
 	struct AmbientCue {
 		int16 key;
 		int16 volume;
+		bool spatial;
 	};
 
 	struct AmbientTrack {
@@ -117,12 +124,14 @@ private:
 	Result verifyFirstDisguiseUse();
 	Result verifyCircularWalk();
 	Result verifyFirstReturn();
+	Result verifyTimePanelSelection(int chosenSlot);
 	Result verifyNextTimeDestination();
 	Result verifySecondIdentity();
 	Result verifyIdentityCapture(int16 identity, int16 guard);
 	Result verifyDisguiseDrop(int16 identity);
 	Result verifyElDoradoDisguises();
 	Result verifySecondReturn();
+	Result verifyShangriLaArrival();
 	bool pointAtHotspot(const Interaction &interaction, Common::Point &point);
 	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
 	const Interaction *hitTest(const Node &node, int16 disguise = -1);
@@ -132,6 +141,7 @@ private:
 	bool hasViewport() const;
 	void present();
 	void drawInterfacePanels();
+	void updateLightning();
 	void presentPanorama(double fov = 90, int white = 0);
 	PanoramaProjection panoramaProjection(double fov = 90) const;
 	bool loadInterfacePanels();
@@ -160,6 +170,12 @@ private:
 	Common::Array<int16> _movieFallbackNodes;
 	Common::Array<Overlay> _overlays;
 	Common::Array<LightCue> _lightCues;
+	Lightning _lightning{};
+	uint32 _lightningNextTick = 0;
+	uint32 _lightningLastTick = uint32(-1);
+	int _lightningDuration = 0;
+	int _lightningStrength = 0;
+	bool _lightningFlicker = false;
 	double _pitch = 0;
 	double _yaw = 90;
 	uint32 _panoramaStart = 0;
@@ -177,7 +193,7 @@ private:
 	Graphics::ManagedSurface _timeDestinations;
 	Common::Array<AmbientCue> _ambientPlan;
 	AmbientTrack _ambientTracks[2];
-	AmbientCue _ambientStingerPlan{0, 0};
+	AmbientCue _ambientStingerPlan{};
 	const SoundResource *_stinger = nullptr;
 	Audio::SoundHandle _stingerSound;
 	uint32 _stingerStart = 0;
@@ -185,6 +201,7 @@ private:
 	int _stingerVolume = 0;
 	int _stingerLastVariant = -1;
 	int _stingerYaw = 0;
+	bool _stingerSpatial = false;
 	Common::Point _mouse;
 	Audio::SoundHandle _effectSound;
 	Audio::SoundHandle _speechSound;

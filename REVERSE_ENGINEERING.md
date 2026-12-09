@@ -134,6 +134,10 @@ L’azione 122 configura un suono intermittente. `0x40b760` chiama `0x40c090` pe
 
 Lo script di 12/1/12 permette di acquisire l’identità 25 mentre il flag 146 è attivo. Il bersaglio −224 in 12/1/26 rimuove l’identità 24 e attiva il flag 144. Segue il segmento 1004 verso 12/1/126, dove il bersaglio −225 rimuove l’identità 25 e avvia il segmento 1005. Lo script di rientro in 12/1/326 usa i segmenti 1009 e 1010. Il segmento 1010 richiede 511 fotogrammi video e una coda audio. Il rientro disabilita lo slot con il flag 32, incrementa il flag 118 a 2 e sblocca il secondo resoconto in 2/1/100 dopo la voce 1096.
 
+## Arrivo a Shangri-La
+
+Il terzo slot punta al nodo 13/1/2, con inclinazione 0° e rotazione 310°. L’azione 15 chiama `0x4150f0` con gli intervalli di attesa in secondi, intensità in percentuale e durata su un clock a 30 Hz. `0x4042c9` aggiorna il lampo. Per intensità inferiori a 100, `0x403230` schiarisce il riquadro verso il bianco. Da 100 in poi, `0x4034c0` e `0x403730` attenuano la metà scura di ciascun canale e amplificano quella chiara. Lo script di arrivo usa `15(8,15,101,112,5,10)`. Nell’ambience, l’azione 119 imposta il suono 1060 con gli stessi dati per varianti dell’azione 122 e azimut fisso a zero. Il sottoscript 1002 legge i flag 149 e 150 per scegliere la camminata verso il nodo 1. I due hotspot in quel panorama acquisiscono le identità 29 e 30.
+
 L’azione 14 imposta un’oscillazione sinusoidale della visuale a partire dai tre operandi. `0x404275` calcola la fase sul doppio dei tick di gioco e `0x411ad0` applica la fase, l’ampiezza e l’azimut a inclinazione e rollio. La proiezione con rollio è stata confrontata con la routine x86 su 22.680 combinazioni di coordinate e angoli, con tolleranza 0,002 pixel di origine.
 
 ## Spezzoni QuickTime e timer panoramico

@@ -71,6 +71,23 @@ void blendWhite565(Graphics::ManagedSurface &surface, int percent) {
 	}
 }
 
+void boostHighlights565(Graphics::ManagedSurface &surface, int percent) {
+	uint16 red[32], green[64], blue[32];
+	for (int i = 0; i < 32; ++i) {
+		blue[i] = i < 16 ? i * 100 / percent : MIN(i * percent / 100, 31);
+		red[i] = blue[i] << 11;
+	}
+	for (int i = 0; i < 64; ++i)
+		green[i] = (i < 32 ? i * 100 / percent : MIN(i * percent / 100, 63)) << 5;
+	for (int y = 0; y < surface.h; ++y) {
+		uint16 *row = static_cast<uint16 *>(surface.getBasePtr(0, y));
+		for (int x = 0; x < surface.w; ++x) {
+			const uint16 pixel = row[x];
+			row[x] = red[pixel >> 11] | green[(pixel >> 5) & 63] | blue[pixel & 31];
+		}
+	}
+}
+
 bool loadGraphBitmap(ImageArchive &archive, Common::SeekableReadStream &file, uint member,
                      const Graphics::PixelFormat &format, Graphics::ManagedSurface &image) {
 	Common::ScopedPtr<Common::SeekableReadStream> stream(archive.openMember(file, member));
@@ -150,6 +167,9 @@ GogRuntime::Result GogRuntime::enter(int16 group, int16 room, int16 node) {
 	_node = node;
 	_overlays.clear();
 	_lightCues.clear();
+	_lightning = {};
+	_lightningStrength = 0;
+	_lightningFlicker = false;
 	_state.setFlag(22, 100);
 	_state.setFlag(23, 1);
 	_state.setFlag(40, 0);
@@ -190,6 +210,17 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		_swayPeriod = c ? c * 15 / 100 : 86;
 		_swayStart = _system.getMillis();
 		return Result::kContinue;
+	case 15: {
+		if (action.arity() != 6 || a <= 0 || b < a || c <= 0 || action.words[3] < c ||
+		    action.words[4] <= 0 || action.words[5] < action.words[4])
+			return Result::kInvalid;
+		_lightning = Lightning{a, b, c, action.words[3], action.words[4], action.words[5]};
+		const uint32 tick = uint64(_system.getMillis() - _timeOrigin) * 30 / 1000;
+		if (_lightningNextTick > tick + b * 30)
+			_lightningNextTick = tick + randomInclusive(a * 30, b * 30);
+		_lightningDuration = randomInclusive(_lightning.minDuration, _lightning.maxDuration);
+		return Result::kContinue;
+	}
 	case 16:
 	case 17:
 		if (action.arity())
@@ -322,12 +353,13 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 	case 115:
 		if (!_selectingAmbience || action.arity() != 2 || b < 0 || b > 100 || _ambientPlan.size() >= 2)
 			return Result::kUnsupported;
-		_ambientPlan.push_back(AmbientCue{a, b ? b : int16(1)});
+		_ambientPlan.push_back(AmbientCue{a, b ? b : int16(1), false});
 		return Result::kContinue;
+	case 119:
 	case 122:
 		if (!_selectingAmbience || action.arity() != 2 || b < 0 || b > 100)
 			return Result::kUnsupported;
-		_ambientStingerPlan = AmbientCue{a, b};
+		_ambientStingerPlan = AmbientCue{a, b, code == 122};
 		return Result::kContinue;
 	case 129:
 	case 126:
@@ -968,7 +1000,7 @@ GogRuntime::Result GogRuntime::setAmbience(int level, uint32 duration) {
 	if (!_room || _selectingAmbience)
 		return Result::kInvalid;
 	_ambientPlan.clear();
-	_ambientStingerPlan = AmbientCue{0, 0};
+	_ambientStingerPlan = AmbientCue{};
 	_selectingAmbience = true;
 	Result result = selectAmbience(_node);
 	if (result == Result::kContinue && _ambientPlan.empty() && _node != -999)
@@ -983,6 +1015,7 @@ GogRuntime::Result GogRuntime::setAmbience(int level, uint32 duration) {
 	Audio::Mixer *mixer = _system.getMixer();
 	updateAmbience();
 	_stingerVolume = Audio::Mixer::kMaxChannelVolume * level * _ambientStingerPlan.volume / 10000;
+	_stingerSpatial = _ambientStingerPlan.spatial;
 	if (stinger != _stinger || !_stingerVolume) {
 		mixer->stopHandle(_stingerSound);
 		_stinger = _stingerVolume ? stinger : nullptr;
@@ -993,7 +1026,7 @@ GogRuntime::Result GogRuntime::setAmbience(int level, uint32 duration) {
 	}
 	for (uint index = 0; index < ARRAYSIZE(_ambientTracks); ++index) {
 		AmbientTrack &track = _ambientTracks[index];
-		const AmbientCue cue = index < _ambientPlan.size() ? _ambientPlan[index] : AmbientCue{0, 0};
+		const AmbientCue cue = index < _ambientPlan.size() ? _ambientPlan[index] : AmbientCue{};
 		const int target = Audio::Mixer::kMaxChannelVolume * level * cue.volume / 10000;
 		if (cue.key != track.key && target) {
 			Common::String soundName = soundFilename(cue.key);
@@ -1056,7 +1089,7 @@ void GogRuntime::updateStinger(uint32 now) {
 		return;
 	Audio::Mixer *mixer = _system.getMixer();
 	if (mixer->isSoundHandleActive(_stingerSound)) {
-		mixer->setChannelBalance(_stingerSound, int(127 * sin((_stingerYaw - _yaw) * kRadians)));
+		mixer->setChannelBalance(_stingerSound, _stingerSpatial ? int(127 * sin((_stingerYaw - _yaw) * kRadians)) : 0);
 		return;
 	}
 	if (!_stingerDelay) {
@@ -1092,9 +1125,10 @@ void GogRuntime::updateStinger(uint32 now) {
 	}
 	Audio::AudioStream *clip = new Audio::SubSeekableAudioStream(seekable, start, MIN(end, seekable->getLength()));
 	sound.release();
-	_stingerYaw = randomInclusive(0, 359);
-	mixer->playStream(Audio::Mixer::kSFXSoundType, &_stingerSound, clip, -1, _stingerVolume,
-	                  int(127 * sin((_stingerYaw - _yaw) * kRadians)));
+	if (_stingerSpatial)
+		_stingerYaw = randomInclusive(0, 359);
+	const int balance = _stingerSpatial ? int(127 * sin((_stingerYaw - _yaw) * kRadians)) : 0;
+	mixer->playStream(Audio::Mixer::kSFXSoundType, &_stingerSound, clip, -1, _stingerVolume, balance);
 	_state.setFlag(_stinger->key, 1);
 	debug("Journeyman 3 ambient stinger: cue %d, variant %d", _stinger->key, variant);
 }
@@ -1423,6 +1457,26 @@ PanoramaProjection GogRuntime::panoramaProjection(double fov) const {
 	                          pitch, _yaw, fov, roll);
 }
 
+void GogRuntime::updateLightning() {
+	if (!_lightning.minDelay)
+		return;
+	const uint32 tick = uint64(_system.getMillis() - _timeOrigin) * 30 / 1000;
+	if (tick < _lightningNextTick || tick == _lightningLastTick)
+		return;
+	_lightningLastTick = tick;
+	if (_lightningStrength < 100) {
+		_lightningStrength = randomInclusive(_lightning.minStrength, _lightning.maxStrength);
+		_lightningDuration = randomInclusive(_lightning.minDuration, _lightning.maxDuration);
+		_lightningFlicker = _lightningDuration > 2 || randomInclusive(0, 10) > 4;
+	} else if (_lightningFlicker) {
+		_lightningStrength = randomInclusive(_lightning.minStrength, _lightning.maxStrength);
+	}
+	if (tick >= _lightningNextTick + _lightningDuration) {
+		_lightningNextTick = tick + randomInclusive(_lightning.minDelay * 30, _lightning.maxDelay * 30);
+		_lightningStrength = 0;
+	}
+}
+
 void GogRuntime::presentPanorama(double fov, int white) {
 	Graphics::ManagedSurface source;
 	source.copyFrom(_panorama);
@@ -1459,8 +1513,13 @@ void GogRuntime::presentPanorama(double fov, int white) {
 		}
 	}
 	projection.render(source, _panoramaView, brightness);
+	updateLightning();
+	if (_lightningStrength > 0 && _lightningStrength < 100)
+		blendWhite565(_panoramaView, _lightningStrength);
 	if (white)
 		blendWhite565(_panoramaView, white);
+	if (_lightningStrength >= 100)
+		boostHighlights565(_panoramaView, _lightningStrength);
 	_system.copyRectToScreen(_panoramaView.getPixels(), _panoramaView.pitch, 0, kViewportTop,
 	                         _panoramaView.w, _panoramaView.h);
 	drawInterfacePanels();
@@ -2170,10 +2229,12 @@ GogRuntime::Result GogRuntime::verifyFirstReturn() {
 	return Result::kContinue;
 }
 
-GogRuntime::Result GogRuntime::verifyNextTimeDestination() {
+GogRuntime::Result GogRuntime::verifyTimePanelSelection(int chosenSlot) {
 	const Node &current = *findNode(*_room, _node);
+	const Room *room = _room;
+	const int16 node = _node;
 	const Common::Point panel(kTimePanel.left + 12, kTimePanel.top + 10);
-	for (int slot = 0; slot < 2; ++slot) {
+	for (int slot = 0; slot <= chosenSlot; ++slot) {
 		Common::Event press;
 		press.type = Common::EVENT_LBUTTONDOWN;
 		press.mouse = panel;
@@ -2188,10 +2249,15 @@ GogRuntime::Result GogRuntime::verifyNextTimeDestination() {
 			return Result::kInvalid;
 		release.mouse = press.mouse;
 		trackInput(release);
-		if (!slot && (_room->group != 2 || _node != 100))
+		if (slot < chosenSlot && (_room != room || _node != node))
 			return Result::kInvalid;
 	}
-	if (_room->group != 12 || _room->key != 1 || _node != 28 || _pitch != 0 || _yaw != 0 ||
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::verifyNextTimeDestination() {
+	if (verifyTimePanelSelection(1) != Result::kContinue ||
+	    _room->group != 12 || _room->key != 1 || _node != 28 || _pitch != 0 || _yaw != 0 ||
 	    tickPanorama(*findNode(*_room, _node), 12) != Result::kContinue || !_state.flag(1158) ||
 	    waitForCondition(27) != Result::kContinue)
 		return Result::kInvalid;
@@ -2319,6 +2385,30 @@ GogRuntime::Result GogRuntime::verifySecondReturn() {
 	return Result::kContinue;
 }
 
+GogRuntime::Result GogRuntime::verifyShangriLaArrival() {
+	if (verifyTimePanelSelection(2) != Result::kContinue ||
+	    _room->group != 13 || _room->key != 1 || _node != 2 || _pitch != 0 || _yaw != 310 ||
+	    _lightning.minDelay != 8 || _lightning.maxDelay != 15 || _lightning.minStrength != 101 ||
+	    _lightning.maxStrength != 112)
+		return Result::kInvalid;
+	const uint32 start = _system.getMillis();
+	while (!_lightningStrength && _system.getMillis() - start < 15500 && !Engine::shouldQuit()) {
+		present();
+		_system.delayMillis(1000 / 30);
+	}
+	if (Engine::shouldQuit())
+		return Result::kHalt;
+	if (_lightningStrength < _lightning.minStrength || _lightningStrength > _lightning.maxStrength)
+		return Result::kInvalid;
+	debug("Journeyman 3 lightning check: authored highlight flash at 13/1/2");
+	if (verifyWalkStep(86, 1002, 1, false) != Result::kContinue ||
+	    verifyIdentityCapture(29, 150) != Result::kContinue ||
+	    verifyIdentityCapture(30, 149) != Result::kContinue || !_state.flag(81) || _identities.size() != 2)
+		return Result::kInvalid;
+	debug("Journeyman 3 Shangri-La arrival check: selected slot 2, acquired identities 29 and 30, scene 13/1/1");
+	return Result::kContinue;
+}
+
 Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 	_unpacedNarrative = unpacedNarrative;
 	initGameScreen();
@@ -2438,6 +2528,9 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 				if (verifySecondReturn() != Result::kContinue)
 					return Common::Error(Common::kReadingFailed, Common::String::format(
 					    "Second return at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
+				if (verifyShangriLaArrival() != Result::kContinue)
+					return Common::Error(Common::kReadingFailed, Common::String::format(
+					    "Shangri-La arrival at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
 			}
 			return Common::kNoError;
 		}
