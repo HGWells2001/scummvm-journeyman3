@@ -78,6 +78,9 @@ private:
 	Result executeHostAction(const Action &action, ScriptState &state) override;
 	Result loadImage(const Action &action);
 	Result collectItem(int16 item, bool showPickup);
+	Result openInventoryGrid();
+	Result selectInventoryItem();
+	void drawInventory();
 	const SoundResource *findSound(int16 key) const;
 	Common::String soundFilename(int16 key) const;
 	Audio::RewindableAudioStream *openSound(const Common::FSNode &directory, int16 key, bool lowerCase) const;
@@ -121,6 +124,7 @@ private:
 	Result tickPanorama(const Node &node, uint32 second);
 	Result handleInput(const Node &node, const Common::Event &event);
 	Result verifyPanoramaPickup(const Node &node, const Interaction &hotspot);
+	Result verifyInventorySelection();
 	Result verifyFirstTimeJump(const Node &departure);
 	Result verifyArthurConversation();
 	Result verifyFirstIdentity();
@@ -194,6 +198,10 @@ private:
 	Graphics::ManagedSurface _panoramaView;
 	Graphics::ManagedSurface _topPanel;
 	Graphics::ManagedSurface _bottomPanel;
+	Graphics::ManagedSurface _inventoryGrid;
+	Graphics::ManagedSurface _inventoryPreview;
+	int16 _inventoryPreviewItem = 0;
+	Common::Array<int16> _inventoryChoices;
 	Graphics::ManagedSurface _identityPortrait;
 	Graphics::ManagedSurface _identityGrid;
 	Graphics::ManagedSurface _timeBanner;

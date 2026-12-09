@@ -93,6 +93,8 @@ struct TimePosition {
 struct Room {
 	int16 group;
 	int16 key;
+	int16 firstInventoryItem;
+	int16 lastInventoryItem;
 	char archiveTag[3];
 	Common::String dialogueDirectory;
 	Common::Array<Node> nodes;

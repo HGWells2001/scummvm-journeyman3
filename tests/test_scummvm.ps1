@@ -163,6 +163,7 @@ foreach ($segment in @(
 }
 
 foreach ($report in @(
+    'Journeyman 3 inventory selection check: original item 20 selected and cleared',
     'Journeyman 3 time jump: slot 0, scene 11/1/9, pitch 0.0, yaw 270.0',
     'Journeyman 3 arrival check: scene 11/1/9, ambient cue 1024, sway and navigation hotspot',
     'Journeyman 3 action 68: AS, segments 9-10, range 400-476, 77/77 frames, scene 11/1/7',

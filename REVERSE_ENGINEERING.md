@@ -152,6 +152,10 @@ L’azione 59 di 21/3/8 passa due punti panoramici a `0x411d60`. La funzione pro
 
 Le azioni 117–118 configurano un loop ambientale con angolo e intensità del posizionamento stereo. Le 120–121 applicano gli stessi parametri ai suoni intermittenti. `0x417840` calcola la differenza di azimut rispetto alla vista e interpola le percentuali sinistra e destra della tabella a `0x456e28`. Il runtime carica i cinque record e usa i due fader del mixer. In 21/3/7 la traccia 1010 usa `117(1010,30,83)`, con intensità implicita 85 e arrivo orientato a 90°.
 
+## Selezione dall’inventario
+
+`0x419a70` legge gli intervalli di disponibilità a `0x45cdf8` e `0x45ce00`. Il gruppo seleziona un intervallo di flag a partire da 98. I gruppi 2 e 3 usano il quarto intervallo. L’oggetto 0 è la scelta iniziale. `0x419c20` dispone le icone `81 + oggetto` sulla bitmap 102. Le celle misurano 66 × 50, su cinque colonne. La griglia apre una seconda riga sopra la prima quando gli oggetti sono più di cinque. `0x419980` passa l’oggetto scelto a `0x419ec0`, che aggiorna il flag 45. Il runtime usa l’anteprima `39 + oggetto` e il suono 1054. Le animazioni di anteprima al passaggio del puntatore restano da integrare.
+
 L’azione 14 imposta un’oscillazione sinusoidale della visuale a partire dai tre operandi. `0x404275` calcola la fase sul doppio dei tick di gioco e `0x411ad0` applica la fase, l’ampiezza e l’azimut a inclinazione e rollio. La proiezione con rollio è stata confrontata con la routine x86 su 22.680 combinazioni di coordinate e angoli, con tolleranza 0,002 pixel di origine.
 
 ## Spezzoni QuickTime e timer panoramico

@@ -1,6 +1,6 @@
 # Attività in ordine di dipendenza
 
-Il percorso della seconda fase di Atlantide raggiunge 21/3/105. Proseguire verso 21/7/15 e integrare il selettore dell’inventario e l’interazione dell’azione 96. Le soste condizionali e l’azione 69 hanno prove sui dati originali. Restano da verificare l’uso dei bersagli con lista di identità e la variante dell’azione 109 che richiede un bersaglio. Restano da integrare le altre opzioni del menu.
+Il percorso della seconda fase di Atlantide raggiunge 21/3/105. Proseguire verso 21/7/15 e integrare le conversazioni dell’azione 96, che leggono l’oggetto selezionato nel pannello. Le soste condizionali e l’azione 69 hanno prove sui dati originali. Restano da verificare l’uso dei bersagli con lista di identità e la variante dell’azione 109 che richiede un bersaglio. Restano da integrare le altre opzioni del menu.
 
 1. A partire dai 25 flussi verificati, mappare il dispatch delle azioni e i servizi del runtime richiesti dai comandi. Verificare il secondo campo della condizione 27 oltre allo stato già collegato al canale della voce. Dimostrare ciascun comportamento con test sintetici e confronto con l’originale.
 2. Tracciare i riferimenti da record di nodo a transizioni e dati multimediali. Stabilire come il lettore originale accede a `TDwalk.mov`. Verificare su esemplari CD, DVD e altre lingue prima di dichiarare supporto.

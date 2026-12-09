@@ -312,6 +312,15 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 		if (!outer)
 			return false;
 		const int16 group = READ_LE_INT16(outer);
+		const int inventoryEra = group == 2 || group == 3 ? 3 : (group - 1) % 10;
+		const byte *firstItem = data.at(0x45cdf8 + inventoryEra * 2, 2);
+		const byte *lastItem = data.at(0x45ce00 + inventoryEra * 2, 2);
+		if (!firstItem || !lastItem)
+			return false;
+		const int firstInventoryItem = READ_LE_INT16(firstItem) - 97;
+		const int lastInventoryItem = READ_LE_INT16(lastItem) - 97;
+		if (firstInventoryItem <= 0 || lastInventoryItem > 20 || firstInventoryItem > lastInventoryItem)
+			return false;
 		positions.push_back(TimePosition{group, READ_LE_INT16(outer + 16), READ_LE_INT16(outer + 18),
 			READ_LE_FLOAT32(outer + 20), READ_LE_FLOAT32(outer + 24), READ_LE_INT16(outer + 28)});
 		const int16 disc = READ_LE_INT16(outer + 2);
@@ -337,6 +346,8 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 			WordStream stream(data, start);
 			Room room;
 			room.group = group;
+			room.firstInventoryItem = firstInventoryItem;
+			room.lastInventoryItem = lastInventoryItem;
 			room.dialogueDirectory = dialogueDirectory;
 			room.key = READ_LE_INT16(record);
 			room.archiveTag[0] = record[2];

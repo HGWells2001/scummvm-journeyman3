@@ -33,6 +33,11 @@ const int kViewportHeight = 280;
 const int kViewportBottom = kViewportTop + kViewportHeight;
 const Common::Rect kViewport(0, kViewportTop, kScreenWidth, kViewportBottom);
 const Common::Rect kItemPreview(248, 364, 423, 471);
+const Common::Rect kInventoryPanel(248, 364, 425, 473);
+const int kInventoryGridLeft = 170;
+const int kInventoryColumns = 5;
+const int kInventoryCellWidth = 66;
+const int kInventoryCellHeight = 50;
 const Common::Rect kIdentityPortrait(32, 364, 168, 459);
 const Common::Rect kIdentityDropArea(32, 364, 173, 461);
 const int kIdentityGridLeft = 98;
@@ -162,6 +167,7 @@ GogRuntime::Result GogRuntime::enter(int16 group, int16 room, int16 node) {
 	_panning = false;
 	_timePanelHeld = false;
 	_timeDestinations.free();
+	_inventoryGrid.free();
 	_swayPeriod = 0;
 	_room = destination;
 	_node = node;
@@ -752,6 +758,76 @@ GogRuntime::Result GogRuntime::collectItem(int16 item, bool showPickup) {
 	return Result::kContinue;
 }
 
+GogRuntime::Result GogRuntime::openInventoryGrid() {
+	Common::File file;
+	ImageArchive archive;
+	Graphics::ManagedSurface background;
+	const Graphics::PixelFormat format = _system.getScreenFormat();
+	if (!file.open(_root.getChild("graph.arc")) || !archive.readIndex(file, ImageKind::kBitmap) ||
+	    !loadGraphBitmap(archive, file, 102, format, background))
+		return Result::kInvalid;
+
+	_inventoryChoices.clear();
+	_inventoryChoices.push_back(0);
+	for (int16 item = _room->firstInventoryItem; item <= _room->lastInventoryItem; ++item)
+		if (_state.flag(97 + item) == 1 && Common::find(_inventory.begin(), _inventory.end(), item) != _inventory.end())
+			_inventoryChoices.push_back(item);
+	const int rows = _inventoryChoices.size() > kInventoryColumns ? 2 : 1;
+	const Common::Rect bounds(kInventoryColumns * kInventoryCellWidth + 1, rows * kInventoryCellHeight + 1);
+	if (background.w < bounds.width() || background.h < bounds.height())
+		return Result::kInvalid;
+	Graphics::ManagedSurface grid(bounds.width(), bounds.height(), format);
+	grid.blitFrom(background, bounds, Common::Point());
+	for (uint index = 0; index < _inventoryChoices.size(); ++index) {
+		Graphics::ManagedSurface icon;
+		if (!loadGraphBitmap(archive, file, 81 + _inventoryChoices[index], format, icon) || icon.w != 64 || icon.h != 48)
+			return Result::kInvalid;
+		const int column = index % kInventoryColumns;
+		const int row = rows - 1 - index / kInventoryColumns;
+		grid.blitFrom(icon, Common::Point(2 + column * kInventoryCellWidth, 3 + row * kInventoryCellHeight));
+	}
+	_timeDestinations.free();
+	_inventoryGrid = Common::move(grid);
+	return Result::kContinue;
+}
+
+GogRuntime::Result GogRuntime::selectInventoryItem() {
+	const int x = _mouse.x - kInventoryGridLeft;
+	const int y = _mouse.y - (kViewportBottom - _inventoryGrid.h);
+	const int rows = (_inventoryGrid.h - 1) / kInventoryCellHeight;
+	_inventoryGrid.free();
+	if (x <= 0 || x >= kInventoryColumns * kInventoryCellWidth || y <= 0 || _mouse.y >= kViewportBottom)
+		return Result::kContinue;
+	const int row = (y - 1) / kInventoryCellHeight;
+	const uint cell = (rows - 1 - row) * kInventoryColumns + x / kInventoryCellWidth;
+	if (cell >= _inventoryChoices.size() || _inventoryChoices[cell] == _state.flag(45))
+		return Result::kContinue;
+	if (!playEffect(1054))
+		return Result::kInvalid;
+	_state.setFlag(45, _inventoryChoices[cell]);
+	return Result::kContinue;
+}
+
+void GogRuntime::drawInventory() {
+	const int16 item = _state.flag(45);
+	if (item != _inventoryPreviewItem) {
+		_inventoryPreview.free();
+		_inventoryPreviewItem = item;
+		if (item > 0 && item <= 20) {
+			Common::File file;
+			ImageArchive archive;
+			if (file.open(_root.getChild("graph.arc")) && archive.readIndex(file, ImageKind::kBitmap))
+				loadGraphBitmap(archive, file, 39 + item, _system.getScreenFormat(), _inventoryPreview);
+		}
+	}
+	if (_inventoryPreview.w >= kItemPreview.width() && _inventoryPreview.h >= kItemPreview.height())
+		_system.copyRectToScreen(_inventoryPreview.getPixels(), _inventoryPreview.pitch, kItemPreview.left,
+		                         kItemPreview.top, kItemPreview.width(), kItemPreview.height());
+	if (_inventoryGrid.getPixels())
+		_system.copyRectToScreen(_inventoryGrid.getPixels(), _inventoryGrid.pitch, kInventoryGridLeft,
+		                         kViewportBottom - _inventoryGrid.h, _inventoryGrid.w, _inventoryGrid.h);
+}
+
 GogRuntime::Result GogRuntime::captureIdentity(int16 identity, int16 guard) {
 	if (identity >= 1000)
 		return Result::kUnsupported;
@@ -1276,6 +1352,13 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 	if (_inputLocks > 0)
 		return Result::kContinue;
 	const bool escape = event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE;
+	if (_inventoryGrid.getPixels()) {
+		if (escape)
+			_inventoryGrid.free();
+		else if (event.type == Common::EVENT_LBUTTONDOWN)
+			return selectInventoryItem();
+		return Result::kContinue;
+	}
 	if (_timeDestinations.getPixels()) {
 		if (escape) {
 			_timeDestinations.free();
@@ -1334,6 +1417,8 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 		return startSpeech(_arthurHint);
 	if (hasViewport() && _arthurComment && kArthurComment.contains(_mouse))
 		return startSpeech(_arthurComment);
+	if (hasViewport() && kInventoryPanel.contains(_mouse) && !_state.flag(46))
+		return openInventoryGrid();
 	if (hasViewport() && !_identities.empty() && kIdentityDropArea.contains(_mouse)) {
 		_identityPanelPressed = true;
 		_identityPressTime = _system.getMillis();
@@ -1361,7 +1446,8 @@ GogRuntime::Result GogRuntime::tickPanorama(const Node &node, uint32 second) {
 	}
 	if (_identityPanelPressed && _system.getMillis() - _identityPressTime >= 400)
 		return openIdentityGrid();
-	if (_identityPanelPressed || _identityGrid.getPixels() || _draggedIdentity >= 0 || _timeDestinations.getPixels())
+	if (_identityPanelPressed || _identityGrid.getPixels() || _draggedIdentity >= 0 || _timeDestinations.getPixels() ||
+	    _inventoryGrid.getPixels())
 		return Result::kContinue;
 	if (_panning) {
 		// Legacy.exe integrates the offset from the native viewport center.
@@ -1539,6 +1625,7 @@ void GogRuntime::drawInterfacePanels() {
 		_system.copyRectToScreen(_bottomPanel.getPixels(), _bottomPanel.pitch, 0, kViewportBottom,
 		                         _bottomPanel.w, _bottomPanel.h);
 	}
+	drawInventory();
 	if (_identityPortrait.getPixels())
 		_system.copyRectToScreen(_identityPortrait.getPixels(), _identityPortrait.pitch,
 		                         kIdentityPortrait.left, kIdentityPortrait.top,
@@ -2223,6 +2310,35 @@ bool GogRuntime::pointAtPanoramaRect(const int16 *rect, Common::Point &point) {
 	return kViewport.contains(point);
 }
 
+GogRuntime::Result GogRuntime::verifyInventorySelection() {
+	const Node &node = *findNode(*_room, _node);
+	const Common::Point panel(kInventoryPanel.left + 12, kInventoryPanel.top + 10);
+	for (int cell = 1; cell >= 0; --cell) {
+		Common::Event event;
+		event.type = Common::EVENT_LBUTTONDOWN;
+		event.mouse = panel;
+		if (handleInput(node, event) != Result::kContinue || _inventoryGrid.h != 51 ||
+		    _inventoryChoices.size() != 2 || _inventoryChoices[0] != 0 || _inventoryChoices[1] != 20)
+			return Result::kInvalid;
+		event.type = Common::EVENT_LBUTTONUP;
+		if (handleInput(node, event) != Result::kContinue)
+			return Result::kInvalid;
+		event.type = Common::EVENT_LBUTTONDOWN;
+		event.mouse = Common::Point(kInventoryGridLeft + cell * kInventoryCellWidth + kInventoryCellWidth / 2,
+		                            kViewportBottom - kInventoryCellHeight / 2);
+		if (handleInput(node, event) != Result::kContinue || _inventoryGrid.getPixels() || _state.flag(45) != cell * 20)
+			return Result::kInvalid;
+		event.type = Common::EVENT_LBUTTONUP;
+		if (handleInput(node, event) != Result::kContinue)
+			return Result::kInvalid;
+		present();
+		if (bool(_inventoryPreview.getPixels()) != bool(cell))
+			return Result::kInvalid;
+	}
+	debug("Journeyman 3 inventory selection check: original item 20 selected and cleared");
+	return Result::kContinue;
+}
+
 GogRuntime::Result GogRuntime::verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint) {
 	const Node &node = *findNode(*_room, _node);
 	const Interaction *walk = nullptr;
@@ -2694,6 +2810,8 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
 				const Result pickup = verifyPanoramaPickup(panorama, *hotspot);
 				if (pickup != Result::kContinue)
 					return Common::Error(Common::kReadingFailed, "First panoramic pickup");
+				if (verifyInventorySelection() != Result::kContinue)
+					return Common::Error(Common::kReadingFailed, "Inventory selection");
 				if (verifyFirstTimeJump(panorama) != Result::kContinue)
 					return Common::Error(Common::kReadingFailed, "First scripted time jump");
 				if (verifyArthurConversation() != Result::kContinue)
