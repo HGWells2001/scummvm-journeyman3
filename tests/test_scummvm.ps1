@@ -126,6 +126,15 @@ foreach ($identityReport in @(
     }
     Write-Output $identityReport
 }
+$dialoguePickup = Invoke-ScummVM -TimeoutMs 300000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=11', '-d1', $target.Groups[1].Value
+)
+$dialoguePickupReport = 'Journeyman 3 El Dorado dialogue pickup check: original item 14 selected, flag 235 set'
+if (!$dialoguePickup.Contains($dialoguePickupReport)) {
+    throw "ScummVM did not pass the El Dorado dialogue pickup checkpoint. Log directory: $scratch`n$dialoguePickup"
+}
+Write-Output $dialoguePickupReport
 $temple = Invoke-ScummVM -TimeoutMs 420000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=10', '-d1', $target.Groups[1].Value

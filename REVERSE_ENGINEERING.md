@@ -182,6 +182,10 @@ I valori da 1000 dell’azione 109 permettono anche il rilascio diretto su un be
 
 Un valore negativo del volume nelle azioni ambientali usa il modulo del valore. `0x40bfb0` imposta un bit per la traccia e `0x4166b0` avvia quella nuova al volume richiesto, saltando la rampa iniziale.
 
+A El Dorado l’interazione automatica in 22/1/1 chiama l’azione 56 dopo il dialogo, quando il flag 233 è attivo. `0x40ae75` usa l’azimut troncato e verifica l’intervallo inclusivo da 70° a 210°. L’azione 110 a `0x40b64c` prepara la selezione ambiente dalla stanza e dal nodo indicati. L’azione 114 a `0x40b677` applica la selezione preparata con la durata richiesta. L’azione 61 a `0x40afa2` aggiorna il numero di stanza senza caricare un nuovo panorama. In 22/3/28 imposta la stanza 4 prima dei segmenti 66–73 o 74–88, che appartengono alla tabella di movimento della stanza di arrivo. Lo stesso schema compare nei passaggi fra le stanze di Shangri-La.
+
+In 22/4/16 i bersagli −231 e −232 avviano rispettivamente i segmenti 1011 e 1012 dopo aver impostato 257. Le identità corrispondenti provengono da Shangri-La. La 31 è disponibile tramite `109(31,289)` in 23/3/17 e la 32 tramite `109(32,295)` in 23/8/30.
+
 L’azione 38 chiama `0x409a60` per aggiungere un’identità. Un valore a partire da 1000 usa il resto dopo la sottrazione di 1000 e lascia equipaggiata l’identità corrente. L’azione 40 chiama `0x409be0` per sostituire l’identità nello stesso posto del pannello, aggiornare i flag di disponibilità ed equipaggiare la nuova. In 21/6/108 il bersaglio −211 usa `40(11,17)` dopo il segmento 1013.
 
 L’azione 14 imposta un’oscillazione sinusoidale della visuale a partire dai tre operandi. `0x404275` calcola la fase sul doppio dei tick di gioco e `0x411ad0` applica la fase, l’ampiezza e l’azimut a inclinazione e rollio. La proiezione con rollio è stata confrontata con la routine x86 su 22.680 combinazioni di coordinate e angoli, con tolleranza 0,002 pixel di origine.

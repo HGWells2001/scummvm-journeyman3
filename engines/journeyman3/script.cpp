@@ -274,7 +274,23 @@ bool readConversationLabels(const DataSection &data, uint32 address, Conversatio
 		}
 		if (key < 0 || !text)
 			continue;
-		ConversationLabel label{key, READ_LE_INT16(record + 2), READ_LE_INT16(record + 4), Common::String()};
+		ConversationLabel label{key, READ_LE_INT16(record + 2), READ_LE_INT16(record + 4), Common::String(), -1, Common::Rect()};
+		const byte *first = data.at(text, 1);
+		if (!first)
+			return false;
+		if (*first == 3) {
+			const byte *pickup = data.at(text, 10);
+			if (!pickup || pickup[1] > 20)
+				return false;
+			const int16 left = READ_LE_INT16(pickup + 2), top = READ_LE_INT16(pickup + 4);
+			const int16 right = READ_LE_INT16(pickup + 6), bottom = READ_LE_INT16(pickup + 8);
+			if (left >= right || top >= bottom)
+				return false;
+			label.pickupItem = pickup[1];
+			label.pickupBounds = Common::Rect(left, top, right, bottom);
+			conversation.labels.push_back(Common::move(label));
+			continue;
+		}
 		for (uint i = 0; i < 256; ++i) {
 			const byte *ch = data.at(text + i, 1);
 			if (!ch || (i == 255 && *ch))

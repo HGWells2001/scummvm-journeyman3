@@ -41,6 +41,7 @@ public:
 	Common::Error verifyAtlantisIdentity();
 	Common::Error verifyElDoradoWheels();
 	Common::Error verifyElDoradoTemple();
+	Common::Error verifyElDoradoDialoguePickup();
 	Common::Error start(bool verifyPrefix, bool unpacedNarrative = false);
 
 private:
@@ -100,7 +101,7 @@ private:
 	Result enter(int16 group, int16 room, int16 node);
 	Result executeHostAction(const Action &action, ScriptState &state) override;
 	Result loadImage(const Action &action);
-	Result collectItem(int16 item, bool showPickup);
+	Result collectItem(int16 item, bool showPickup, int16 pickupSound = 1053);
 	Result playConversation(const Action &action);
 	Result runRoomScript(int16 group, int16 room, int16 node);
 	Result playConversationTravel();
@@ -111,7 +112,7 @@ private:
 	void collectConversationOptions(const ConversationRule &rule, int16 menuKey, int depth,
 	                                Common::Array<const ConversationOption *> &options);
 	const ConversationOption *chooseConversationOption(const Conversation &conversation,
-	                                                  const Common::Array<const ConversationOption *> &options,
+	                                                  Common::Array<const ConversationOption *> &options,
 	                                                  Result &result);
 	Result openInventoryGrid();
 	Result selectInventoryItem();
@@ -186,6 +187,7 @@ private:
 	Result verifyAtlantisHarbor();
 	bool pointAtSceneRect(const int16 *rect, Common::Point &point);
 	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
+	bool scenePoint(Common::Point screen, Common::Point &position) const;
 	const Interaction *hitTest(const Node &node, int16 disguise = -1, bool portraitDrag = true);
 	Common::Error runMenu();
 	void trackInput(const Common::Event &event);

@@ -846,6 +846,8 @@ GogRuntime::Result GogRuntime::playConversationOption(const Conversation &conver
 	                                  [&option](const ConversationLabel &candidate) { return candidate.key == option.label; });
 	if (label == conversation.labels.end() || option.label <= 0 || option.label >= 2048)
 		return Result::kInvalid;
+	if (label->pickupItem >= 0)
+		return collectItem(label->pickupItem, true, 1054);
 	if (label->lastFrame > 0) {
 		const Common::String &stem = conversation.voiceStem.empty() ? conversation.stem : conversation.voiceStem;
 		const Common::String name = Common::String::format("%s%s.aif", _room->archiveTag, stem.c_str());
@@ -866,7 +868,8 @@ GogRuntime::Result GogRuntime::playConversationOption(const Conversation &conver
 			return result;
 	}
 	_state.setFlag(option.label, 1);
-	return option.reply > 0 ? playConversationClip(conversation, option.reply) : Result::kContinue;
+	const Result reply = option.reply > 0 ? playConversationClip(conversation, option.reply) : Result::kContinue;
+	return reply == Result::kContinue ? _state.runActions(option.actions, _unsupported, this) : reply;
 }
 
 void GogRuntime::collectConversationOptions(const ConversationRule &rule, int16 menuKey, int depth,
@@ -889,10 +892,27 @@ void GogRuntime::collectConversationOptions(const ConversationRule &rule, int16 
 }
 
 const ConversationOption *GogRuntime::chooseConversationOption(const Conversation &conversation,
-                                                                const Common::Array<const ConversationOption *> &options,
+                                                                Common::Array<const ConversationOption *> &options,
                                                                 Result &result) {
+	const ConversationOption *pickup = nullptr;
+	const ConversationLabel *pickupLabel = nullptr;
+	for (uint index = 0; index < options.size();) {
+		const int16 key = options[index]->label;
+		const auto label = Common::find_if(conversation.labels.begin(), conversation.labels.end(), [key](const ConversationLabel &entry) {
+			return entry.key == key;
+		});
+		if (label == conversation.labels.end() || label->pickupItem < 0) {
+			++index;
+			continue;
+		}
+		if (!_state.flag(97 + label->pickupItem)) {
+			pickup = options[index];
+			pickupLabel = &*label;
+		}
+		options.remove_at(index);
+	}
 	const Graphics::Font *font = FontMan.getFontByUsage(Graphics::FontManager::kConsoleFont);
-	if (!font || options.empty())
+	if (!font || (options.empty() && !pickup))
 		return nullptr;
 	const int rowHeight = font->getFontHeight() + 6;
 	const int visible = MIN<int>(options.size(), 8);
@@ -905,19 +925,31 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 	const Node *node = findNode(*_room, _node);
 	if (!_verifyDialogueChoices.empty()) {
 		const int16 key = _verifyDialogueChoices.back();
-		const auto choice = Common::find_if(options.begin(), options.end(),
-		                                    [key](const ConversationOption *option) { return option->label == key; });
-		if (choice == options.end())
-			return nullptr;
-		_verifyDialogueChoices.pop_back();
-		const int index = choice - options.begin();
-		first = MIN(index, last);
 		Common::Event click;
 		click.type = Common::EVENT_LBUTTONDOWN;
-		click.mouse = Common::Point(origin.x + 14, origin.y + 5 + (index - first) * rowHeight);
-		_system.getEventManager()->pushEvent(click);
+		if (pickup && pickup->label == key) {
+			const Common::Rect &rect = pickupLabel->pickupBounds;
+			const int16 words[] = {rect.left, rect.top, rect.right, rect.bottom};
+			if (!pointAtSceneRect(words, click.mouse))
+				return nullptr;
+			_system.getEventManager()->pushEvent(click);
+			click.type = Common::EVENT_LBUTTONUP;
+			click.mouse = Common::Point(kItemPreview.left + 20, kItemPreview.top + 20);
+			_system.getEventManager()->pushEvent(click);
+		} else {
+			const auto choice = Common::find_if(options.begin(), options.end(),
+			                                    [key](const ConversationOption *option) { return option->label == key; });
+			if (choice == options.end())
+				return nullptr;
+			const int index = choice - options.begin();
+			first = MIN(index, last);
+			click.mouse = Common::Point(origin.x + 14, origin.y + 5 + (index - first) * rowHeight);
+			_system.getEventManager()->pushEvent(click);
+		}
+		_verifyDialogueChoices.pop_back();
 	}
 	bool redraw = true;
+	bool draggingPickup = false;
 	while (!Engine::shouldQuit()) {
 		if (redraw) {
 			list.clear(format.RGBToColor(20, 20, 20));
@@ -947,6 +979,21 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 			trackInput(event);
 			if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE)
 				return nullptr;
+			if (draggingPickup) {
+				if (event.type == Common::EVENT_LBUTTONUP) {
+					draggingPickup = false;
+					if (kInventoryPanel.contains(_mouse))
+						return pickup;
+				}
+				continue;
+			}
+			if (pickup && event.type == Common::EVENT_LBUTTONDOWN) {
+				Common::Point point;
+				if (scenePoint(_mouse, point) && pickupLabel->pickupBounds.contains(point)) {
+					draggingPickup = true;
+					continue;
+				}
+			}
 			if (event.type == Common::EVENT_WHEELUP || event.type == Common::EVENT_WHEELDOWN) {
 				first = CLIP(first + (event.type == Common::EVENT_WHEELUP ? -1 : 1), 0, last);
 				redraw = true;
@@ -1092,6 +1139,8 @@ GogRuntime::Result GogRuntime::playConversation(const Action &action) {
 			_state.setFlag(firstClip, item + 1);
 		if (result == Result::kContinue)
 			result = _state.runActions(rule.actions, _unsupported, this);
+		if (result == Result::kReturn)
+			result = Result::kContinue;
 		const Room *conversationRoom = _room;
 		while (result == Result::kContinue && !rule.menus.empty() && !_conversation.stop && _room == conversationRoom) {
 			Common::Array<const ConversationOption *> options;
@@ -1102,8 +1151,8 @@ GogRuntime::Result GogRuntime::playConversation(const Action &action) {
 				break;
 			present();
 			result = playConversationOption(*actor, *option);
-			if (result == Result::kContinue)
-				result = _state.runActions(option->actions, _unsupported, this);
+			if (result == Result::kReturn)
+				result = Result::kContinue;
 			if (option->nextMenu < 0)
 				break;
 		}
@@ -1141,7 +1190,7 @@ GogRuntime::Result GogRuntime::playArthurMovie(int16 clip) {
 	return Result::kContinue;
 }
 
-GogRuntime::Result GogRuntime::collectItem(int16 item, bool showPickup) {
+GogRuntime::Result GogRuntime::collectItem(int16 item, bool showPickup, int16 pickupSound) {
 	if (item < 0 || item > 20 || _inventory.size() >= 21)
 		return Result::kInvalid;
 	for (int16 collected : _inventory)
@@ -1165,7 +1214,7 @@ GogRuntime::Result GogRuntime::collectItem(int16 item, bool showPickup) {
 				return Result::kInvalid;
 		}
 
-		if (!playEffect(1053))
+		if (!playEffect(pickupSound))
 			return Result::kInvalid;
 	}
 	_inventory.push_back(item);
@@ -1201,8 +1250,8 @@ GogRuntime::Result GogRuntime::collectItem(int16 item, bool showPickup) {
 			_system.delayMillis(2 * 1000 / 30);
 		}
 	}
-	debug("Journeyman 3 pickup: item %d, flag %d, sound 1053, inventory count %u",
-	      item, 97 + item, _inventory.size());
+	debug("Journeyman 3 pickup: item %d, flag %d, sound %d, inventory count %u",
+	      item, 97 + item, pickupSound, _inventory.size());
 	return Result::kContinue;
 }
 
@@ -1978,19 +2027,27 @@ GogRuntime::Result GogRuntime::tickPanorama(const Node &node, uint32 second) {
 	return hover(node);
 }
 
-const Interaction *GogRuntime::hitTest(const Node &node, int16 disguise, bool portraitDrag) {
-	Common::Point position = disguise >= 0 && portraitDrag ? _mouse - kIdentityTargetOffset : _mouse;
+bool GogRuntime::scenePoint(Common::Point screen, Common::Point &position) const {
+	position = screen;
 	if (_panorama.getPixels()) {
 		if (!kViewport.contains(position))
-			return nullptr;
+			return false;
 		const PanoramaProjection projection = panoramaProjection();
 		const ProjectionPoint point = projection.texturePoint(position.x, position.y - kViewportTop);
 		position = Common::Point(int(point.x + 0.5) % _panorama.w, int(point.y + 0.5));
 	} else if (_backgroundInViewport) {
 		if (!kViewport.contains(position))
-			return nullptr;
+			return false;
 		position.y -= kViewportTop;
 	}
+	return true;
+}
+
+const Interaction *GogRuntime::hitTest(const Node &node, int16 disguise, bool portraitDrag) {
+	Common::Point position;
+	const Common::Point screen = disguise >= 0 && portraitDrag ? _mouse - kIdentityTargetOffset : _mouse;
+	if (!scenePoint(screen, position))
+		return nullptr;
 	for (const Interaction &interaction : node.interactions) {
 		if (interaction.spatialWords.empty())
 			continue;
@@ -2736,6 +2793,24 @@ Common::Error GogRuntime::verifyAtlantisIdentity() {
 	    verifyWalkStep(95, 26, 10, false) != Result::kContinue || !_state.flag(23) || !_state.flag(173))
 		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis animation before walking, node %d", _node));
 	debug("Journeyman 3 Atlantis identity use check: left identity 6 in 21/1/112, returned to 21/1/10");
+	return Common::kNoError;
+}
+
+Common::Error GogRuntime::verifyElDoradoDialoguePickup() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	_state.setFlag(45, 10);
+	if (!loadInterfacePanels() || enter(22, 4, 32) != Result::kContinue ||
+	    collectItem(10, false) != Result::kContinue || verifyWalkStep(43, 13, 32, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "El Dorado dialogue pickup entry");
+	const int16 choices[] = {974, 972, 981, 991, 997, 1000, 1004, 973};
+	if (verifyConversationChoices(13, choices, ARRAYSIZE(choices)) != Result::kContinue ||
+	    !_state.flag(111) || !_state.flag(235) ||
+	    verifyWalkStep(68, 92, 31, true) != Result::kContinue || verifySelectItem(14) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "El Dorado dialogue pickup");
+	debug("Journeyman 3 El Dorado dialogue pickup check: original item 14 selected, flag 235 set");
 	return Common::kNoError;
 }
 

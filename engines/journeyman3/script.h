@@ -6,6 +6,7 @@
 #define JOURNEYMAN3_SCRIPT_H
 
 #include "common/array.h"
+#include "common/rect.h"
 #include "common/scummsys.h"
 #include "common/str.h"
 
@@ -97,6 +98,8 @@ struct ConversationClip {
 struct ConversationLabel {
 	int16 key, firstFrame, lastFrame;
 	Common::String text;
+	int16 pickupItem;
+	Common::Rect pickupBounds;
 };
 
 struct ConversationOption {
