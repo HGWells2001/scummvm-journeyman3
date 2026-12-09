@@ -35,6 +35,7 @@ public:
 	~GogRuntime() override;
 
 	Common::Error playLogoActions();
+	Common::Error verifyWalkStops();
 	Common::Error start(bool verifyPrefix, bool unpacedNarrative = false);
 
 private:
@@ -89,6 +90,7 @@ private:
 	Result playNarrative(const Action &action);
 	Result playMovieSegment(const Action &action);
 	Result walkMovieSegments(const Action &action);
+	bool mustStopWalking(const MovieSegment &segment);
 	Result alignForMovie(const MovieSegment &segment);
 	Result alignView(double pitch, double yaw);
 	Result enterMovieDestination(const MovieSegment &segment, uint index);

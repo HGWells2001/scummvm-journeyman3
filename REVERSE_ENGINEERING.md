@@ -94,9 +94,11 @@ L’unica interazione GOG con identificatore a partire da 1000 usa `109(1001, 21
 
 ## Camminata a tappe e uso delle identità
 
-L’azione 68 chiama `0x40c800` e passa un intervallo inclusivo di record di camminata al lettore `0x40ebc0`. A ogni confine il lettore controlla `0x4095b0` e il pulsante sinistro tramite `0x41ce80`. Tenendo premuto il pulsante si possono attraversare più nodi. Al rilascio, il motore completa il record in corso. Il runtime conserva il conteggio effettivo dei fotogrammi e usa l’arrivo del record completato. Le condizioni di sosta della tabella letta da `0x4095b0` restano da integrare.
+L’azione 68 chiama `0x40c800` e passa un intervallo inclusivo di record di camminata al lettore `0x40ebc0`. A ogni confine il lettore controlla `0x4095b0` e il pulsante sinistro tramite `0x41ce80`. Tenendo premuto il pulsante si possono attraversare più nodi. Al rilascio o quando scatta una regola di sosta, il motore completa il record in corso. Il runtime conserva il conteggio effettivo dei fotogrammi e usa l’arrivo del record completato.
 
 Il campo a offset 16 del record della stanza di arrivo punta a descrittori da 28 byte. Il campo a offset 24 di ciascun descrittore può puntare a una regola di sosta. La regola contiene una condizione, una lista di nodi terminata da zero e una lista di oggetti terminata da zero. Con la condizione vera e il nodo presente, il valore 0 del flag 45 fa scattare la sosta al confine del record. Un altro valore deve essere presente nella lista degli oggetti. La prova isolata di `0x4095b0` ha confrontato tutte le 15 regole trovate nel campione GOG.
+
+Le azioni 16 e 17 impostano e azzerano il flag 46. L’azione 6 con due parole registra una sovrapposizione animata e la condizione di visibilità. Nella stanza 22/4 lo script usa queste azioni nelle scene 32 e 33, destinazioni delle due prove del lettore.
 
 La griglia usa il membro BMP 28 e le miniature originali. Selezionare una miniatura invoca `0x4092b0` con indice 44 a `0x411348`. Nel caso di trascinamento, `0x4108c0` proietta il puntatore tenendo conto dell’offset del cursore. `0x409770` riserva i campi finali da `-200` a `-299` ai bersagli per le identità. Per un’identità specifica il valore è `-200 - id`. Il valore `-299` usa una lista impostata dall’azione 100. Il caso GOG si trova in 21/4/2 e coinvolge le identità 10, 11, 13, 17 e 16. Il motore attuale esegue i bersagli per un’identità specifica.
 

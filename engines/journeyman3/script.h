@@ -72,6 +72,12 @@ struct MovieSegment {
 	int16 key;
 };
 
+struct WalkStopRule {
+	int16 condition;
+	Common::Array<int16> nodes;
+	Common::Array<int16> items;
+};
+
 struct TimePosition {
 	int16 group;
 	int16 room;
@@ -89,6 +95,7 @@ struct Room {
 	Common::Array<Node> nodes;
 	Common::Array<AmbientEntry> ambience;
 	Common::Array<MovieSegment> movieSegments;
+	Common::Array<WalkStopRule> walkStops;
 };
 
 const Room *findRoom(const Common::Array<Room> &rooms, int16 group, int16 room);

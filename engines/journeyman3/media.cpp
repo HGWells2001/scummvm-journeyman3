@@ -297,7 +297,7 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 		++playback.shownFrames;
 		if (walk && playback.lastShownFrame == MIN<int>(walk->segments[waypoint].lastFrame, lastFrame) &&
 		    (waypoint + 1 < walk->count || walk->loop)) {
-			if (!walkButtonHeld) {
+			if (!walkButtonHeld || (walk->forceStop && (*walk->forceStop)(walk->segments[waypoint]))) {
 				stoppedAtWaypoint = true;
 				break;
 			}

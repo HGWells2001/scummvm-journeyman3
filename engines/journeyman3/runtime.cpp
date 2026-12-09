@@ -5,6 +5,7 @@
 #include "journeyman3/runtime.h"
 #include "audio/audiostream.h"
 #include "audio/decoders/aiff.h"
+#include "common/algorithm.h"
 #include "common/events.h"
 #include "common/file.h"
 #include "common/ptr.h"
@@ -168,6 +169,8 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 	case 5:
 	case 10:
 		return loadImage(action);
+	case 6:
+		return action.arity() == 2 ? loadImage(action) : Result::kUnsupported;
 	case 13:
 		if (action.arity() != 3 || c < 0)
 			return Result::kInvalid;
@@ -181,6 +184,12 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		_swayDirection = b;
 		_swayPeriod = c ? c * 15 / 100 : 86;
 		_swayStart = _system.getMillis();
+		return Result::kContinue;
+	case 16:
+	case 17:
+		if (action.arity())
+			return Result::kInvalid;
+		state.setFlag(46, code == 16);
 		return Result::kContinue;
 	case 18:
 		// Native flag 30 controls availability of the Save Game command.
@@ -403,7 +412,8 @@ GogRuntime::Result GogRuntime::loadImage(const Action &action) {
 	const uint code = action.code();
 	const bool background = code == 3 || code == 4;
 	const bool panorama = code == 1;
-	if (!_room || action.arity() != (code == 10 ? 2u : 1u) ||
+	const bool animatedOverlay = code == 5 || code == 6;
+	if (!_room || action.arity() != (code == 10 || code == 6 ? 2u : 1u) ||
 	    (!background && !panorama && _overlays.size() >= 20))
 		return Result::kInvalid;
 
@@ -450,8 +460,8 @@ GogRuntime::Result GogRuntime::loadImage(const Action &action) {
 		overlay.image.blitFrom(surface);
 		overlay.position = Common::Point(image->x, image->y);
 		overlay.condition = code == 5 ? 1 : action.words[1];
-		overlay.frames = code == 5 ? MAX<int>(image->frames, 1) : 1;
-		overlay.frameRate = code == 5 ? MAX<int>(image->frameRate, 0) : 0;
+		overlay.frames = animatedOverlay ? MAX<int>(image->frames, 1) : 1;
+		overlay.frameRate = animatedOverlay ? MAX<int>(image->frameRate, 0) : 0;
 		if (surface.w % overlay.frames)
 			return Result::kInvalid;
 		_overlays.push_back(Common::move(overlay));
@@ -1498,6 +1508,21 @@ GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
 	return Result::kContinue;
 }
 
+bool GogRuntime::mustStopWalking(const MovieSegment &segment) {
+	const Room *room = segment.end.room ? findRoom(_rooms, _room->group, segment.end.room) : _room;
+	if (!room)
+		return false;
+	const int16 item = _state.flag(45);
+	for (const WalkStopRule &rule : room->walkStops) {
+		bool enabled;
+		if (_state.testCondition(rule.condition, enabled) && enabled &&
+		    Common::find(rule.nodes.begin(), rule.nodes.end(), segment.end.node) != rule.nodes.end() &&
+		    (!item || Common::find(rule.items.begin(), rule.items.end(), item) != rule.items.end()))
+			return true;
+	}
+	return false;
+}
+
 GogRuntime::Result GogRuntime::walkMovieSegments(const Action &action) {
 	const bool single = action.code() == 65;
 	const bool circular = action.code() == 71;
@@ -1526,7 +1551,8 @@ GogRuntime::Result GogRuntime::walkMovieSegments(const Action &action) {
 		if (arrival != Result::kContinue)
 			return arrival;
 	}
-	const MovieWalk walk{&first, uint(end - start + 1), uint(offset), circular, _mouseDown};
+	const Common::Functor1Mem<const MovieSegment &, bool, GogRuntime> forceStop(this, &GogRuntime::mustStopWalking);
+	const MovieWalk walk{&first, uint(end - start + 1), uint(offset), circular, _mouseDown, &forceStop};
 	MoviePlayback playback;
 	const Result result = playMovieRange(source, first, last, playback, nullptr, &walk);
 	if (result != Result::kContinue)
@@ -1611,6 +1637,23 @@ Common::Error GogRuntime::playLogoActions() {
 		}
 	}
 	return movies == 2 ? Common::kNoError : Common::Error(Common::kReadingFailed, "QuickTime logo actions missing");
+}
+
+Common::Error GogRuntime::verifyWalkStops() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	if (!loadInterfacePanels() || enter(22, 4, 35) != Result::kContinue ||
+	    verifyWalkStep(68, 54, 33, false) != Result::kContinue || !_state.flag(46))
+		return Common::Error(Common::kReadingFailed, "Forced walk stop, scene 22/4/33");
+
+	_state.setFlag(45, 1);
+	if (enter(22, 4, 35) != Result::kContinue || verifyWalkStep(68, 54, 32, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Walk stop blocked by selected item, scene 22/4/32");
+
+	debug("Journeyman 3 walk stop check: held mouse, stop at 22/4/33 with no item, continue to 22/4/32 with item 1");
+	return Common::kNoError;
 }
 
 GogRuntime::Result GogRuntime::verifyPanoramaPickup(const Node &panorama, const Interaction &hotspot) {

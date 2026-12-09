@@ -77,6 +77,25 @@ if (!$runtime.Contains($soundReport)) {
     throw "ScummVM did not pass the sound catalog checkpoint. Log directory: $scratch`n$runtime"
 }
 Write-Output $soundReport
+$stopCatalog = 'Journeyman 3 walk stop catalog: 15 rules'
+if (!$runtime.Contains($stopCatalog)) {
+    throw "ScummVM did not load the original walk stop rules. Log directory: $scratch`n$runtime"
+}
+Write-Output $stopCatalog
+$walkStops = Invoke-ScummVM -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=6', '-d1', $target.Groups[1].Value
+)
+foreach ($stopReport in @(
+    'Journeyman 3 action 68: EA, segments 54-56, range 1199-1255, 39/57 frames, scene 22/4/33',
+    'Journeyman 3 action 68: EA, segments 54-56, range 1199-1255, 57/57 frames, scene 22/4/32',
+    'Journeyman 3 walk stop check: held mouse, stop at 22/4/33 with no item, continue to 22/4/32 with item 1'
+)) {
+    if (!$walkStops.Contains($stopReport)) {
+        throw "ScummVM did not apply the original item-dependent waypoint stop. Log directory: $scratch`n$walkStops"
+    }
+    Write-Output $stopReport
+}
 $media = Invoke-ScummVM -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=2', '-d1', $target.Groups[1].Value

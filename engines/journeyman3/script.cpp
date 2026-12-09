@@ -148,6 +148,40 @@ bool readMovieSegments(const DataSection &data, uint32 address, Room &room) {
 	return true;
 }
 
+bool readTerminatedWords(WordStream &stream, Common::Array<int16> &words) {
+	int16 value;
+	while (stream.take(value)) {
+		if (!value)
+			return true;
+		words.push_back(value);
+	}
+	return false;
+}
+
+bool readWalkStops(const DataSection &data, uint32 address, Room &room) {
+	while (address) {
+		const byte *header = data.at(address, 2);
+		if (!header)
+			return false;
+		if (!READ_LE_INT16(header))
+			return true;
+		const byte *field = data.at(address + 24, 4);
+		if (!field)
+			return false;
+		const uint32 pointer = READ_LE_UINT32(field);
+		if (pointer) {
+			WordStream stream(data, pointer);
+			WalkStopRule rule;
+			if (!stream.take(rule.condition) || !rule.condition ||
+			    !readTerminatedWords(stream, rule.nodes) || !readTerminatedWords(stream, rule.items))
+				return false;
+			room.walkStops.push_back(Common::move(rule));
+		}
+		address += 28;
+	}
+	return true;
+}
+
 bool readNarrativeCues(const DataSection &data, Common::Array<NarrativeCue> &cues) {
 	for (uint32 address = 0x44e520;; address += 12) {
 		const byte *record = data.at(address, 12);
@@ -259,7 +293,7 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 		if (!pointers)
 			return false;
 		for (int i = 0; i < count; ++i) {
-			const byte *record = data.at(READ_LE_UINT32(pointers + i * 4), 16);
+			const byte *record = data.at(READ_LE_UINT32(pointers + i * 4), 20);
 			if (!record)
 				return false;
 			const uint32 start = READ_LE_UINT32(record + 4);
@@ -274,7 +308,8 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 			if (room.archiveTag[0] < 'A' || room.archiveTag[0] > 'Z' ||
 			    room.archiveTag[1] < 'A' || room.archiveTag[1] > 'Z')
 				return false;
-			if (!readNodes(stream, room) || !readMovieSegments(data, READ_LE_UINT32(record + 12), room))
+			if (!readNodes(stream, room) || !readMovieSegments(data, READ_LE_UINT32(record + 12), room) ||
+			    !readWalkStops(data, READ_LE_UINT32(record + 16), room))
 				return false;
 			const uint32 ambient = READ_LE_UINT32(record + 8);
 			if (ambient) {

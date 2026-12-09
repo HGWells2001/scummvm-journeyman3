@@ -50,6 +50,7 @@ struct MovieWalk {
 	uint start;
 	bool loop;
 	bool buttonHeld;
+	const Common::Functor1<const MovieSegment &, bool> *forceStop;
 };
 
 struct MoviePresentation {
