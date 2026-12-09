@@ -1,6 +1,6 @@
 # Attività in ordine di dipendenza
 
-La seconda fase di Atlantide ha raggiunto 21/1/120 e sostituito l’identità 5 con la 6. Il traghetto per 21/4/101, la conversazione 4 e il suo collegamento al flag 166 in 21/1/8 hanno prove mirate. Proseguire dal segmento 1023 e verificare gli usi dell’identità 6 e dell’oggetto 2, oltre alle altre conversazioni dell’azione 96. Restano da integrare le altre opzioni del menu.
+La seconda fase di Atlantide ha raggiunto 21/1/20 con l’identità 6 e gli oggetti 1 e 2. Sono verificate la traversata verso 21/4/101, la conversazione 4 e il suo collegamento alla cattura dell’identità 5. Verificare l’uso dell’oggetto 2 nella conversazione 1 in 21/1/9 e gli altri rami della seconda visita. Restano da integrare le altre opzioni del menu e la persistenza dello stato.
 
 1. A partire dai 25 flussi verificati, mappare il dispatch delle azioni e i servizi del runtime richiesti dai comandi. Verificare il secondo campo della condizione 27 oltre allo stato già collegato al canale della voce. Dimostrare ciascun comportamento con test sintetici e confronto con l’originale.
 2. Tracciare i riferimenti da record di nodo a transizioni e dati multimediali. Stabilire come il lettore originale accede a `TDwalk.mov`. Verificare su esemplari CD, DVD e altre lingue prima di dichiarare supporto.

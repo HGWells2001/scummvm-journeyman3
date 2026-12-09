@@ -175,7 +175,7 @@ private:
 	Result verifyThirdReturn();
 	Result verifyAtlantisRevisit();
 	Result verifyAtlantisHarbor();
-	bool pointAtPanoramaRect(const int16 *rect, Common::Point &point);
+	bool pointAtSceneRect(const int16 *rect, Common::Point &point);
 	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
 	const Interaction *hitTest(const Node &node, int16 disguise = -1, bool portraitDrag = true);
 	Common::Error runMenu();

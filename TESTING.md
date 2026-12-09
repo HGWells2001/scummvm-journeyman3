@@ -103,6 +103,8 @@ La prova mirata del trascinamento in 21/3/3 controlla un rilascio a vuoto e un r
 
 La modalità 8 è passata in Debug e Release. Parte da 21/1/8 con il flag 166 preparato, cattura l’identità 5 e segue gli spostamenti fino al nodo piano 21/1/120. Il rilascio sul bersaglio originale riproduce il segmento 1028, imposta 1788 e sostituisce l’identità 5 con la 6 nel pannello.
 
+La stessa prova raccoglie l’oggetto 1 in 21/1/8 e, dopo l’uscita 1023 dal nodo piano, raccoglie l’oggetto 2 in 21/1/20. Passa per 21/1/19 per selezionare l’oggetto 1 e ritorna al dialogo 2, dove verifica i segmenti 378, 398 e 399 di `APDO.mov`, il ripristino dei flag 189 e 190 e l’identità 6 ancora equipaggiata. La prova estesa è passata in Debug e Release.
+
 Il percorso verso il porto attiva i cinque segmenti originali da 21/3/105 a 21/3/205, prende il passaggio da 21/3/204 verso 21/3/10, attraversa 21/3/12 e arriva in 21/2/1. Il percorso al porto riproduce i 77 fotogrammi dei record 5–6 di `ADwalk.mov` e raccoglie l’oggetto 7. Una prova Debug distinta verifica che l’azione 38 possa concedere l’identità 11 senza equipaggiarla, poi trascina l’identità su un bersaglio in 21/6/108 e verifica la sostituzione con la 17 dopo 81 fotogrammi del segmento 1013.
 
 Il controllo mirato `--boot-param=6` parte dalla scena originale 22/4/35 e invia un clic che resta premuto per la sequenza 54–56. In Debug e Release, senza oggetto selezionato, la regola ferma la camminata a 22/4/33 dopo 39 dei 57 fotogrammi. Impostando l’oggetto 1 come dato di prova, l’interazione presenta tutti i 57 fotogrammi e raggiunge 22/4/32.

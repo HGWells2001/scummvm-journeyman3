@@ -114,11 +114,15 @@ $identityTest = Invoke-ScummVM -TimeoutMs 160000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=8', '-d1', $target.Groups[1].Value
 )
-$identityReport = 'Journeyman 3 Atlantis identity check: captured identity 5, replaced by identity 6 in 21/1/120'
-if (!$identityTest.Contains($identityReport)) {
-    throw "ScummVM did not pass the Atlantis identity checkpoint. Log directory: $scratch`n$identityTest"
+foreach ($identityReport in @(
+    'Journeyman 3 Atlantis identity check: captured identity 5, replaced by identity 6 in 21/1/120',
+    'Journeyman 3 Atlantis item check: item 2 collected, item 1 shown, options 389 and 390 completed in 21/1/20'
+)) {
+    if (!$identityTest.Contains($identityReport)) {
+        throw "ScummVM did not pass the Atlantis checkpoint. Log directory: $scratch`n$identityTest"
+    }
+    Write-Output $identityReport
 }
-Write-Output $identityReport
 $media = Invoke-ScummVM -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=2', '-d1', $target.Groups[1].Value
