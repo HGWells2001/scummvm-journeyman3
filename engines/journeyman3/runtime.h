@@ -43,6 +43,7 @@ public:
 	Common::Error verifyElDoradoTemple();
 	Common::Error verifyElDoradoDialoguePickup();
 	Common::Error verifyWalkAcrossRooms();
+	Common::Error verifyElDoradoDisguiseJourney();
 	Common::Error start(bool verifyPrefix, bool unpacedNarrative = false);
 
 private:

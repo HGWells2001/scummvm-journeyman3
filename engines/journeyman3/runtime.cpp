@@ -2878,6 +2878,56 @@ Common::Error GogRuntime::verifyWalkAcrossRooms() {
 	return Common::kNoError;
 }
 
+Common::Error GogRuntime::verifyElDoradoDisguiseJourney() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(31, -1);
+	_state.setFlag(32, 22);
+	_state.setFlag(35, 1);
+	_state.setFlag(44, -1);
+	_state.setFlag(289, 1);
+	_state.setFlag(290, 1);
+	if (!loadInterfacePanels() || enter(23, 3, 15) != Result::kContinue ||
+	    verifyWalkStep(66, 290, 17, false) != Result::kContinue ||
+	    verifyIdentityCapture(31, 289) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Shangri-La identity 31 capture");
+	if (verifyTimePanelSelection(1) != Result::kContinue || _room->group != 22 ||
+	    _room->key != 1 || _node != 4 || !_state.flag(83))
+		return Common::Error(Common::kReadingFailed, "Shangri-La to El Dorado jump");
+	debug("Journeyman 3 El Dorado journey check: captured identity 31 in Shangri-La and traveled to 22/1/4");
+	if (verifyWalkStep(64, 34, 2, false) != Result::kContinue ||
+	    verifyWalkStep(64, 36, 1, false) != Result::kContinue ||
+	    verifyWalkStep(43, 10, 1, false) != Result::kContinue || verifySelectItem(10) != Result::kContinue ||
+	    verifyWalkStep(19, 233, 2, false) != Result::kContinue ||
+	    verifyWalkStep(68, 21, 25, false) != Result::kContinue ||
+	    verifyWalkStep(64, 50, 26, false) != Result::kContinue ||
+	    verifyWalkStep(86, 1026, 1, false) != Result::kContinue || _room->key != 3 ||
+	    verifyWalkStep(68, 1, 2, true) != Result::kContinue ||
+	    verifyWalkStep(68, 4, 8, false) != Result::kContinue ||
+	    verifyWalkStep(68, 12, 10, false) != Result::kContinue ||
+	    verifyWalkStep(68, 44, 28, false) != Result::kContinue ||
+	    verifyWalkStep(61, 4, 9, true) != Result::kContinue || _room->key != 4)
+		return Common::Error(Common::kReadingFailed, Common::String::format("El Dorado journey, room %d, node %d, opcode %u",
+		                                                                  _room->key, _node, _unsupported));
+	const int16 waypoints[] = {7, 10, 11, 12, 13, 14};
+	for (uint index = 0; index < ARRAYSIZE(waypoints); ++index) {
+		const int16 segment = 67 + index;
+		if (verifyWalkStep(68, segment, waypoints[index], true) != Result::kContinue)
+			return Common::Error(Common::kReadingFailed, Common::String::format("El Dorado approach, segment %d, node %d", segment, _node));
+	}
+	if (verifyWalkStep(64, 17, 15, false) != Result::kContinue ||
+	    verifyWalkStep(64, 20, 16, false) != Result::kContinue ||
+	    verifyDisguiseDrop(31) != Result::kContinue || _node != 116 || !_state.flag(257) ||
+	    verifyWalkStep(64, 27, 115, false) != Result::kContinue ||
+	    verifyWalkStep(64, 91, 114, false) != Result::kContinue ||
+	    verifyWalkStep(68, 81, 32, false) != Result::kContinue || _state.flag(45) != 10)
+		return Common::Error(Common::kReadingFailed, Common::String::format("El Dorado passage for identity 31, node %d, opcode %u",
+		                                                                  _node, _unsupported));
+	debug("Journeyman 3 El Dorado journey check: identity 31 opened the path to 22/4/32, item 10 selected");
+	return Common::kNoError;
+}
+
 Common::Error GogRuntime::verifyElDoradoTemple() {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();

@@ -140,6 +140,19 @@ foreach ($identityReport in @(
     }
     Write-Output $identityReport
 }
+$disguiseJourney = Invoke-ScummVM -TimeoutMs 300000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=13', '-d1', $target.Groups[1].Value
+)
+foreach ($journeyReport in @(
+    'Journeyman 3 El Dorado journey check: captured identity 31 in Shangri-La and traveled to 22/1/4',
+    'Journeyman 3 El Dorado journey check: identity 31 opened the path to 22/4/32, item 10 selected'
+)) {
+    if (!$disguiseJourney.Contains($journeyReport)) {
+        throw "ScummVM did not pass the Shangri-La to El Dorado checkpoint. Log directory: $scratch`n$disguiseJourney"
+    }
+    Write-Output $journeyReport
+}
 $dialoguePickup = Invoke-ScummVM -TimeoutMs 300000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=11', '-d1', $target.Groups[1].Value
