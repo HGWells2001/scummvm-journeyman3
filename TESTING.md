@@ -95,6 +95,8 @@ Il controllo `--boot-param=7` parte dal molo 21/2/9. Raccoglie l’oggetto 7, lo
 
 La modalità 7 è passata in Debug e Release. Una prova Release distinta ha proseguito a 21/7/15 senza ricaricare la scena. Dopo le opzioni 525, 538 e 526, gli script hanno impostato 183 e azzerato il flag di dialogo 14.
 
+Due prove mirate Release isolano la diramazione successiva. La prima prepara il flag 183 in 21/7/15, torna al traghettatore e sceglie 453 e 458. Verifica l’arrivo in 21/1/1 dopo lo spezzone 1001 e i due successivi di `APanim.mov`, fino al fotogramma 280. La seconda parte da 21/1/1 e raggiunge 21/1/8 con i segmenti 1–2, 3–6 e il ramo 19 dell’azione 66. Verifica il flag 182 e la raccolta dell’oggetto 1 con l’hotspot originale.
+
 Il percorso verso il porto attiva i cinque segmenti originali da 21/3/105 a 21/3/205, prende il passaggio da 21/3/204 verso 21/3/10, attraversa 21/3/12 e arriva in 21/2/1. Il percorso al porto riproduce i 77 fotogrammi dei record 5–6 di `ADwalk.mov` e raccoglie l’oggetto 7. Una prova Debug distinta verifica che l’azione 38 possa concedere l’identità 11 senza equipaggiarla, poi trascina l’identità su un bersaglio in 21/6/108 e verifica la sostituzione con la 17 dopo 81 fotogrammi del segmento 1013.
 
 Il controllo mirato `--boot-param=6` parte dalla scena originale 22/4/35 e invia un clic che resta premuto per la sequenza 54–56. In Debug e Release, senza oggetto selezionato, la regola ferma la camminata a 22/4/33 dopo 39 dei 57 fotogrammi. Impostando l’oggetto 1 come dato di prova, l’interazione presenta tutti i 57 fotogrammi e raggiunge 22/4/32.
