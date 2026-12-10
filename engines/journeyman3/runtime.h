@@ -44,7 +44,7 @@ public:
 	bool copyTransitionThumbnail(Graphics::Surface &target) const;
 	Common::Error verifyElDoradoArtifactReturn();
 	Common::Error verifyShangriLaArtifactReturn();
-	Common::Error verifyShangriLaWheels(bool approach);
+	Common::Error verifyShangriLaWheels(bool approach, bool visitBalcony);
 	Common::Error verifyShangriLaTunnelGate(bool fromArrival);
 	Common::Error verifyAtlantisArtifactReturn();
 	Common::Error verifyAtlantisIslandArtifact();
@@ -226,14 +226,16 @@ private:
 	Common::Error runAtlantisIdentityJourney();
 	Common::Error runAtlantisIdentityExchange();
 	Common::Error runAtlantisArtifactReturn();
-	Common::Error verifyShangriLaWheelApproach();
+	Common::Error verifyShangriLaWheelApproach(bool visitBalcony);
+	Common::Error verifyShangriLaBalcony();
+	Common::Error verifyShangriLaFirstDoors();
 	Common::Error verifyShangriLaTunnelEntry();
 	Common::Error verifyShangriLaTunnelSolution();
 	Common::Error verifyShangriLaGateReward();
 	Common::Error runElDoradoArtifactJourney();
 	Common::Error runElDoradoDisguiseJourney(bool continuous);
 	bool pointAtSceneRect(const int16 *rect, Common::Point &point);
-	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
+	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint, uint actionIndex = 0);
 	bool scenePoint(Common::Point screen, Common::Point &position) const;
 	Result dragPanoramaLine(Common::Point anchor, int16 target, int16 minPitch, int16 maxPitch);
 	void queuePanoramaLineTestMove();

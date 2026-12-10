@@ -215,19 +215,22 @@ if (!$artifact.Contains($artifactReport)) {
     throw "ScummVM did not pass the El Dorado artifact return checkpoint. Log directory: $scratch`n$artifact"
 }
 Write-Output $artifactReport
-$shangriWheels = Invoke-ScummVM -TimeoutMs 660000 -Arguments @(
+$shangriWheels = Invoke-ScummVM -TimeoutMs 960000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
-    '--gfx-mode=surfacesdl', '--boot-param=23', '-d1', $target.Groups[1].Value
+    '--gfx-mode=surfacesdl', '--boot-param=27', '-d1', $target.Groups[1].Value
 )
 $wheelMovies = [regex]::Matches($shangriWheels, 'Journeyman 3 wheel movie: STwheels\.mov, audio track (\d+), 73/73 frames')
 $wheelTracks = ($wheelMovies | ForEach-Object { $_.Groups[1].Value }) -join ','
 $tunnelReport = 'Journeyman 3 Shangri-La tunnel check: reached the wheels from the time travel arrival'
 $wheelReport = 'Journeyman 3 Shangri-La wheels check: six turns unlocked identity 33'
-if ($wheelTracks -ne '7,2,1,4,5,3' -or !$shangriWheels.Contains($tunnelReport) -or !$shangriWheels.Contains($wheelReport)) {
+$doorReport = 'Journeyman 3 Shangri-La door check: captured identities 33 and 34 and opened the first two doors'
+if ($wheelTracks -ne '7,2,1,4,5,3' -or !$shangriWheels.Contains($tunnelReport) -or
+    !$shangriWheels.Contains($wheelReport) -or !$shangriWheels.Contains($doorReport)) {
     throw "ScummVM did not pass the Shangri-La wheels checkpoint. Log directory: $scratch`n$shangriWheels"
 }
 Write-Output $tunnelReport
 Write-Output $wheelReport
+Write-Output $doorReport
 $shangriGate = Invoke-ScummVM -TimeoutMs 880000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=26', '-d1', $target.Groups[1].Value

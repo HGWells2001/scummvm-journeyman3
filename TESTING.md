@@ -143,6 +143,8 @@ La modalità 23 parte da 23/5/2, usa le orientazioni iniziali dei tunnel dallo s
 
 La modalità 25 ripete il percorso della modalità 14 dalla posizione di ritorno 22/3/12, salvata durante la prima visita per ottenere l’identità 26. Da lì il test torna al mercato per l’oggetto 10 e prosegue nella stessa sessione fino alla consegna e al salvataggio di 22/2/219. La modalità è passata in Debug e Release.
 
+La modalità 27 parte da 23/5/2 con la 13 disponibile e lo stato iniziale dei tunnel. Durante la deviazione raggiunge il balcone e cattura la 32, la scambia con la 34, poi riprende il percorso delle ruote fino alla 33. Usa i due travestimenti sulle prime porte e verifica i flag 336 e 337 e i consumi delle identità. Debug e Release arrivano entrambi a 23/6/14.
+
 La modalità 24 parte da 23/8/815 con le orientazioni 312 e 315 attive. Il clic sul comando ruota il tunnel, ricarica il panorama tramite l’azione 72 e attiva 302 e 272 nel sottoscript 9100. Il collaudo attraversa i tunnel con l’orientazione ottenuta, raggiunge 23/7/4 e cattura l’identità 39. La modalità è passata in Debug e Release.
 
 La modalità 26 usa le orientazioni di Nuova partita e percorre Shangri-La da 23/5/2. Cinque rotazioni, effettuate attraverso i comandi dei tunnel, portano lo script ad aprire il cancello. Il collaudo prosegue fino alla cattura dell’identità 39 senza reinizializzare la scena o impostare i flag di soluzione. La modalità è passata in Debug e Release.

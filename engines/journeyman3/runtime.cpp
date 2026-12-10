@@ -3537,12 +3537,14 @@ Common::Error GogRuntime::verifyShangriLaArtifactReturn() {
 	return Common::kNoError;
 }
 
-Common::Error GogRuntime::verifyShangriLaWheels(bool approach) {
+Common::Error GogRuntime::verifyShangriLaWheels(bool approach, bool visitBalcony) {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
 	_state.setFlag(1, 1);
 	_state.setFlag(44, -1);
 	_state.setFlag(331, 1);
+	if (visitBalcony)
+		_state.setFlag(295, 1);
 	if (approach) {
 		for (const int16 flag : {308, 309, 310, 313, 314, 315})
 			_state.setFlag(flag, 1);
@@ -3551,7 +3553,7 @@ Common::Error GogRuntime::verifyShangriLaWheels(bool approach) {
 	    grantIdentity(13) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Shangri-La wheel setup");
 	if (approach) {
-		const Common::Error arrival = verifyShangriLaWheelApproach();
+		const Common::Error arrival = verifyShangriLaWheelApproach(visitBalcony);
 		if (arrival.getCode() != Common::kNoError)
 			return arrival;
 	}
@@ -3584,7 +3586,7 @@ Common::Error GogRuntime::verifyShangriLaWheels(bool approach) {
 	    verifyIdentityCapture(33, 3) != Result::kContinue || !_state.flag(268))
 		return Common::Error(Common::kReadingFailed, "Shangri-La wheel reward");
 	debug("Journeyman 3 Shangri-La wheels check: six turns unlocked identity 33");
-	return Common::kNoError;
+	return visitBalcony ? verifyShangriLaFirstDoors() : Common::kNoError;
 }
 
 Common::Error GogRuntime::verifyShangriLaTunnelEntry() {
@@ -3620,10 +3622,15 @@ Common::Error GogRuntime::verifyShangriLaTunnelEntry() {
 	return Common::kNoError;
 }
 
-Common::Error GogRuntime::verifyShangriLaWheelApproach() {
+Common::Error GogRuntime::verifyShangriLaWheelApproach(bool visitBalcony) {
 	const Common::Error entry = verifyShangriLaTunnelEntry();
 	if (entry.getCode() != Common::kNoError)
 		return entry;
+	if (visitBalcony) {
+		const Common::Error balcony = verifyShangriLaBalcony();
+		if (balcony.getCode() != Common::kNoError)
+			return balcony;
+	}
 	if (verifyWalkStep(62, 8716, 8716, false) != Result::kContinue ||
 	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 715 ||
 	    verifyWalkStep(62, 7315, 7315, false) != Result::kContinue ||
@@ -3640,14 +3647,66 @@ Common::Error GogRuntime::verifyShangriLaWheelApproach() {
 	    verifyWalkStep(68, 6, 12, true) != Result::kContinue || _room->key != 4 ||
 	    verifyWalkStep(68, 4, 17, true) != Result::kContinue ||
 	    verifyWalkStep(68, 5, 11, true) != Result::kContinue ||
-	    verifyWalkStep(69, 12, 5, false) != Result::kContinue ||
-	    verifyWalkStep(64, 34, 6, false) != Result::kContinue ||
+	    verifyWalkStep(69, 12, 5, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Shangri-La approach from the tunnel exit, room %d, node %d, action %u",
+		                                                                    _room->key, _node, _unsupported));
+	if (visitBalcony && (verifyWalkStep(68, 25, 1, true) != Result::kContinue ||
+	    verifyWalkStep(64, 27, 3, false) != Result::kContinue ||
+	    verifyDisguiseDrop(32) != Result::kContinue || !_state.flag(270) ||
+	    verifyIdentityCapture(34, 3) != Result::kContinue || _state.flag(84) ||
+	    verifyWalkStep(64, 28, 1, false) != Result::kContinue ||
+	    verifyWalkStep(64, 33, 5, false) != Result::kContinue))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Shangri-La identity 34 exchange, node %d, action %u", _node, _unsupported));
+	if (verifyWalkStep(64, 34, 6, false) != Result::kContinue ||
 	    verifyWalkStep(64, 41, 10, false) != Result::kContinue ||
 	    verifyWalkStep(64, 42, 22, false) != Result::kContinue || _room->key != 6 ||
 	    verifyWalkStep(64, 1, 23, false) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, Common::String::format("Shangri-La wheel approach, room %d, node %d, action %u",
 		                                                                    _room->key, _node, _unsupported));
 	debug("Journeyman 3 Shangri-La tunnel check: reached the wheels from the time travel arrival");
+	return Common::kNoError;
+}
+
+Common::Error GogRuntime::verifyShangriLaBalcony() {
+	if (verifyWalkStep(90, 45, 815, false) != Result::kContinue || _state.flag(315) ||
+	    verifyWalkStep(62, 8191, 8191, false) != Result::kContinue ||
+	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 1 ||
+	    verifyWalkStep(62, 2, 5515, false) != Result::kContinue ||
+	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 515 ||
+	    verifyWalkStep(62, 5031, 5031, false) != Result::kContinue ||
+	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 31 ||
+	    verifyWalkStep(67, 1003, 30, false) != Result::kContinue ||
+	    verifyIdentityCapture(32, 295) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Shangri-La balcony identity, node %d, action %u", _node, _unsupported));
+	if (verifyWalkStep(64, 1006, 31, false) != Result::kContinue ||
+	    verifyWalkStep(62, 3105, 3105, false) != Result::kContinue ||
+	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 515 ||
+	    verifyWalkStep(62, 5155, 5155, false) != Result::kContinue ||
+	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 5 ||
+	    verifyWalkStep(62, 4, 1819, false) != Result::kContinue ||
+	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 815 ||
+	    verifyWalkStep(90, 46, 815, false) != Result::kContinue || !_state.flag(315))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Shangri-La balcony return, node %d, action %u", _node, _unsupported));
+	return Common::kNoError;
+}
+
+Common::Error GogRuntime::verifyShangriLaFirstDoors() {
+	if (!_state.flag(85) || !_state.flag(86) ||
+	    verifyWalkStep(64, 2, 1, false) != Result::kContinue ||
+	    verifyWalkStep(64, 8, 2, false) != Result::kContinue ||
+	    verifyWalkStep(64, 11, 4, false) != Result::kContinue ||
+	    verifyWalkStep(64, 13, 5, false) != Result::kContinue ||
+	    verifyWalkStep(71, 15, 6, true) != Result::kContinue ||
+	    verifyWalkStep(71, 15, 7, true) != Result::kContinue ||
+	    verifyWalkStep(71, 15, 8, true) != Result::kContinue ||
+	    verifyWalkStep(64, 46, 113, false) != Result::kContinue ||
+	    verifyDisguiseDrop(33) != Result::kContinue || !_state.flag(336) || _state.flag(85) ||
+	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 13 ||
+	    verifyWalkStep(64, 33, 114, false, 1) != Result::kContinue ||
+	    verifyDisguiseDrop(34) != Result::kContinue || !_state.flag(337) || _state.flag(86) ||
+	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 14)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Shangri-La first two doors, node %d, action %u", _node, _unsupported));
+	debug("Journeyman 3 Shangri-La door check: captured identities 33 and 34 and opened the first two doors");
 	return Common::kNoError;
 }
 
@@ -4687,16 +4746,17 @@ GogRuntime::Result GogRuntime::verifyInventorySelection() {
 	return Result::kContinue;
 }
 
-GogRuntime::Result GogRuntime::verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint) {
+GogRuntime::Result GogRuntime::verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint, uint actionIndex) {
 	const Node &node = *findNode(*_room, _node);
 	const Interaction *walk = nullptr;
 	for (const Interaction &interaction : node.interactions) {
-		if (interaction.spatialWords.size() < 5 || interaction.actions.empty())
+		if (interaction.spatialWords.size() < 5 || interaction.actions.size() <= actionIndex)
 			continue;
 		const int16 cursor = interaction.spatialWords.back();
 		if (cursor >= -299 && cursor <= -200)
 			continue;
-		if (interaction.actions.front().code() == opcode && interaction.actions.front().words[0] == segment) {
+		const Action &action = interaction.actions[actionIndex];
+		if (action.code() == opcode && action.words[0] == segment) {
 			walk = &interaction;
 			break;
 		}
