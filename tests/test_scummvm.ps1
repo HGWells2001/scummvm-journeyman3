@@ -216,11 +216,15 @@ $shangriArtifact = Invoke-ScummVM -TimeoutMs 360000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=19', '-d1', $target.Groups[1].Value
 )
-$shangriArtifactReport = 'Journeyman 3 Shangri-La artifact check: recovered identity 41, completed option 621 and delivered the artifact'
-if (!$shangriArtifact.Contains($shangriArtifactReport)) {
-    throw "ScummVM did not pass the Shangri-La artifact return checkpoint. Log directory: $scratch`n$shangriArtifact"
+foreach ($shangriArtifactReport in @(
+    'Journeyman 3 dialogue inventory check: selected the lotus and empty hand in the same conversation',
+    'Journeyman 3 Shangri-La artifact check: recovered identity 41, completed option 621 and delivered the artifact'
+)) {
+    if (!$shangriArtifact.Contains($shangriArtifactReport)) {
+        throw "ScummVM did not pass the Shangri-La artifact return checkpoint. Log directory: $scratch`n$shangriArtifact"
+    }
+    Write-Output $shangriArtifactReport
 }
-Write-Output $shangriArtifactReport
 $atlantisArtifact = Invoke-ScummVM -TimeoutMs 180000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=20', '-d1', $target.Groups[1].Value

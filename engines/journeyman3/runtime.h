@@ -141,6 +141,7 @@ private:
 	                                                  Result &result);
 	Result openInventoryGrid();
 	Result selectInventoryItem();
+	bool inventoryItemPoint(int16 item, Common::Point &point) const;
 	void drawInventory();
 	const SoundResource *findSound(int16 key) const;
 	Common::String soundFilename(int16 key) const;
@@ -328,7 +329,11 @@ private:
 	bool _pictureEnabled = true;
 	bool _selectingAmbience = false;
 	bool _unpacedNarrative = false;
-	Common::Array<int16> _verifyDialogueChoices;
+	struct DialogueInput {
+		int16 label;
+		int16 item;
+	};
+	Common::Array<DialogueInput> _verifyDialogueChoices;
 	Graphics::ManagedSurface _background;
 	bool _backgroundInViewport = false;
 };

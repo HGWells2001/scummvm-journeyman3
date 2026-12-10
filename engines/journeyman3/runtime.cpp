@@ -1082,6 +1082,7 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
                                                                 Result &result) {
 	const ConversationOption *pickup = nullptr;
 	const ConversationLabel *pickupLabel = nullptr;
+	const ConversationOption *inventory = nullptr;
 	struct IdentityOption {
 		const ConversationOption *option;
 		const ConversationLabel *label;
@@ -1103,14 +1104,17 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 			}
 		} else if (!label->dropIdentities.empty()) {
 			identityOptions.push_back(IdentityOption{options[index], &*label});
-		} else if (!label->itemDropControl) {
+		} else if (label->itemDropControl) {
+			if (!inventory)
+				inventory = options[index];
+		} else {
 			++index;
 			continue;
 		}
 		options.remove_at(index);
 	}
 	const Graphics::Font *font = FontMan.getFontByUsage(Graphics::FontManager::kConsoleFont);
-	if (!font || (options.empty() && !pickup && identityOptions.empty()))
+	if (!font || (options.empty() && !pickup && !inventory && identityOptions.empty()))
 		return nullptr;
 	const int rowHeight = font->getFontHeight() + 6;
 	const int visible = MIN<int>(options.size(), 8);
@@ -1121,8 +1125,10 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 	int first = 0;
 	const int last = options.size() - visible;
 	const Node *node = findNode(*_room, _node);
+	int16 verifyItem = -1;
 	if (!_verifyDialogueChoices.empty()) {
-		const int16 key = _verifyDialogueChoices.back();
+		const DialogueInput choice = _verifyDialogueChoices.back();
+		const int16 key = choice.label;
 		Common::Event click;
 		click.type = Common::EVENT_LBUTTONDOWN;
 		const auto identity = Common::find_if(identityOptions.begin(), identityOptions.end(), [key](const IdentityOption &choice) {
@@ -1139,6 +1145,10 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 			_system.getEventManager()->pushEvent(click);
 			click.type = Common::EVENT_LBUTTONUP;
 			click.mouse = Common::Point(kItemPreview.left + 20, kItemPreview.top + 20);
+			_system.getEventManager()->pushEvent(click);
+		} else if (inventory && inventory->label == key && choice.item >= 0) {
+			verifyItem = choice.item;
+			click.mouse = Common::Point(kInventoryPanel.left + 12, kInventoryPanel.top + 10);
 			_system.getEventManager()->pushEvent(click);
 		} else {
 			const auto choice = Common::find_if(options.begin(), options.end(),
@@ -1170,6 +1180,39 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 		}
 		Common::Event event;
 		while (_system.getEventManager()->pollEvent(event)) {
+			if (_inventoryGrid.getPixels()) {
+				trackInput(event);
+				if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE) {
+					_inventoryGrid.free();
+					return nullptr;
+				}
+				if (event.type == Common::EVENT_LBUTTONUP) {
+					result = selectInventoryItem();
+					if (verifyItem >= 0 && _state.flag(45) != verifyItem)
+						result = Result::kInvalid;
+					return result == Result::kContinue ? inventory : nullptr;
+				}
+				continue;
+			}
+			if (inventory && !draggingPickup && !_identityPanelPressed && !_identityGrid.getPixels() && _draggedIdentity < 0 &&
+			    !_state.flag(46) && event.type == Common::EVENT_LBUTTONDOWN && kInventoryPanel.contains(event.mouse)) {
+				trackInput(event);
+				result = openInventoryGrid();
+				if (result != Result::kContinue)
+					return nullptr;
+				if (verifyItem >= 0) {
+					Common::Event release = event;
+					release.type = Common::EVENT_LBUTTONUP;
+					if (!inventoryItemPoint(verifyItem, release.mouse)) {
+						_inventoryGrid.free();
+						result = Result::kInvalid;
+						return nullptr;
+					}
+					_system.getEventManager()->pushEvent(release);
+				}
+				present();
+				continue;
+			}
 			const bool identityInput = _identityPanelPressed || _identityGrid.getPixels() || _draggedIdentity >= 0 ||
 			                           (event.type == Common::EVENT_LBUTTONDOWN && kIdentityDropArea.contains(event.mouse));
 			if (identityInput && node && !_identities.empty()) {
@@ -1227,6 +1270,7 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 		updateAmbience();
 		_system.delayMillis(10);
 	}
+	_inventoryGrid.free();
 	return nullptr;
 }
 
@@ -1523,6 +1567,16 @@ GogRuntime::Result GogRuntime::selectInventoryItem() {
 		return Result::kInvalid;
 	_state.setFlag(45, _inventoryChoices[cell]);
 	return Result::kContinue;
+}
+
+bool GogRuntime::inventoryItemPoint(int16 item, Common::Point &point) const {
+	const auto choice = Common::find(_inventoryChoices.begin(), _inventoryChoices.end(), item);
+	if (choice == _inventoryChoices.end())
+		return false;
+	const uint cell = choice - _inventoryChoices.begin();
+	point = Common::Point(kInventoryGridLeft + (cell % kInventoryColumns) * kInventoryCellWidth + kInventoryCellWidth / 2,
+	                      kViewportBottom - (cell / kInventoryColumns) * kInventoryCellHeight - kInventoryCellHeight / 2);
+	return true;
 }
 
 void GogRuntime::drawInventory() {
@@ -3334,9 +3388,14 @@ Common::Error GogRuntime::verifyShangriLaArtifactReturn() {
 	}
 	if (verifyWalkStep(43, 16, 5, false) != Result::kContinue || !_state.flag(113))
 		return Common::Error(Common::kReadingFailed, "Shangri-La lotus pickup");
-	_verifyDialogueChoices.push_back(621);
-	if (verifyWalkStep(86, 1005, 5, false) != Result::kContinue || !_verifyDialogueChoices.empty() || !_state.flag(94))
+	_verifyDialogueChoices.push_back(DialogueInput{621, -1});
+	_verifyDialogueChoices.push_back(DialogueInput{616, 0});
+	_verifyDialogueChoices.push_back(DialogueInput{620, -1});
+	_verifyDialogueChoices.push_back(DialogueInput{616, 16});
+	if (verifyWalkStep(86, 1005, 5, false) != Result::kContinue || !_verifyDialogueChoices.empty() || !_state.flag(616) ||
+	    !_state.flag(626) || _state.flag(45) || !_state.flag(94))
 		return Common::Error(Common::kReadingFailed, Common::String::format("Shangri-La artifact dialogue, action %u", _unsupported));
+	debug("Journeyman 3 dialogue inventory check: selected the lotus and empty hand in the same conversation");
 	if (hover(*findNode(*_room, _node)) != Result::kContinue || _room->group != 2 || _room->key != 1 ||
 	    _node != 101 || !_state.flag(298) || _state.flag(119) != 1 || _state.flag(94))
 		return Common::Error(Common::kReadingFailed, Common::String::format("Shangri-La artifact return, node %d, action %u", _node, _unsupported));
@@ -4108,12 +4167,8 @@ GogRuntime::Result GogRuntime::verifySelectItem(int16 item) {
 	click.mouse = Common::Point(kInventoryPanel.left + 12, kInventoryPanel.top + 10);
 	if (handleInput(node, click) != Result::kContinue || !_inventoryGrid.getPixels())
 		return Result::kInvalid;
-	const auto choice = Common::find(_inventoryChoices.begin(), _inventoryChoices.end(), item);
-	if (choice == _inventoryChoices.end())
+	if (!inventoryItemPoint(item, click.mouse))
 		return Result::kInvalid;
-	const uint cell = choice - _inventoryChoices.begin();
-	click.mouse = Common::Point(kInventoryGridLeft + (cell % kInventoryColumns) * kInventoryCellWidth + kInventoryCellWidth / 2,
-	                            kViewportBottom - (cell / kInventoryColumns) * kInventoryCellHeight - kInventoryCellHeight / 2);
 	if (handleInput(node, click) != Result::kContinue || _state.flag(45) != item)
 		return Result::kInvalid;
 	click.type = Common::EVENT_LBUTTONUP;
@@ -4133,7 +4188,7 @@ GogRuntime::Result GogRuntime::verifyConversationChoices(int16 actor, const int1
 	if (talk == node.interactions.end() || !pointAtSceneRect(&talk->spatialWords[0], click.mouse))
 		return Result::kInvalid;
 	for (uint index = count; index > 0; --index)
-		_verifyDialogueChoices.push_back(choices[index - 1]);
+		_verifyDialogueChoices.push_back(DialogueInput{choices[index - 1], -1});
 	const Result result = handleInput(node, click);
 	return _verifyDialogueChoices.empty() ? result : Result::kInvalid;
 }
