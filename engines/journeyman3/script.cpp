@@ -114,17 +114,17 @@ bool readKeys(WordStream &stream, int16 key, Common::Array<int16> &keys) {
 	return true;
 }
 
-bool readAmbience(WordStream &stream, Room &room) {
+bool readNodeRuleEntries(WordStream &stream, Common::Array<NodeRuleEntry> &entries) {
 	for (;;) {
 		int16 key;
 		if (!stream.take(key))
 			return false;
 		if (!key)
 			return true;
-		AmbientEntry ambient;
-		if (!readKeys(stream, key, ambient.keys) || !readRules(stream, ambient.rules))
+		NodeRuleEntry entry;
+		if (!readKeys(stream, key, entry.keys) || !readRules(stream, entry.rules))
 			return false;
-		room.ambience.push_back(Common::move(ambient));
+		entries.push_back(Common::move(entry));
 	}
 }
 
@@ -519,7 +519,7 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 		if (!pointers)
 			return false;
 		for (int i = 0; i < count; ++i) {
-			const byte *record = data.at(READ_LE_UINT32(pointers + i * 4), 20);
+			const byte *record = data.at(READ_LE_UINT32(pointers + i * 4), 24);
 			if (!record)
 				return false;
 			const uint32 start = READ_LE_UINT32(record + 4);
@@ -543,7 +543,13 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 			const uint32 ambient = READ_LE_UINT32(record + 8);
 			if (ambient) {
 				WordStream ambientStream(data, ambient);
-				if (!readAmbience(ambientStream, room))
+				if (!readNodeRuleEntries(ambientStream, room.ambience))
+					return false;
+			}
+			const uint32 arthur = READ_LE_UINT32(record + 20);
+			if (arthur) {
+				WordStream arthurStream(data, arthur);
+				if (!readNodeRuleEntries(arthurStream, room.arthur))
 					return false;
 			}
 			for (const Span &existing : spans)

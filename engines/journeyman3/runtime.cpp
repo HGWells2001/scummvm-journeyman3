@@ -298,10 +298,15 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		return Result::kContinue;
 	}
 	case 35:
-		if (action.arity() != 1 || a <= 0 || a >= 2048)
+	case 36:
+	case 37: {
+		const int flag = code == 37 ? a + _node / 100 : a;
+		if (action.arity() != 1 || flag <= 0 || flag >= 2048)
 			return Result::kInvalid;
-		state.setFlag(a, _node / 100);
+		const int value = code == 35 ? _node / 100 : code == 36 ? _node % 100 : 1;
+		state.setFlag(flag, value);
 		return Result::kContinue;
+	}
 	case 38:
 		return action.arity() == 1 ? grantIdentity(a) : Result::kInvalid;
 	case 39:
@@ -313,11 +318,20 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		if (action.arity() != (code == 54 ? 1u : 2u))
 			return Result::kInvalid;
 		return state.flag(45) == a || (code == 55 && state.flag(45) == b) ? Result::kContinue : Result::kReturn;
-	case 56: {
-		if (action.arity() != 2)
+	case 56:
+	case 57:
+	case 58: {
+		if (action.arity() != (code == 58 ? 4u : 2u))
 			return Result::kInvalid;
+		const int pitch = int(_pitch);
+		if (code != 56 && (pitch < a || pitch > b))
+			return Result::kReturn;
+		if (code == 57)
+			return Result::kContinue;
+		const int minYaw = code == 56 ? a : c;
+		const int maxYaw = code == 56 ? b : action.words[3];
 		const int yaw = int(_yaw);
-		const bool inRange = a <= b ? yaw >= a && yaw <= b : yaw >= a || yaw <= b;
+		const bool inRange = minYaw <= maxYaw ? yaw >= minYaw && yaw <= maxYaw : yaw >= minYaw || yaw <= maxYaw;
 		return inRange ? Result::kContinue : Result::kReturn;
 	}
 	case 41:
@@ -615,16 +629,28 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		refreshSpeechState();
 		return Result::kContinue;
 	case 133:
+	case 134:
 	case 135:
-		if (action.arity() != 1 || a < 0 || a >= 2048)
+	case 136: {
+		const bool limited = code == 134 || code == 136;
+		if (action.arity() != (limited ? 4u : 1u) || a < 0 || a >= 2048)
 			return Result::kInvalid;
+		if (limited) {
+			const int tolerance = action.words[3];
+			const double yawDelta = fmod(_yaw - c + 720.0, 360.0);
+			if (ABS(int(_pitch - b)) >= tolerance / 2 || int(MIN(yawDelta, 360.0 - yawDelta)) >= tolerance)
+				return Result::kContinue;
+		}
 		if (!state.flag(a)) {
-			if (code == 133)
+			if (code <= 134)
 				_arthurHint = a;
 			else
 				_arthurComment = a;
 		}
 		return Result::kContinue;
+	}
+	case 137:
+		return action.arity() == 1 ? runArthurRules(a) : Result::kInvalid;
 	case 138:
 	case 140:
 		if (action.arity())
@@ -889,7 +915,7 @@ void GogRuntime::drawArtifactMask(Graphics::ManagedSurface &buffer) {
 }
 
 GogRuntime::Result GogRuntime::selectAmbience(const Room &room, int16 key) {
-	for (const AmbientEntry &entry : room.ambience) {
+	for (const NodeRuleEntry &entry : room.ambience) {
 		for (int16 entryKey : entry.keys) {
 			if (entryKey != key)
 				continue;
@@ -2227,6 +2253,35 @@ GogRuntime::Result GogRuntime::dispatchInteraction(const Interaction &interactio
 	return result == Result::kReturn ? Result::kContinue : result;
 }
 
+GogRuntime::Result GogRuntime::runArthurRules(int16 key) {
+	if (!_room || _arthurRuleDepth >= 64)
+		return Result::kInvalid;
+	const Room &room = *_room;
+	++_arthurRuleDepth;
+	Result result = Result::kContinue;
+	for (const NodeRuleEntry &entry : room.arthur) {
+		if (Common::find(entry.keys.begin(), entry.keys.end(), key) == entry.keys.end())
+			continue;
+		uint failed = 0;
+		result = _state.runRules(entry.rules, failed, this);
+		if (result != Result::kContinue || _room != &room) {
+			if (result == Result::kUnsupported && !_unsupported)
+				_unsupported = failed;
+			break;
+		}
+	}
+	--_arthurRuleDepth;
+	return result;
+}
+
+GogRuntime::Result GogRuntime::updateArthur() {
+	if (!_state.flag(47) || (_state.flag(28) && _system.getMixer()->isSoundHandleActive(_speechSound)))
+		return Result::kContinue;
+	_arthurHint = _arthurComment = 0;
+	const Result global = runArthurRules(-999);
+	return global == Result::kContinue ? runArthurRules(_node) : global;
+}
+
 GogRuntime::Result GogRuntime::hover(const Node &node) {
 	for (const Interaction &interaction : node.interactions) {
 		if (interaction.selector == -1) {
@@ -2348,7 +2403,8 @@ GogRuntime::Result GogRuntime::tickPanorama(const Node &node, uint32 second) {
 		_pitch = CLIP<double>(_pitch + (_mouse.y - kViewport.top - kViewport.height() / 2) / 64.0,
 		                      -80.0, 60.0);
 	}
-	return hover(node);
+	const Result result = hover(node);
+	return result == Result::kContinue ? updateArthur() : result;
 }
 
 bool GogRuntime::scenePoint(Common::Point screen, Common::Point &position) const {
@@ -3804,6 +3860,34 @@ Common::Error GogRuntime::verifyAtlantisArtifactReturn() {
 	if (!loadInterfacePanels() || enter(21, 5, 1) != Result::kContinue || grantIdentity(2) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Atlantis artifact setup");
 	return runAtlantisArtifactReturn();
+}
+
+Common::Error GogRuntime::verifyAtlantisArthurClue() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	_state.setFlag(47, 1);
+	_state.setFlag(195, 3);
+	_state.setFlag(202, 1);
+	if (!loadInterfacePanels() || enter(21, 2, 12) != Result::kContinue ||
+	    verifyWalkStep(43, 8, 12, false) != Result::kContinue || verifySelectItem(8) != Result::kContinue ||
+	    verifyWalkStep(86, 1012, 13, false) != Result::kContinue || verifyWalkStep(66, 203, 8, false) != Result::kContinue ||
+	    verifyWalkStep(64, 6, 9, false) != Result::kContinue || verifyWalkStep(43, 7, 9, false) != Result::kContinue ||
+	    tickPanorama(*findNode(*_room, _node), 1) != Result::kContinue || _state.flag(196))
+		return Common::Error(Common::kReadingFailed, "Atlantis Arthur clue setup");
+	const int16 dockChoices[] = {557, 558};
+	if (verifyConversationChoices(7, dockChoices, ARRAYSIZE(dockChoices)) != Result::kContinue ||
+	    !_state.flag(567) || _state.flag(196))
+		return Common::Error(Common::kReadingFailed, "Atlantis original dock dialogue before the clue");
+	if (tickPanorama(*findNode(*_room, _node), 2) != Result::kContinue ||
+	    !_state.flag(196) || !_state.flag(1234) ||
+	    waitForCondition(27) != Result::kContinue ||
+	    tickPanorama(*findNode(*_room, _node), 3) != Result::kContinue ||
+	    _system.getMixer()->isSoundHandleActive(_speechSound))
+		return Common::Error(Common::kReadingFailed, "Atlantis contextual Arthur clue after the dock dialogue");
+	debug("Journeyman 3 Arthur clue check: the dock conversation triggered cue 1234 and unlocked flag 196");
+	return Common::kNoError;
 }
 
 Common::Error GogRuntime::verifyAtlantisIslandArtifact() {

@@ -41,7 +41,7 @@ struct Node {
 	Common::Array<Interaction> interactions;
 };
 
-struct AmbientEntry {
+struct NodeRuleEntry {
 	Common::Array<int16> keys;
 	Common::Array<Rule> rules;
 };
@@ -139,7 +139,8 @@ struct Room {
 	char archiveTag[3];
 	Common::String dialogueDirectory;
 	Common::Array<Node> nodes;
-	Common::Array<AmbientEntry> ambience;
+	Common::Array<NodeRuleEntry> ambience;
+	Common::Array<NodeRuleEntry> arthur;
 	Common::Array<MovieSegment> movieSegments;
 	Common::Array<WalkStopRule> walkStops;
 	Common::Array<Conversation> conversations;

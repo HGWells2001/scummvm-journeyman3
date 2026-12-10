@@ -255,6 +255,15 @@ foreach ($shangriArtifactReport in @(
     }
     Write-Output $shangriArtifactReport
 }
+$arthurClue = Invoke-ScummVM -TimeoutMs 240000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=29', '-d1', $target.Groups[1].Value
+)
+$arthurClueReport = 'Journeyman 3 Arthur clue check: the dock conversation triggered cue 1234 and unlocked flag 196'
+if (!$arthurClue.Contains($arthurClueReport)) {
+    throw "ScummVM did not pass the contextual Arthur checkpoint. Log directory: $scratch`n$arthurClue"
+}
+Write-Output $arthurClueReport
 $atlantisArtifact = Invoke-ScummVM -TimeoutMs 600000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=28', '-d1', $target.Groups[1].Value

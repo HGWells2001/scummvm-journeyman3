@@ -48,6 +48,7 @@ public:
 	Common::Error verifyShangriLaTunnelGate(bool fromArrival);
 	Common::Error verifyAtlantisArtifactReturn();
 	Common::Error verifyAtlantisIslandArtifact();
+	Common::Error verifyAtlantisArthurClue();
 	Common::Error verifyWalkStops();
 	Common::Error verifyAtlantisFerry();
 	Common::Error verifyAtlantisReturnTrip();
@@ -192,6 +193,8 @@ private:
 	Result dispatchRules(const Node &node);
 	Result dispatchInteraction(const Interaction &interaction);
 	Result hover(const Node &node);
+	Result runArthurRules(int16 key);
+	Result updateArthur();
 	Result tickPanorama(const Node &node, uint32 second);
 	Result handleInput(const Node &node, const Common::Event &event);
 	Result verifyPanoramaPickup(const Node &node, const Interaction &hotspot);
@@ -336,6 +339,7 @@ private:
 	Audio::SoundHandle _effectSound;
 	Audio::SoundHandle _speechSound;
 	int16 _speechKey = 0;
+	uint _arthurRuleDepth = 0;
 	int16 _arthurHint = 0;
 	int16 _arthurComment = 0;
 	int16 _draggedIdentity = -1;
