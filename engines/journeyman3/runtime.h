@@ -49,6 +49,7 @@ public:
 	Common::Error verifyAtlantisArtifactReturn();
 	Common::Error verifyAtlantisIslandArtifact();
 	Common::Error verifyAtlantisArthurClue();
+	Common::Error verifyAtlantisWaterways();
 	Common::Error verifyWalkStops();
 	Common::Error verifyAtlantisFerry();
 	Common::Error verifyAtlantisReturnTrip();
@@ -229,6 +230,7 @@ private:
 	Common::Error runAtlantisIdentityJourney();
 	Common::Error runAtlantisIdentityExchange();
 	Common::Error runAtlantisArtifactReturn();
+	Common::Error runAtlantisIslandArtifact();
 	Common::Error verifyShangriLaWheelApproach(bool visitBalcony);
 	Common::Error verifyShangriLaBalcony();
 	Common::Error verifyShangriLaFirstDoors();

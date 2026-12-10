@@ -3890,6 +3890,53 @@ Common::Error GogRuntime::verifyAtlantisArthurClue() {
 	return Common::kNoError;
 }
 
+Common::Error GogRuntime::verifyAtlantisWaterways() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_unpacedNarrative = true;
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	_state.setFlag(221, 1);
+	_state.setFlag(226, 1);
+	if (!loadInterfacePanels() || enter(21, 4, 1) != Result::kContinue ||
+	    collectItem(2, false) != Result::kContinue || collectItem(7, false) != Result::kContinue ||
+	    collectItem(8, false) != Result::kContinue || grantIdentity(2) != Result::kContinue ||
+	    verifySelectItem(7) != Result::kContinue || enter(21, 4, 101) != Result::kContinue ||
+	    verifyWalkStep(43, 3, 1, false) != Result::kContinue || verifyWalkStep(64, 1, 2, false) != Result::kContinue ||
+	    verifyWalkStep(43, 4, 2, false) != Result::kContinue ||
+	    verifyWalkStep(64, 2, 1, false) != Result::kContinue ||
+	    verifySelectItem(2) != Result::kContinue || verifyWalkStep(64, 1, 2, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Atlantis guide preparation for the waterways");
+	const int16 guideChoices[] = {468};
+	if (verifyConversationChoices(4, guideChoices, ARRAYSIZE(guideChoices)) != Result::kContinue || !_state.flag(161) ||
+	    verifyWalkStep(64, 2, 1, false) != Result::kContinue || verifySelectItem(7) != Result::kContinue ||
+	    verifyConversationChoices(3, nullptr, 0) != Result::kContinue ||
+	    _room->key != 6 || _node != 2 || _state.flag(161))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis ferry to the waterways, room %d, node %d, action %u",
+		                                                                    _room->key, _node, _unsupported));
+	if (verifyWalkStep(68, 2, 3, true) != Result::kContinue ||
+	    verifyWalkStep(68, 3, 4, true) != Result::kContinue ||
+	    verifyWalkStep(64, 5, 5, false) != Result::kContinue ||
+	    verifyWalkStep(64, 6, 6, false) != Result::kContinue ||
+	    verifyDisguiseDrop(2) != Result::kContinue || _state.flag(226) || !_state.flag(1784) || !_state.flag(54) ||
+	    verifyWalkStep(64, 13, 5, false) != Result::kContinue ||
+	    verifyWalkStep(64, 14, 4, false) != Result::kContinue ||
+	    verifyWalkStep(68, 18, 2, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis draining the waterways, node %d, action %u",
+		                                                                    _node, _unsupported));
+	debug("Journeyman 3 Atlantis waterways check: the ferry reached the canal controls and identity 2 drained the water");
+	const int16 islandChoices[] = {452, 458};
+	if (verifyConversationChoices(3, islandChoices, ARRAYSIZE(islandChoices)) != Result::kContinue ||
+	    _room->key != 7 || _node != 1 ||
+	    verifyWalkStep(64, 1, 2, false) != Result::kContinue ||
+	    verifyWalkStep(69, 2, 4, false) != Result::kContinue ||
+	    verifyWalkStep(64, 4, 5, false) != Result::kContinue ||
+	    verifyWalkStep(69, 7, 9, false) != Result::kContinue || _state.flag(226))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis ferry back to the island, room %d, node %d, action %u",
+		                                                                    _room->key, _node, _unsupported));
+	return runAtlantisIslandArtifact();
+}
+
 Common::Error GogRuntime::verifyAtlantisIslandArtifact() {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
@@ -3900,6 +3947,10 @@ Common::Error GogRuntime::verifyAtlantisIslandArtifact() {
 	if (!loadInterfacePanels() || enter(21, 7, 9) != Result::kContinue || collectItem(8, false) != Result::kContinue ||
 	    grantIdentity(2) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Atlantis island artifact setup");
+	return runAtlantisIslandArtifact();
+}
+
+Common::Error GogRuntime::runAtlantisIslandArtifact() {
 	const Node &scene = *findNode(*_room, _node);
 	const auto rope = Common::find_if(scene.interactions.begin(), scene.interactions.end(), [](const Interaction &input) {
 		return input.actions.size() > 1 && input.actions[1].code() == 41;

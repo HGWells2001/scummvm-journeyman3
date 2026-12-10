@@ -264,11 +264,12 @@ if (!$arthurClue.Contains($arthurClueReport)) {
     throw "ScummVM did not pass the contextual Arthur checkpoint. Log directory: $scratch`n$arthurClue"
 }
 Write-Output $arthurClueReport
-$atlantisArtifact = Invoke-ScummVM -TimeoutMs 600000 -Arguments @(
+$atlantisArtifact = Invoke-ScummVM -TimeoutMs 900000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
-    '--gfx-mode=surfacesdl', '--boot-param=28', '-d1', $target.Groups[1].Value
+    '--gfx-mode=surfacesdl', '--boot-param=30', '-d1', $target.Groups[1].Value
 )
 foreach ($atlantisArtifactReport in @(
+    'Journeyman 3 Atlantis waterways check: the ferry reached the canal controls and identity 2 drained the water',
     'Journeyman 3 Atlantis rope check: attached the rope by dragging across the panorama',
     'Journeyman 3 Atlantis temple check: the original gate opened the artifact route from the island',
     'Journeyman 3 movie ambience: restored full volume at frame 676 over 20 ticks',
