@@ -21,6 +21,7 @@ Ultima revisione pubblicata con un nuovo percorso verificato `7172e5c`.
 - La modalità 39 ha completato in Debug e Release il percorso da 21/1/18 alla consegna di Atlantide. Usa il traghetto dalla città, svolge i due colloqui preliminari, apre le rocce, svuota i canali, passa dal tempio e consegna l’artefatto.
 - La modalità 40 ha superato in Release il percorso da 23/5/2 all’identità 36. La prova trova gli indizi, apre il passaggio al villaggio con il dialogo originale e ottiene la 35 a palazzo prima dello scambio. La modalità 43 ha superato in Release il viaggio dall’isola per tornare alla guardia liberata, ottenere la 19 e raggiungere la guida.
 - La modalità 46 ha raggiunto in Release 23/6/14 partendo dal cancello già risolto a 23/7/4. Usa le rotazioni originali dei tunnel per tornare al balcone e alle ruote, acquisisce le identità 33 e 34 e apre le prime due porte.
+- I pulsanti originali Carica partita, Opzioni e Esci sono collegati ai comandi ScummVM. La modalità 50 verifica in Debug e Release il dispatch dei tre hotspot e l’uscita del motore.
 - Verificata in sola lettura l'installazione GOG inglese 1207659009. Contiene 942 file per 4.157.994.167 byte.
 - Letti e convalidati 25 indici ARC, con 873 membri JPEG e 377 membri BMP. Un controllo separato ha decodificato tutte le immagini in memoria con Pillow 11.3.0.
 - Rilevate 801 risorse AIFF e 95 file MOV. FFprobe ha aperto 94 MOV e 801 AIFF. `data/TD/TDwalk.mov` ha il solo atomo visibile `mdat` e FFprobe segnala l'assenza di `moov`.

@@ -396,6 +396,15 @@ foreach ($closingReport in @(
     }
     Write-Output $closingReport
 }
+$titleCommands = Invoke-ScummVM -TimeoutMs 120000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=50', '-d1', $target.Groups[1].Value
+)
+$titleReport = 'Journeyman 3 title menu: original hotspots selected load, options and quit'
+if (!$titleCommands.Contains($titleReport)) {
+    throw "ScummVM did not pass the title commands checkpoint. Log directory: $scratch`n$titleCommands"
+}
+Write-Output $titleReport
 $startup = Invoke-ScummVM -TimeoutMs 3000000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value

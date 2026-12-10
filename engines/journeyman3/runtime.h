@@ -70,6 +70,7 @@ public:
 	Common::Error verifyWalkAcrossRooms();
 	Common::Error verifyElDoradoDisguiseJourney(bool continuous, bool revisit = false);
 	Common::Error start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot);
+	Common::Error verifyTitleCommands(Engine &engine);
 	bool canLoadFromMenu() const;
 	bool canSaveFromMenu() const;
 	Common::Error writeSave(Common::WriteStream &stream) const;
@@ -278,7 +279,9 @@ private:
 	Result dragPanoramaLine(Common::Point anchor, int16 target, int16 minPitch, int16 maxPitch);
 	void queuePanoramaLineTestMove();
 	const Interaction *hitTest(const Node &node, int16 disguise = -1, bool portraitDrag = true);
-	Common::Error runMenu();
+	enum class MenuCommand { kNone, kQuit, kLoad, kOptions };
+	Result runMenuCommand(Engine &engine);
+	Common::Error runMenu(Engine &engine);
 	void trackInput(const Common::Event &event);
 	bool waitForInputOrTime(uint32 millis, bool waitForMouseRelease);
 	bool hasViewport() const;
@@ -312,6 +315,7 @@ private:
 	uint _unsupported = 0;
 	int _inputLocks = 0;
 	bool _atMenuPoll = false;
+	MenuCommand _menuCommand = MenuCommand::kNone;
 	bool _previousCursorVisible;
 	int16 _backgroundKey = 0;
 	uint32 _timeOrigin = 0;

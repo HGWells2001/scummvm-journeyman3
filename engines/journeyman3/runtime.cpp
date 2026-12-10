@@ -13,12 +13,16 @@
 #include "common/ptr.h"
 #include "common/system.h"
 #include "common/textconsole.h"
+#include "common/translation.h"
 #include "common/util.h"
+#include "engines/dialogs.h"
 #include "engines/engine.h"
 #include "engines/util.h"
 #include "graphics/cursorman.h"
 #include "graphics/font.h"
 #include "graphics/fontman.h"
+#include "gui/message.h"
+#include "gui/saveload.h"
 #include "image/bmp.h"
 #include "image/jpeg.h"
 #include "journeyman3/archive.h"
@@ -697,6 +701,13 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			return Result::kInvalid;
 		present();
 		return Result::kContinue;
+	case 150:
+	case 153:
+	case 154:
+		if (action.arity())
+			return Result::kInvalid;
+		_menuCommand = code == 150 ? MenuCommand::kQuit : code == 153 ? MenuCommand::kLoad : MenuCommand::kOptions;
+		return Result::kContinue;
 	case 151:
 	case 152:
 		if (action.arity())
@@ -759,6 +770,9 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			return Result::kInvalid;
 		state.setFlag(a, artifactsMatch());
 		return Result::kContinue;
+	case 174:
+		// The GOG action's callback at 0x415d60 returns immediately.
+		return action.arity() == 1 ? Result::kContinue : Result::kInvalid;
 	default:
 		return Result::kUnsupported;
 	}
@@ -2577,7 +2591,39 @@ bool GogRuntime::waitForInputOrTime(uint32 millis, bool waitForMouseRelease) {
 	return true;
 }
 
-Common::Error GogRuntime::runMenu() {
+GogRuntime::Result GogRuntime::runMenuCommand(Engine &engine) {
+	const MenuCommand command = _menuCommand;
+	_menuCommand = MenuCommand::kNone;
+	if (command == MenuCommand::kNone)
+		return Result::kContinue;
+	if (command == MenuCommand::kQuit) {
+		engine.quitGame();
+		return Result::kHalt;
+	}
+	Common::Event release;
+	release.type = Common::EVENT_LBUTTONUP;
+	release.mouse = _mouse;
+	trackInput(release);
+	const PauseToken pause = engine.pauseEngine();
+	if (command == MenuCommand::kOptions) {
+		GUI::ConfigDialog options;
+		options.runModal();
+		engine.syncSoundSettings();
+		return Result::kContinue;
+	}
+	GUI::SaveLoadChooser chooser(false);
+	const int slot = chooser.runModalWithCurrentTarget();
+	if (slot >= 0) {
+		const Common::Error loaded = engine.loadGameState(slot);
+		if (loaded.getCode() != Common::kNoError) {
+			GUI::MessageDialog failure(Common::U32String::format(_("Could not load the saved game (%s)."), loaded.getDesc().c_str()));
+			failure.runModal();
+		}
+	}
+	return Result::kContinue;
+}
+
+Common::Error GogRuntime::runMenu(Engine &engine) {
 	uint32 lastPanoramaTick = 0;
 	while (!Engine::shouldQuit()) {
 		Common::Event event;
@@ -2596,6 +2642,8 @@ Common::Error GogRuntime::runMenu() {
 			if (result != Result::kContinue)
 				return Common::Error(Common::kReadingFailed, Common::String::format(
 				    "Scene %d/%d/%d stopped at action %u", _room->group, _room->key, _node, _unsupported));
+			if (runMenuCommand(engine) == Result::kHalt)
+				return Common::kNoError;
 			present();
 		}
 		const uint32 now = _system.getMillis();
@@ -2615,6 +2663,40 @@ Common::Error GogRuntime::runMenu() {
 		updateAmbience();
 		_system.delayMillis(10);
 	}
+	return Common::kNoError;
+}
+
+Common::Error GogRuntime::verifyTitleCommands(Engine &engine) {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_unpacedNarrative = true;
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	if (enter(1, 1, 1) != Result::kContinue || _room->group != 2 || _room->key != 1 || _node != 50)
+		return Common::Error(Common::kReadingFailed, "Title menu command test setup");
+	const Node &menu = *findNode(*_room, _node);
+	const struct {uint opcode; MenuCommand command;} cases[] = {
+		{153, MenuCommand::kLoad}, {154, MenuCommand::kOptions}, {150, MenuCommand::kQuit}
+	};
+	for (const auto &test : cases) {
+		const auto hotspot = Common::find_if(menu.interactions.begin(), menu.interactions.end(), [&test](const Interaction &input) {
+			return input.spatialWords.size() == 5 && !input.actions.empty() && input.actions.back().code() == test.opcode;
+		});
+		if (hotspot == menu.interactions.end())
+			return Common::Error(Common::kReadingFailed, "Title menu command hotspot");
+		Common::Event event;
+		event.type = Common::EVENT_LBUTTONDOWN;
+		const auto &bounds = hotspot->spatialWords;
+		event.mouse = Common::Point((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2);
+		Common::Event release = event;
+		release.type = Common::EVENT_LBUTTONUP;
+		_system.getEventManager()->pushEvent(release);
+		if (handleInput(menu, event) != Result::kContinue || _menuCommand != test.command || _node != 50)
+			return Common::Error(Common::kReadingFailed, Common::String::format("Title menu command %u", test.opcode));
+	}
+	if (runMenuCommand(engine) != Result::kHalt)
+		return Common::Error(Common::kReadingFailed, "Title menu quit");
+	debug("Journeyman 3 title menu: original hotspots selected load, options and quit");
 	return Common::kNoError;
 }
 
@@ -5957,7 +6039,7 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative, Engine
 	_randomSeed = _timeOrigin;
 	if (saveSlot >= 0) {
 		const Common::Error restored = engine.loadGameState(saveSlot);
-		return restored.getCode() == Common::kNoError ? runMenu() : restored;
+		return restored.getCode() == Common::kNoError ? runMenu(engine) : restored;
 	}
 	_state.setFlag(1, 1);
 	_state.setFlag(44, -1);
@@ -5971,7 +6053,7 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative, Engine
 	      _entered, group, room, _node, _backgroundKey, _overlays.size(), _unsupported);
 	if (result == Result::kContinue && group == 2 && room == 1 && _node == 50) {
 		if (!verifyPrefix)
-			return runMenu();
+			return runMenu(engine);
 		const Node &menu = *findNode(*_room, _node);
 		const Interaction *first = nullptr;
 		for (const Interaction &interaction : menu.interactions)
