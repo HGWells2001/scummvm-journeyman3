@@ -147,12 +147,18 @@ struct SoundPanPoint {
 	int angle, left, right;
 };
 
+struct ArtifactTables {
+	byte first[13], last[13];
+	byte rotations[13][4];
+};
+
 const Room *findRoom(const Common::Array<Room> &rooms, int16 group, int16 room);
 const Node *findNode(const Room &room, int16 node);
 bool testScriptInterpreter();
 bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
                     Common::Array<SoundResource> &sounds, Common::Array<NarrativeCue> &narrativeCues,
-                    Common::Array<TimePosition> &timePositions, Common::Array<SoundPanPoint> &soundPan);
+                    Common::Array<TimePosition> &timePositions, Common::Array<SoundPanPoint> &soundPan,
+                    ArtifactTables &artifacts);
 
 class ScriptState {
 public:

@@ -56,6 +56,11 @@ const int kTimeListWidth = 379;
 const int kTimeDestinationHeight = 41;
 const Common::Rect kArthurHint(554, 364, 579, 389);
 const Common::Rect kArthurComment(530, 364, 553, 387);
+const uint kArtifactMaskSize = 460;
+const uint kArtifactRowBytes = (kArtifactMaskSize + 7) / 8;
+const uint kArtifactReference = 317;
+const int kArtifactFirstFlag = 120;
+const int kArtifactShapeCount = 12;
 const double kRadians = 3.14159265358979323846 / 180.0;
 
 uint32 ambientFadeMillis(int16 duration) {
@@ -143,9 +148,10 @@ void initGameScreen() {
 
 GogRuntime::GogRuntime(const Common::FSNode &root, OSystem &system, const Common::Array<Room> &rooms,
                        const Common::Array<SoundResource> &sounds, const Common::Array<NarrativeCue> &narrativeCues,
-                       const Common::Array<TimePosition> &timePositions, const Common::Array<SoundPanPoint> &soundPan)
+                       const Common::Array<TimePosition> &timePositions, const Common::Array<SoundPanPoint> &soundPan,
+                       const ArtifactTables &artifacts)
 	: _root(root), _system(system), _rooms(rooms), _sounds(sounds), _narrativeCues(narrativeCues),
-	  _timePositions(timePositions), _soundPan(soundPan),
+	  _timePositions(timePositions), _soundPan(soundPan), _artifacts(artifacts),
 	  _previousCursorVisible(CursorMan.isVisible()) {}
 
 GogRuntime::~GogRuntime() {
@@ -176,6 +182,7 @@ GogRuntime::Result GogRuntime::enter(int16 group, int16 room, int16 node) {
 	_room = destination;
 	_node = node;
 	_overlays.clear();
+	_artifactCondition = 0;
 	_movieSourceRoom = nullptr;
 	_lightCues.clear();
 	_lightning = {};
@@ -217,6 +224,16 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 	case 8:
 	case 11:
 		return loadImage(action);
+	case 12: {
+		if (action.arity() != 6 || a != 1 || b <= 0 || b >= 2048 || !_backgroundInViewport ||
+		    c < 0 || action.words[3] < 0 || action.words[4] <= 0 || action.words[5] <= 0 ||
+		    c + action.words[4] > _background.w || action.words[3] + action.words[5] > _background.h ||
+		    action.words[4] > _artifactTexture.w || action.words[5] > _artifactTexture.h)
+			return Result::kInvalid;
+		_artifactCondition = b;
+		_artifactRect = Common::Rect(c, action.words[3], c + action.words[4], action.words[3] + action.words[5]);
+		return Result::kContinue;
+	}
 	case 13:
 		if (action.arity() != 3 || c < 0)
 			return Result::kInvalid;
@@ -629,6 +646,32 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		return playLogo(action);
 	case 162:
 		return action.arity() == 1 ? playArthurMovie(a) : Result::kInvalid;
+	case 163:
+		if (action.arity() != 1 || !loadArtifactMasks())
+			return Result::kInvalid;
+		_artifactXor = a != 0;
+		return Result::kContinue;
+	case 164:
+	case 165:
+	case 166:
+	case 167:
+	case 168: {
+		if (action.arity() != 1 || a < kArtifactFirstFlag || a >= kArtifactFirstFlag + 3)
+			return Result::kInvalid;
+		const int flag = state.flag(a) ? a : a + 3;
+		const int shape = state.flag(flag);
+		if (shape < 0 || shape > kArtifactShapeCount)
+			return Result::kInvalid;
+		state.setFlag(flag, _artifacts.rotations[shape][code - 164]);
+		if (state.flag(137) < 50)
+			state.setFlag(137, state.flag(137) + 1);
+		return Result::kContinue;
+	}
+	case 169:
+		if (action.arity() != 1 || a <= 0 || a >= 2048 || _artifactMasks.empty())
+			return Result::kInvalid;
+		state.setFlag(a, artifactsMatch());
+		return Result::kContinue;
 	default:
 		return Result::kUnsupported;
 	}
@@ -706,6 +749,88 @@ GogRuntime::Result GogRuntime::loadImage(const Action &action) {
 	}
 	present();
 	return Result::kContinue;
+}
+
+bool GogRuntime::loadArtifactMasks() {
+	if (!_artifactMasks.empty())
+		return true;
+	Common::File file;
+	ImageArchive archive;
+	if (!file.open(_root.getChild("graph.arc")) || !archive.readIndex(file, ImageKind::kBitmap))
+		return false;
+	Common::Array<Common::Array<byte>> masks;
+	for (uint index = 0; index <= 3 * kArtifactShapeCount; ++index) {
+		Common::ScopedPtr<Common::SeekableReadStream> stream(archive.openMember(file, kArtifactReference + index));
+		Graphics::ManagedSurface bitmap;
+		if (!stream || !decodeMonochromeBitmap(*stream, bitmap) ||
+		    bitmap.w != kArtifactMaskSize || bitmap.h != kArtifactMaskSize)
+			return false;
+		Common::Array<byte> packed(kArtifactRowBytes * kArtifactMaskSize, 0);
+		for (uint y = 0; y < kArtifactMaskSize; ++y) {
+			const byte *row = static_cast<const byte *>(bitmap.getBasePtr(0, y));
+			for (uint x = 0; x < kArtifactMaskSize; ++x)
+				packed[y * kArtifactRowBytes + x / 8] |= row[x] << (7 - x % 8);
+		}
+		masks.push_back(Common::move(packed));
+	}
+	if (!loadGraphBitmap(archive, file, kArtifactReference + 3 * kArtifactShapeCount + 1,
+	                     _system.getScreenFormat(), _artifactTexture))
+		return false;
+	_artifactMasks.swap(masks);
+	return true;
+}
+
+void GogRuntime::selectArtifactMasks(const byte *(&masks)[3]) const {
+	for (uint slot = 0; slot < ARRAYSIZE(masks); ++slot) {
+		const int shape = _state.flag(kArtifactFirstFlag + slot);
+		masks[slot] = nullptr;
+		if (shape <= 0 || shape > kArtifactShapeCount)
+			continue;
+		const uint mapped = slot == 0 ? _artifacts.first[shape] : slot == 2 ? _artifacts.last[shape] : shape;
+		if (mapped > 0 && mapped <= kArtifactShapeCount)
+			masks[slot] = _artifactMasks[slot * kArtifactShapeCount + mapped].data();
+	}
+}
+
+byte GogRuntime::combineArtifactByte(const byte *const (&masks)[3], uint index) const {
+	const byte first = masks[0] ? masks[0][index] : 0;
+	const byte second = masks[1] ? masks[1][index] : 0;
+	const byte third = masks[2] ? masks[2][index] : 0;
+	return _artifactXor ? first ^ second ^ third : first | second | third;
+}
+
+bool GogRuntime::artifactsMatch() const {
+	const byte *masks[3];
+	selectArtifactMasks(masks);
+	const auto &expected = _artifactMasks.front();
+	for (uint y = 0; y < kArtifactMaskSize; ++y) {
+		// The original comparison skips the final packed byte of each row.
+		for (uint x = 0; x < kArtifactRowBytes - 1; ++x) {
+			const uint index = y * kArtifactRowBytes + x;
+			if (combineArtifactByte(masks, index) != expected[index])
+				return false;
+		}
+	}
+	return true;
+}
+
+void GogRuntime::drawArtifactMask(Graphics::ManagedSurface &buffer) {
+	bool enabled;
+	if (!_artifactCondition || !_state.testCondition(_artifactCondition, enabled) || !enabled)
+		return;
+	const byte *masks[3];
+	selectArtifactMasks(masks);
+	const uint width = _artifactRect.width(), height = _artifactRect.height();
+	for (uint y = 0; y < height; ++y) {
+		const uint row = (kArtifactMaskSize - 1 - y * kArtifactMaskSize / height) * kArtifactRowBytes;
+		const auto *texture = static_cast<const uint16 *>(_artifactTexture.getBasePtr(0, y));
+		auto *output = static_cast<uint16 *>(buffer.getBasePtr(_artifactRect.left, _artifactRect.top + y));
+		for (uint x = 0; x < width; ++x) {
+			const uint column = x * kArtifactMaskSize / width;
+			if (texture[x] && (combineArtifactByte(masks, row + column / 8) & (0x80 >> (column % 8))))
+				output[x] = texture[x];
+		}
+	}
 }
 
 GogRuntime::Result GogRuntime::selectAmbience(const Room &room, int16 key) {
@@ -2447,6 +2572,7 @@ void GogRuntime::present(int black, int white) {
 			buffer.blitFrom(overlay.image, Common::Rect(frame * width, 0, (frame + 1) * width, overlay.image.h), overlay.position);
 		}
 	}
+	drawArtifactMask(buffer);
 	if (black)
 		adjustBrightness565(buffer, 100 - black, false);
 	if (white)
@@ -2952,6 +3078,43 @@ Common::Error GogRuntime::verifyClosingCinematics() {
 	if (animated != 6 || indexed != 3)
 		return Common::Error(Common::kReadingFailed, "Closing overlay count");
 	debug("Journeyman 3 closing overlays: six reversible and three indexed strips");
+	if (enter(3, 1, 10) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Artifact puzzle entry");
+	const auto rotation = Common::find_if(puzzle->interactions.begin(), puzzle->interactions.end(), [](const Interaction &input) {
+		return input.spatialWords.size() == 5 && !input.actions.empty() && input.actions.front().code() == 165;
+	});
+	Common::Event click;
+	click.type = Common::EVENT_LBUTTONDOWN;
+	_state.setFlag(123, 1);
+	if (rotation == puzzle->interactions.end() || !pointAtSceneRect(rotation->spatialWords.data(), click.mouse) ||
+	    handleInput(*puzzle, click) != Result::kContinue || _state.flag(123) != _artifacts.rotations[1][1] ||
+	    _state.flag(120) || _state.flag(137) != 1)
+		return Common::Error(Common::kReadingFailed, "Artifact puzzle rotation through hotspot");
+	const Node *comparison = findNode(*_room, 1010);
+	if (!comparison || comparison->rules.empty())
+		return Common::Error(Common::kReadingFailed, "Artifact puzzle comparison script");
+	const auto &actions = comparison->rules.front().actions;
+	const auto compare = Common::find_if(actions.begin(), actions.end(), [](const Action &action) {
+		return action.code() == 169;
+	});
+	if (compare == actions.end())
+		return Common::Error(Common::kReadingFailed, "Artifact puzzle comparison action");
+	uint matches = 0;
+	for (int a = 1; a <= kArtifactShapeCount; ++a) {
+		_state.setFlag(120, a);
+		for (int b = 1; b <= kArtifactShapeCount; ++b) {
+			_state.setFlag(121, b);
+			for (int c = 1; c <= kArtifactShapeCount; ++c) {
+				_state.setFlag(122, c);
+				if (executeHostAction(*compare, _state) != Result::kContinue)
+					return Common::Error(Common::kReadingFailed, "Artifact puzzle mask comparison");
+				matches += _state.flag(compare->words[0]);
+			}
+		}
+	}
+	if (matches != 6)
+		return Common::Error(Common::kReadingFailed, "Artifact puzzle match count");
+	debug("Journeyman 3 closing masks: hotspot rotation and 6 matching combinations out of 1728");
 	if (enter(3, 1, 20) != Result::kContinue || _room->group != 2 || _room->key != 1 ||
 	    _node != 310 || _backgroundKey != 310 || _state.flag(24) || !_pictureEnabled || _inputLocks)
 		return Common::Error(Common::kReadingFailed, Common::String::format("Closing sequence, node %d, opcode %u", _node, _unsupported));

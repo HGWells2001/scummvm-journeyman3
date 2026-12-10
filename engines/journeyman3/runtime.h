@@ -35,7 +35,8 @@ class GogRuntime final : public ScriptState::Host {
 public:
 	GogRuntime(const Common::FSNode &root, OSystem &system, const Common::Array<Room> &rooms,
 	           const Common::Array<SoundResource> &sounds, const Common::Array<NarrativeCue> &narrativeCues,
-	           const Common::Array<TimePosition> &timePositions, const Common::Array<SoundPanPoint> &soundPan);
+	           const Common::Array<TimePosition> &timePositions, const Common::Array<SoundPanPoint> &soundPan,
+	           const ArtifactTables &artifacts);
 	~GogRuntime() override;
 
 	Common::Error playLogoActions();
@@ -116,6 +117,11 @@ private:
 	Result enter(int16 group, int16 room, int16 node);
 	Result executeHostAction(const Action &action, ScriptState &state) override;
 	Result loadImage(const Action &action);
+	bool loadArtifactMasks();
+	void selectArtifactMasks(const byte *(&masks)[3]) const;
+	byte combineArtifactByte(const byte *const (&masks)[3], uint index) const;
+	bool artifactsMatch() const;
+	void drawArtifactMask(Graphics::ManagedSurface &buffer);
 	Result collectItem(int16 item, bool showPickup, int16 pickupSound = 1053);
 	Result playConversation(const Action &action);
 	Result runRoomScript(int16 group, int16 room, int16 node);
@@ -227,6 +233,12 @@ private:
 	const Common::Array<NarrativeCue> &_narrativeCues;
 	Common::Array<TimePosition> _timePositions;
 	const Common::Array<SoundPanPoint> &_soundPan;
+	const ArtifactTables &_artifacts;
+	Common::Array<Common::Array<byte>> _artifactMasks;
+	Graphics::ManagedSurface _artifactTexture;
+	Common::Rect _artifactRect;
+	int16 _artifactCondition = 0;
+	bool _artifactXor = false;
 	ScriptState _state;
 	const Room *_room = nullptr;
 	int16 _node = 0;
