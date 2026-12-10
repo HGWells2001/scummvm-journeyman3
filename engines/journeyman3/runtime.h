@@ -44,6 +44,7 @@ public:
 	bool copyTransitionThumbnail(Graphics::Surface &target) const;
 	Common::Error verifyElDoradoArtifactReturn();
 	Common::Error verifyShangriLaArtifactReturn();
+	Common::Error verifyAtlantisArtifactReturn();
 	Common::Error verifyWalkStops();
 	Common::Error verifyAtlantisFerry();
 	Common::Error verifyAtlantisIdentity();
@@ -173,7 +174,8 @@ private:
 	Result playMovieRange(const Room &room, const MovieSegment &first,
 	                      const MovieSegment &last, MoviePlayback &playback,
 	                      Graphics::ManagedSurface *lastFrame = nullptr, const MovieWalk *walk = nullptr,
-	                      const Common::Rect *placement = nullptr);
+	                      const Common::Rect *placement = nullptr,
+	                      const Common::Functor1<int, void> *onFrame = nullptr);
 	Result setAmbience(int level, uint32 duration);
 	Result prepareAmbience(const Room &room, int16 node);
 	Result selectAmbience(const Room &room, int16 key);

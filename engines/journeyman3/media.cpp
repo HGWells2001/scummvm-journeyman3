@@ -291,6 +291,8 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 		if (lastFrame >= 0 && playback.lastShownFrame != expectedFrame)
 			return invalidMedia(node);
 		++expectedFrame;
+		if (presentation.onFrame)
+			(*presentation.onFrame)(playback.lastShownFrame);
 		Graphics::Surface *converted = nullptr;
 		if (frame->format != target) {
 			converted = frame->convertTo(target, frame->format.bytesPerPixel == 1 ? movie.getPalette() : nullptr);

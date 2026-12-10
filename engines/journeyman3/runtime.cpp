@@ -377,6 +377,7 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 	case 89:
 	case 90:
 	case 91:
+	case 94:
 	case 95:
 		return playMovieSegment(action);
 	case 96: {
@@ -2825,7 +2826,7 @@ GogRuntime::Result GogRuntime::enterMovieDestination(const MovieSegment &segment
 GogRuntime::Result GogRuntime::playMovieRange(const Room &room, const MovieSegment &first,
                                             const MovieSegment &last, MoviePlayback &playback,
                                             Graphics::ManagedSurface *lastFrame, const MovieWalk *walk,
-                                            const Common::Rect *placement) {
+                                            const Common::Rect *placement, const Common::Functor1<int, void> *onFrame) {
 	const bool windowed = hasViewport();
 	const Common::String name = Common::String::format("%s%s.mov", room.archiveTag,
 	                                                 first.key >= 1000 ? "anim" : "walk");
@@ -2848,6 +2849,7 @@ GogRuntime::Result GogRuntime::playMovieRange(const Room &room, const MovieSegme
 	_state.setFlag(25, 0);
 	const Common::Functor0Mem<void, GogRuntime> ambience(this, &GogRuntime::updateAmbience);
 	presentation.onTick = &ambience;
+	presentation.onFrame = onFrame;
 	const Common::Error error = playMovie(directory.getChild(name), _system, playback, presentation);
 	if (presentation.enableAlternateAudio)
 		_state.setFlag(26, 0);
@@ -2870,8 +2872,11 @@ GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
 	const bool extraAlignment = action.code() == 67;
 	const bool separateAlignment = action.code() == 95;
 	const bool positioned = action.code() == 91;
-	const uint operands = positioned ? 5 : conditional || extraAlignment ? 3 : separateAlignment ? 2 : 1;
+	const bool fadesAmbience = action.code() == 94;
+	const uint operands = positioned ? 5 : conditional || extraAlignment || fadesAmbience ? 3 : separateAlignment ? 2 : 1;
 	if (action.arity() != operands || !_room)
+		return Result::kInvalid;
+	if (fadesAmbience && (action.words[1] < 0 || action.words[2] < 0))
 		return Result::kInvalid;
 	Common::Rect placement;
 	if (positioned) {
@@ -2913,15 +2918,36 @@ GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
 	}
 
 	MoviePlayback playback;
+	struct AmbienceFade {
+		GogRuntime &runtime;
+		int frame, duration;
+		Result result;
+		void update(int currentFrame) {
+			if (frame && currentFrame >= frame) {
+				frame = 0;
+				result = runtime.setAmbience(100, ambientFadeMillis(duration));
+				debug("Journeyman 3 movie ambience: restored full volume at frame %d over %d ticks", currentFrame, duration);
+			}
+		}
+	};
+	AmbienceFade fade{*this, fadesAmbience ? action.words[1] : 0, fadesAmbience ? action.words[2] : 0, Result::kContinue};
+	const Common::Functor1Mem<int, void, AmbienceFade> updateFade(&fade, &AmbienceFade::update);
 	Graphics::ManagedSurface *lastFrame = action.code() == 90 && _backgroundInViewport ? &_background : nullptr;
 	if (separateAlignment)
 		_state.setFlag(23, 0);
 	const Result result = playMovieRange(source, segment, segment, playback, lastFrame, nullptr,
-	                                    positioned ? &placement : nullptr);
+	                                    positioned ? &placement : nullptr, fade.frame ? &updateFade : nullptr);
 	if (separateAlignment)
 		_state.setFlag(23, 1);
 	if (result != Result::kContinue)
 		return result;
+	if (fade.result != Result::kContinue)
+		return fade.result;
+	if (fade.frame) {
+		const Result restore = setAmbience(100, ambientFadeMillis(7));
+		if (restore != Result::kContinue)
+			return restore;
+	}
 	if (moves && !enterBefore) {
 		const Result arrival = enterMovieDestination(segment, 0);
 		if (arrival != Result::kContinue)
@@ -3270,6 +3296,42 @@ Common::Error GogRuntime::verifyShangriLaArtifactReturn() {
 	if (position == _timePositions.end() || position->room != 5 || position->node != 5)
 		return Common::Error(Common::kReadingFailed, "Shangri-La artifact return destination");
 	debug("Journeyman 3 Shangri-La artifact check: recovered identity 41, completed option 621 and delivered the artifact");
+	return Common::kNoError;
+}
+
+Common::Error GogRuntime::verifyAtlantisArtifactReturn() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_unpacedNarrative = true;
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	if (!loadInterfacePanels() || enter(21, 5, 1) != Result::kContinue || grantIdentity(2) != Result::kContinue ||
+	    verifyWalkStep(64, 11, 108, false) != Result::kContinue || _room->key != 6 ||
+	    verifyWalkStep(64, 22, 105, false) != Result::kContinue || verifyWalkStep(64, 23, 106, false) != Result::kContinue ||
+	    verifyDisguiseDrop(2) != Result::kContinue || _node != 206 || !_state.flag(226))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis artifact entry, node %d, action %u", _node, _unsupported));
+	const Node &scene = *findNode(*_room, _node);
+	const auto pickup = Common::find_if(scene.interactions.begin(), scene.interactions.end(), [](const Interaction &entry) {
+		return entry.spatialWords.size() == 5 && !entry.actions.empty() && entry.actions.front().code() == 109;
+	});
+	Common::Event press;
+	press.type = Common::EVENT_LBUTTONDOWN;
+	if (pickup == scene.interactions.end() || !pointAtSceneRect(pickup->spatialWords.data(), press.mouse))
+		return Common::Error(Common::kReadingFailed, "Atlantis artifact hotspot");
+	Common::Event release = press;
+	release.type = Common::EVENT_LBUTTONUP;
+	release.mouse = Common::Point(kIdentityPortrait.left + 20, kIdentityPortrait.top + 20);
+	_system.getEventManager()->pushEvent(release);
+	if (handleInput(scene, press) != Result::kContinue || _room->group != 2 || _room->key != 1 ||
+	    _node != 101 || !_state.flag(229) || _state.flag(119) != 1 || _state.flag(74) || !_state.flag(38))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis artifact return, node %d, action %u", _node, _unsupported));
+	const auto position = Common::find_if(_timePositions.begin(), _timePositions.end(), [](const TimePosition &entry) {
+		return entry.group == 21;
+	});
+	if (position == _timePositions.end() || position->room != 6 || position->node != 106 ||
+	    position->pitch != 0 || position->yaw != 128)
+		return Common::Error(Common::kReadingFailed, "Atlantis artifact return destination");
+	debug("Journeyman 3 Atlantis artifact check: delivered the artifact and stored return scene 21/6/106");
 	return Common::kNoError;
 }
 

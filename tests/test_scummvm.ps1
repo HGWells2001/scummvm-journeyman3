@@ -204,6 +204,20 @@ if (!$shangriArtifact.Contains($shangriArtifactReport)) {
     throw "ScummVM did not pass the Shangri-La artifact return checkpoint. Log directory: $scratch`n$shangriArtifact"
 }
 Write-Output $shangriArtifactReport
+$atlantisArtifact = Invoke-ScummVM -TimeoutMs 180000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=20', '-d1', $target.Groups[1].Value
+)
+foreach ($atlantisArtifactReport in @(
+    'Journeyman 3 movie ambience: restored full volume at frame 676 over 20 ticks',
+    'Journeyman 3 action 94: AUanim.mov, segment 1007, range 613-898, 286/286 frames, skipped=0',
+    'Journeyman 3 Atlantis artifact check: delivered the artifact and stored return scene 21/6/106'
+)) {
+    if (!$atlantisArtifact.Contains($atlantisArtifactReport)) {
+        throw "ScummVM did not pass the Atlantis artifact return checkpoint. Log directory: $scratch`n$atlantisArtifact"
+    }
+    Write-Output $atlantisArtifactReport
+}
 $media = Invoke-ScummVM -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=2', '-d1', $target.Groups[1].Value
