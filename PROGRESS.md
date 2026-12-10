@@ -10,6 +10,7 @@
 - La modalità 30 parte dalla guida con il passaggio tra le rocce già aperto. In Debug e Release prende il traghetto per i canali, usa l’identità 2 sul dispositivo, torna all’isola e consegna l’artefatto senza reinizializzare la partita.
 - Corretto l’indice delle rotazioni del rompicapo finale. In Debug e Release, la modalità 16 allinea tutte e tre le forme con i comandi originali, colloca l’ultima e raggiunge i titoli di coda partendo dalla terza consegna preparata.
 - La modalità 31 parte al molo di Atlantide con le due visite preliminari già registrate. Da lì il giocatore ottiene l’identità 4, attiva Arthur, parla alla guardia, prende il traghetto e apre il passaggio tra le rocce. Il percorso ha superato la prova in Debug e Release.
+- La modalità 33 verifica in Debug e Release le ultime quattro porte di Shangri-La. Usa le identità preparate 36, 39, 38 e 40, prosegue fino all’identità 41 e consegna l’artefatto.
 - Verificata in sola lettura l'installazione GOG inglese 1207659009. Contiene 942 file per 4.157.994.167 byte.
 - Letti e convalidati 25 indici ARC, con 873 membri JPEG e 377 membri BMP. Un controllo separato ha decodificato tutte le immagini in memoria con Pillow 11.3.0.
 - Rilevate 801 risorse AIFF e 95 file MOV. FFprobe ha aperto 94 MOV e 801 AIFF. `data/TD/TDwalk.mov` ha il solo atomo visibile `mdat` e FFprobe segnala l'assenza di `moov`.

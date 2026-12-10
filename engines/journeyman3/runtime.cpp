@@ -3579,15 +3579,49 @@ Common::Error GogRuntime::runElDoradoArtifactJourney() {
 	return Common::kNoError;
 }
 
-Common::Error GogRuntime::verifyShangriLaArtifactReturn() {
+Common::Error GogRuntime::verifyShangriLaArtifactReturn(bool fromDoors) {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
 	_unpacedNarrative = true;
 	_state.setFlag(1, 1);
 	_state.setFlag(44, -1);
 	_state.setFlag(342, 1);
-	if (!loadInterfacePanels() || enter(23, 6, 20) != Result::kContinue ||
-	    verifyWalkStep(64, 51, 21, false) != Result::kContinue || verifyIdentityCapture(41, 342) != Result::kContinue)
+	if (!loadInterfacePanels() || enter(23, 6, fromDoors ? 14 : 20) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Shangri-La artifact setup");
+	if (fromDoors) {
+		_state.setFlag(336, 1);
+		_state.setFlag(337, 1);
+		for (int16 identity : {36, 39, 38, 40})
+			if (grantIdentity(identity) != Result::kContinue)
+				return Common::Error(Common::kReadingFailed, "Shangri-La remaining door identities setup");
+		const Common::Error doors = verifyShangriLaRemainingDoors();
+		if (doors.getCode() != Common::kNoError)
+			return doors;
+	}
+	return runShangriLaArtifactReturn();
+}
+
+Common::Error GogRuntime::verifyShangriLaRemainingDoors() {
+	const int16 keys[] = {36, 39, 38, 40};
+	for (uint index = 0; index < ARRAYSIZE(keys); ++index) {
+		const int16 identity = keys[index];
+		if (verifyWalkStep(64, 34 + index, 115 + index, false, 1) != Result::kContinue ||
+		    verifyDisguiseDrop(identity) != Result::kContinue || !_state.flag(338 + index) ||
+		    _state.flag(52 + identity) || hover(*findNode(*_room, _node)) != Result::kContinue || _node != int16(15 + index))
+			return Common::Error(Common::kReadingFailed, Common::String::format(
+			    "Shangri-La door for identity %d, node %d, action %u", identity, _node, _unsupported));
+	}
+	if (verifyWalkStep(64, 38, 19, false, 1) != Result::kContinue ||
+	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 119 ||
+	    verifyWalkStep(64, 49, 20, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format(
+		    "Shangri-La last door exit, node %d, action %u", _node, _unsupported));
+	debug("Journeyman 3 Shangri-La door check: used identities 36, 39, 38 and 40 and reached 23/6/20");
+	return Common::kNoError;
+}
+
+Common::Error GogRuntime::runShangriLaArtifactReturn() {
+	if (verifyWalkStep(64, 51, 21, false) != Result::kContinue || verifyIdentityCapture(41, 342) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Shangri-La identity 41 capture");
 	struct WalkStep {
 		uint opcode;

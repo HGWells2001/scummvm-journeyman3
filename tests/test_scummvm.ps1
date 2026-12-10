@@ -242,11 +242,12 @@ if (!$shangriGate.Contains($tunnelSolutionReport) -or !$shangriGate.Contains($ga
 }
 Write-Output $tunnelSolutionReport
 Write-Output $gateReport
-$shangriArtifact = Invoke-ScummVM -TimeoutMs 360000 -Arguments @(
+$shangriArtifact = Invoke-ScummVM -TimeoutMs 510000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
-    '--gfx-mode=surfacesdl', '--boot-param=19', '-d1', $target.Groups[1].Value
+    '--gfx-mode=surfacesdl', '--boot-param=33', '-d1', $target.Groups[1].Value
 )
 foreach ($shangriArtifactReport in @(
+    'Journeyman 3 Shangri-La door check: used identities 36, 39, 38 and 40 and reached 23/6/20',
     'Journeyman 3 dialogue inventory check: selected the lotus and empty hand in the same conversation',
     'Journeyman 3 Shangri-La artifact check: recovered identity 41, completed option 621 and delivered the artifact'
 )) {

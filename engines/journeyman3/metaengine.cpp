@@ -94,7 +94,7 @@ public:
 			return Common::Error(Common::kReadingFailed, "Legacy.exe script data");
 
 		const int mode = ConfMan.getInt("boot_param");
-		if (mode == 0 || (mode >= 3 && mode <= 31)) {
+		if (mode == 0 || ((mode >= 3 && mode <= 31) || mode == 33)) {
 			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts);
 			_runtime = &runtime;
 			Common::Error result;
@@ -122,8 +122,8 @@ public:
 				result = runtime.verifyElDoradoArtifactReturn();
 			else if (mode == 18)
 				result = runtime.verifySaveRestore(*this);
-			else if (mode == 19)
-				result = runtime.verifyShangriLaArtifactReturn();
+			else if (mode == 19 || mode == 33)
+				result = runtime.verifyShangriLaArtifactReturn(mode == 33);
 			else if (mode == 20)
 				result = runtime.verifyAtlantisArtifactReturn();
 			else if (mode == 21)

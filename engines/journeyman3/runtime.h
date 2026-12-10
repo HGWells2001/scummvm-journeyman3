@@ -43,7 +43,7 @@ public:
 	Common::Error verifyClosingCinematics();
 	bool copyTransitionThumbnail(Graphics::Surface &target) const;
 	Common::Error verifyElDoradoArtifactReturn();
-	Common::Error verifyShangriLaArtifactReturn();
+	Common::Error verifyShangriLaArtifactReturn(bool fromDoors);
 	Common::Error verifyShangriLaWheels(bool approach, bool visitBalcony);
 	Common::Error verifyShangriLaTunnelGate(bool fromArrival);
 	Common::Error verifyAtlantisArtifactReturn();
@@ -236,6 +236,8 @@ private:
 	Common::Error verifyShangriLaWheelApproach(bool visitBalcony);
 	Common::Error verifyShangriLaBalcony();
 	Common::Error verifyShangriLaFirstDoors();
+	Common::Error verifyShangriLaRemainingDoors();
+	Common::Error runShangriLaArtifactReturn();
 	Common::Error verifyShangriLaTunnelEntry();
 	Common::Error verifyShangriLaTunnelSolution();
 	Common::Error verifyShangriLaGateReward();

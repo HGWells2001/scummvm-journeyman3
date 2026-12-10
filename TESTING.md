@@ -159,6 +159,8 @@ La modalità 30 prepara la visita alla guida in 21/4/1 con le rocce già aperte 
 
 La modalità 31 estende la modalità 29. Fa assegnare l’identità 4 dall’interlocutore 7, ottiene il flag 197 dalla guardia e usa l’identità 4 nel dialogo del traghetto. In 21/7/9 le opzioni 511, 525 e 526 fanno aprire il passaggio. La prova verifica che il flag 214 sia spento e 226 resti attivo. Debug e Release hanno superato la prova.
 
+La modalità 33 estende il tratto della modalità 19. Parte da 23/6/14 con le prime due porte aperte e le quattro identità successive disponibili. Le trascina sui bersagli delle porte, verifica i flag 338–341 e percorre il passaggio da 23/6/119 a 23/6/20. Raggiunge l’identità 41 e consegna l’artefatto nella stessa sessione. Debug e Release hanno superato la prova.
+
 Il percorso verso il porto attiva i cinque segmenti originali da 21/3/105 a 21/3/205, prende il passaggio da 21/3/204 verso 21/3/10, attraversa 21/3/12 e arriva in 21/2/1. Il percorso al porto riproduce i 77 fotogrammi dei record 5–6 di `ADwalk.mov` e raccoglie l’oggetto 7. Una prova Debug distinta verifica che l’azione 38 possa concedere l’identità 11 senza equipaggiarla, poi trascina l’identità su un bersaglio in 21/6/108 e verifica la sostituzione con la 17 dopo 81 fotogrammi del segmento 1013.
 
 Il controllo mirato `--boot-param=6` parte dalla scena originale 22/4/35 e invia un clic che resta premuto per la sequenza 54–56. In Debug e Release, senza oggetto selezionato, la regola ferma la camminata a 22/4/33 dopo 39 dei 57 fotogrammi. Impostando l’oggetto 1 come dato di prova, l’interazione presenta tutti i 57 fotogrammi e raggiunge 22/4/32.
