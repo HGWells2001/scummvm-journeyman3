@@ -6,6 +6,8 @@ La modalità 37 parte da 23/8/33 con l’identità 17 disponibile. La usa nel tu
 
 La modalità 42 parte da 21/6/106 con le identità 12 e 13 disponibili e con il rientro a Shangri-La già registrato come 23/3/17. Legge il bersaglio originale a 21/6/108 e trasforma la 12 in 18, conservando la 13. Usa il pannello del tempo e cammina dal nodo salvato al tunnel in 23/8/33. Lo scambio della 18 restituisce la 12 e permette di acquisire la 37, poi la 38 nella stessa sessione. Debug e Release hanno superato la prova.
 
+La modalità 32 parte da 21/1/10 con l’uso della 6 e gli accessi temporali già registrati. Il giocatore ottiene la 26 in El Dorado e la scambia con la 8 ad Atlantide. Acquisisce la 11 e la 12, trasforma la 11 in 13 e sceglie Shangri-La con il pannello mentre El Dorado è disponibile. Cattura la 31 a Shangri-La e torna alla posizione 22/3/12 registrata durante il primo passaggio. La prova risolve il percorso di El Dorado e consegna l’artefatto. Debug e Release hanno superato la prova.
+
 La modalità 35 parte da 22/1/14 con accesso al tempio di El Dorado e prepara due destinazioni temporali, 21/7/9 e 23/6/14. Dalla prima scena raccoglie tre artefatti e li consegna nell’ordine El Dorado, Atlantide, Shangri-La. Usa il pannello temporale per i due ritorni e verifica le tre consegne nello stesso stato di gioco. La terza consegna apre direttamente 3/1/9. La prova ruota le tre forme, attiva il comando di collocamento e raggiunge 2/1/310 dopo i titoli di coda. Debug e Release hanno superato la prova.
 
 Da PowerShell, nella directory del repository, con Python 3.11 o successivo:

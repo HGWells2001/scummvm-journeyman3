@@ -59,7 +59,7 @@ public:
 	Common::Error verifyAtlantisFerry();
 	Common::Error verifyAtlantisReturnTrip();
 	Common::Error verifyAtlantisIdentity();
-	Common::Error verifyAtlantisIdentityExchange();
+	Common::Error verifyAtlantisIdentityExchange(bool firstArtifact);
 	Common::Error verifyElDoradoWheels();
 	Common::Error verifyElDoradoTemple();
 	Common::Error verifyElDoradoDialoguePickup();
@@ -237,6 +237,8 @@ private:
 	Common::Error runAtlantisReturnTrip();
 	Common::Error runAtlantisIdentityJourney();
 	Common::Error runAtlantisIdentityExchange();
+	Common::Error runAtlantisIdentityVariants();
+	Common::Error runFirstArtifactAfterAtlantisExchange();
 	Common::Error runAtlantisArtifactReturn();
 	Result exchangeAtlantisCanalDisguise();
 	Common::Error runShangriLaTunnelDisguise(int16 variant, int16 restored);

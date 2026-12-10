@@ -15,6 +15,7 @@
 - La modalità 37 parte da 23/8/33 con l’identità 17 disponibile. Verifica lo scambio che apre il percorso, la cattura della 37 e il suo scambio con la 38. La prova è passata in Debug e Release.
 - La modalità 35 ha raccolto e consegnato i tre artefatti nella stessa sessione, risolto l’enigma finale e raggiunto i titoli di coda in Debug e Release. La prova prepara l’accesso agli ultimi tratti di ciascuna epoca e usa il pannello temporale normale fra una consegna e la successiva.
 - La modalità 42 ha collegato in Debug e Release lo scambio nei canali di Atlantide al tunnel di Shangri-La. Usa la 12 per ottenere la 18 mantenendo la 13, viaggia a 23/3/17 e usa la 18 per accedere al percorso della 37 e scambiarla con la 38.
+- La modalità 32 è passata in Debug e Release. Parte da 21/1/10 dopo l’uso della 6 e attraversa Atlantide, Shangri-La ed El Dorado fino alla prima consegna. Verifica la scelta di Shangri-La con El Dorado già disponibile e il successivo ritorno alla posizione di El Dorado registrata durante la stessa prova.
 - Verificata in sola lettura l'installazione GOG inglese 1207659009. Contiene 942 file per 4.157.994.167 byte.
 - Letti e convalidati 25 indici ARC, con 873 membri JPEG e 377 membri BMP. Un controllo separato ha decodificato tutte le immagini in memoria con Pillow 11.3.0.
 - Rilevate 801 risorse AIFF e 95 file MOV. FFprobe ha aperto 94 MOV e 801 AIFF. `data/TD/TDwalk.mov` ha il solo atomo visibile `mdat` e FFprobe segnala l'assenza di `moov`.

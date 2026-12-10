@@ -4568,7 +4568,7 @@ Common::Error GogRuntime::runAtlantisIdentityJourney() {
 	return Common::kNoError;
 }
 
-Common::Error GogRuntime::verifyAtlantisIdentityExchange() {
+Common::Error GogRuntime::verifyAtlantisIdentityExchange(bool firstArtifact) {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
 	_state.setFlag(1, 1);
@@ -4578,11 +4578,32 @@ Common::Error GogRuntime::verifyAtlantisIdentityExchange() {
 	_state.setFlag(44, -1);
 	_state.setFlag(164, 1);
 	_state.setFlag(173, 1);
+	if (firstArtifact) {
+		_state.setFlag(33, 23);
+		_state.setFlag(234, 1);
+		_state.setFlag(246, 3);
+		_state.setFlag(289, 1);
+		_state.setFlag(290, 1);
+	}
 	if (!loadInterfacePanels() || enter(21, 1, 10) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Atlantis identity exchange setup");
 	const Common::Error exchange = runAtlantisIdentityExchange();
 	if (exchange.getCode() != Common::kNoError)
 		return exchange;
+	return firstArtifact ? runFirstArtifactAfterAtlantisExchange() : runAtlantisIdentityVariants();
+}
+
+Common::Error GogRuntime::runFirstArtifactAfterAtlantisExchange() {
+	const Common::Error variants = runAtlantisIdentityVariants();
+	if (variants.getCode() != Common::kNoError)
+		return variants;
+	if (verifyTimePanelSelection(2) != Result::kContinue || _room->group != 23 || _room->key != 5 || _node != 2)
+		return Common::Error(Common::kReadingFailed, "Shangri-La arrival after the Atlantis identity exchange");
+	debug("Journeyman 3 time selection check: selected Shangri-La with El Dorado also available");
+	return runElDoradoDisguiseJourney(true);
+}
+
+Common::Error GogRuntime::runAtlantisIdentityVariants() {
 	if (verifyWalkStep(66, 164, 111, false) != Result::kContinue ||
 	    verifyIdentityCapture(11, 164, 10011) != Result::kContinue || !_state.flag(64))
 		return Common::Error(Common::kReadingFailed, "Atlantis identities 11 and 12 acquisition");

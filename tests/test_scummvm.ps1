@@ -206,6 +206,21 @@ foreach ($journeyReport in @(
     }
     Write-Output $journeyReport
 }
+$firstArtifactBridge = Invoke-ScummVM -TimeoutMs 1620000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=32', '-d1', $target.Groups[1].Value
+)
+foreach ($bridgeReport in @(
+    'Journeyman 3 Atlantis identity variants check: captured 11 and 12, transformed 11 into 13',
+    'Journeyman 3 time selection check: selected Shangri-La with El Dorado also available',
+    'Journeyman 3 El Dorado journey check: captured identity 31 in Shangri-La and returned to 22/3/12',
+    'Journeyman 3 El Dorado artifact check: delivered the artifact and stored return scene 22/2/219'
+)) {
+    if (!$firstArtifactBridge.Contains($bridgeReport)) {
+        throw "ScummVM did not pass the first artifact bridge checkpoint. Log directory: $scratch`n$firstArtifactBridge"
+    }
+    Write-Output $bridgeReport
+}
 $artifact = Invoke-ScummVM -TimeoutMs 360000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=17', '-d1', $target.Groups[1].Value
