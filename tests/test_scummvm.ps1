@@ -272,11 +272,16 @@ foreach ($shangriArtifactReport in @(
     Write-Output $shangriArtifactReport
 }
 $shangriIdentityCases = @(
-    @{ Mode = 36; Reports = @(
+    @{ Mode = 40; Reports = @(
+        'Journeyman 3 Shangri-La palace clues: original observations unlocked flags 1667, 1671 and 276',
+        'Journeyman 3 village gate: the original conversation opened the village crossing',
         'Journeyman 3 Shangri-La identity check: received identity 35 in conversation and exchanged it for 36'
     )}
     @{ Mode = 37; Reports = @(
         'Journeyman 3 Shangri-La identity check: the tunnel exchange unlocked identity 37 and its exchange for 38'
+    )}
+    @{ Mode = 43; Reports = @(
+        'Journeyman 3 Atlantis released guard: captured identity 19 and returned to the guide'
     )}
     @{ Mode = 42; Reports = @(
         'Journeyman 3 Atlantis canal disguise: exchanged identity 12 for 18 and kept identity 13',
@@ -289,7 +294,7 @@ $shangriIdentityCases = @(
     )}
 )
 foreach ($identityCase in $shangriIdentityCases) {
-    $identityOutput = Invoke-ScummVM -TimeoutMs 510000 -Arguments @(
+    $identityOutput = Invoke-ScummVM -TimeoutMs 840000 -Arguments @(
         "--config=$config", "--savepath=$scratch", "--logfile=$log",
         '--gfx-mode=surfacesdl', "--boot-param=$($identityCase.Mode)", '-d1', $target.Groups[1].Value
     )

@@ -3672,15 +3672,45 @@ Common::Error GogRuntime::runShangriLaArtifactReturn() {
 	return Common::kNoError;
 }
 
-Common::Error GogRuntime::verifyShangriLaIdentity36() {
+Common::Error GogRuntime::verifyShangriLaIdentity36(bool findClues) {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
 	_state.setFlag(1, 1);
 	_state.setFlag(44, -1);
-	for (int16 flag : {276, 1667, 1671})
-		_state.setFlag(flag, 1);
-	if (!loadInterfacePanels() || enter(23, 4, 1) != Result::kContinue ||
-	    verifyWalkStep(43, 18, 1, false) != Result::kContinue ||
+	if (!findClues) {
+		for (int16 flag : {276, 1667, 1671})
+			_state.setFlag(flag, 1);
+	}
+	if (!loadInterfacePanels() || (findClues ? enter(23, 5, 2) : enter(23, 4, 1)) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Shangri-La palace dialogue setup");
+	return runShangriLaPalaceDisguise(findClues);
+}
+
+Common::Error GogRuntime::runShangriLaPalaceDisguise(bool findClues) {
+	if (findClues) {
+		if (verifyWalkStep(68, 3, 3, true) != Result::kContinue || verifyWalkStep(68, 12, 10, false) != Result::kContinue ||
+		    verifyWalkStep(129, 1667, 10, false) != Result::kContinue || !_state.flag(1667) ||
+		    verifyWalkStep(64, 36, 9, false) != Result::kContinue || verifyWalkStep(22, 1671, 9, false) != Result::kContinue ||
+		    !_state.flag(1671) || !_state.flag(276))
+			return Common::Error(Common::kReadingFailed, Common::String::format(
+			    "Shangri-La clues before the palace, room %d, node %d, action %u", _room->key, _node, _unsupported));
+		debug("Journeyman 3 Shangri-La palace clues: original observations unlocked flags 1667, 1671 and 276");
+		if (verifyWalkStep(68, 20, 10, true) != Result::kContinue || verifyWalkStep(68, 16, 3, false) != Result::kContinue ||
+		    verifyWalkStep(68, 4, 5, false) != Result::kContinue || verifyWalkStep(43, 16, 5, false) != Result::kContinue ||
+		    verifyWalkStep(68, 6, 4, true) != Result::kContinue || verifyWalkStep(68, 7, 2, false) != Result::kContinue ||
+		    _room->key != 1 || verifyWalkStep(69, 1, 4, false) != Result::kContinue ||
+		    verifyWalkStep(64, 32, 5, false) != Result::kContinue || verifySelectItem(16) != Result::kContinue ||
+		    verifyWalkStep(64, 10, 12, false) != Result::kContinue ||
+		    openShangriLaVillageGate() != Result::kContinue ||
+		    verifyWalkStep(64, 11, 5, false) != Result::kContinue || verifyWalkStep(69, 3, 8, false) != Result::kContinue ||
+		    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 108 ||
+		    verifyWalkStep(68, 18, 12, false) != Result::kContinue || _room->key != 4 ||
+		    verifyWalkStep(68, 4, 17, true) != Result::kContinue || verifyWalkStep(68, 5, 11, true) != Result::kContinue ||
+		    verifyWalkStep(69, 12, 5, false) != Result::kContinue || verifyWalkStep(68, 25, 1, true) != Result::kContinue)
+			return Common::Error(Common::kReadingFailed, Common::String::format(
+			    "Shangri-La walk from the palace clues to the item, room %d, node %d, action %u", _room->key, _node, _unsupported));
+	}
+	if (verifyWalkStep(43, 18, 1, false) != Result::kContinue ||
 	    verifyWalkStep(64, 33, 5, false) != Result::kContinue ||
 	    verifyWalkStep(69, 17, 14, false) != Result::kContinue ||
 	    verifyWalkStep(68, 11, 11, true) != Result::kContinue ||
@@ -3699,8 +3729,9 @@ Common::Error GogRuntime::verifyShangriLaIdentity36() {
 		return Common::Error(Common::kReadingFailed, "Shangri-La palace dialogue for identity 35");
 	if (verifyWalkStep(64, 27, 11, false) != Result::kContinue ||
 	    verifyWalkStep(69, 24, 10, true) != Result::kContinue ||
-	    verifyWalkStep(69, 20, 4, true) != Result::kContinue ||
-	    verifyWalkStep(69, 5, 16, false) != Result::kContinue || _room->key != 1 ||
+	    verifyWalkStep(69, 20, 4, true) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Shangri-La return from the palace dialogue");
+	if (verifyWalkStep(69, 5, 16, false) != Result::kContinue || _room->key != 1 ||
 	    verifyWalkStep(64, 1002, 116, false) != Result::kContinue ||
 	    verifyWalkStep(68, 25, 5, false) != Result::kContinue ||
 	    verifyWalkStep(67, 3, 4, false) != Result::kContinue ||
@@ -3717,6 +3748,33 @@ Common::Error GogRuntime::verifyShangriLaIdentity36() {
 		    "Shangri-La exchange of identities 35 and 36, room %d, node %d, action %u", _room->key, _node, _unsupported));
 	debug("Journeyman 3 Shangri-La identity check: received identity 35 in conversation and exchanged it for 36");
 	return Common::kNoError;
+}
+
+Common::Error GogRuntime::verifyShangriLaGateConversation() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	if (!loadInterfacePanels() || enter(23, 1, 5) != Result::kContinue || collectItem(16, false) != Result::kContinue ||
+	    verifySelectItem(16) != Result::kContinue || verifyWalkStep(64, 10, 12, false) != Result::kContinue ||
+	    openShangriLaVillageGate() != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Shangri-La village gate dialogue");
+	return Common::kNoError;
+}
+
+GogRuntime::Result GogRuntime::openShangriLaVillageGate() {
+	if (!_state.flag(112) && verifyWalkStep(43, 15, 12, false) != Result::kContinue) {
+		debug("Journeyman 3 village gate: item 15 pickup failed, flag 112 = %d", _state.flag(112));
+		return Result::kInvalid;
+	}
+	const int16 choices[] = {646, 670, 669, 655};
+	if (verifyConversationChoices(15, choices, ARRAYSIZE(choices)) != Result::kContinue || !_state.flag(286)) {
+		debug("Journeyman 3 village gate: dialogue stopped with item %d, cues 636 = %d and 674 = %d, flag 286 = %d, remaining choices %u",
+		      _state.flag(45), _state.flag(636), _state.flag(674), _state.flag(286), _verifyDialogueChoices.size());
+		return Result::kInvalid;
+	}
+	debug("Journeyman 3 village gate: the original conversation opened the village crossing");
+	return Result::kContinue;
 }
 
 Common::Error GogRuntime::verifyShangriLaIdentity38() {
@@ -4245,6 +4303,36 @@ Common::Error GogRuntime::runAtlantisIslandAndWaterways() {
 		return Common::Error(Common::kReadingFailed, Common::String::format(
 		    "Atlantis travel from the open rock gate to the guide, room %d, node %d, action %u", _room->key, _node, _unsupported));
 	return runAtlantisWaterways();
+}
+
+Common::Error GogRuntime::verifyAtlantisReleasedGuard() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	for (int16 flag : {47, 197, 199, 202, 221, 226, 1402, 1403, 1404, 1405})
+		_state.setFlag(flag, 1);
+	if (!loadInterfacePanels() || enter(21, 7, 9) != Result::kContinue ||
+	    collectItem(3, false) != Result::kContinue || collectItem(7, false) != Result::kContinue ||
+	    grantIdentity(4) != Result::kContinue || verifySelectItem(7) != Result::kContinue ||
+	    walkAtlantisPrisonerToFerry() != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Atlantis released guard setup");
+	return runAtlantisReleasedGuard();
+}
+
+Common::Error GogRuntime::runAtlantisReleasedGuard() {
+	const int16 harbor[] = {450, 458};
+	if (verifyConversationChoices(3, harbor, ARRAYSIZE(harbor)) != Result::kContinue ||
+	    _room->key != 2 || _node != 19 || walkAtlantisHarborToGuard() != Result::kContinue ||
+	    verifyIdentityCapture(19, 199) != Result::kContinue || !_state.flag(71) ||
+	    walkAtlantisGuardToFerry() != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format(
+		    "Atlantis released guard approach and return, room %d, node %d, action %u", _room->key, _node, _unsupported));
+	const int16 guide[] = {451, 458};
+	if (verifyConversationChoices(3, guide, ARRAYSIZE(guide)) != Result::kContinue || _room->key != 4 || _node != 1)
+		return Common::Error(Common::kReadingFailed, "Atlantis guide ferry with the released guard's identity");
+	debug("Journeyman 3 Atlantis released guard: captured identity 19 and returned to the guide");
+	return Common::kNoError;
 }
 
 Common::Error GogRuntime::verifyAtlantisWaterways() {

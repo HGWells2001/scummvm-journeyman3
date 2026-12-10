@@ -47,13 +47,15 @@ public:
 	Common::Error verifyShangriLaArtifactReturn(bool fromDoors);
 	Common::Error verifyShangriLaWheels(bool approach, bool visitBalcony);
 	Common::Error verifyShangriLaTunnelGate(bool fromArrival);
-	Common::Error verifyShangriLaIdentity36();
+	Common::Error verifyShangriLaIdentity36(bool findClues);
+	Common::Error verifyShangriLaGateConversation();
 	Common::Error verifyShangriLaIdentity38();
 	Common::Error verifyShangriLaIdentity40();
 	Common::Error verifyAtlantisArtifactReturn();
 	Common::Error verifyAtlantisIslandArtifact();
 	Common::Error verifyAtlantisArthurClue(bool openRocks);
 	Common::Error verifyAtlantisWaterways();
+	Common::Error verifyAtlantisReleasedGuard();
 	Common::Error verifyAtlantisIslandAndWaterways(bool fromCity);
 	Common::Error verifyAtlantisCanalDisguise(bool continueToShangriLa);
 	Common::Error verifyWalkStops();
@@ -243,6 +245,8 @@ private:
 	Common::Error runAtlantisArtifactReturn();
 	Result exchangeAtlantisCanalDisguise();
 	Common::Error runShangriLaTunnelDisguise(int16 variant, int16 restored);
+	Common::Error runShangriLaPalaceDisguise(bool findClues);
+	Result openShangriLaVillageGate();
 	Common::Error runAtlantisIslandArtifact();
 	Common::Error verifyAtlantisRockGate();
 	Common::Error runAtlantisArthurClue(bool openRocks);
@@ -253,6 +257,7 @@ private:
 	Result walkAtlantisPrisonerToFerry();
 	Result walkAtlantisHarborToGuard();
 	Result walkAtlantisGuardToFerry();
+	Common::Error runAtlantisReleasedGuard();
 	Common::Error verifyShangriLaWheelApproach(bool visitBalcony);
 	Common::Error verifyShangriLaBalcony();
 	Common::Error verifyShangriLaFirstDoors();
