@@ -430,7 +430,7 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		_conversation.departure = a;
 		return Result::kContinue;
 	case 102:
-		if (action.arity() != 3 || a <= 0 || !b || c <= 0)
+		if (action.arity() != 3 || ((a || b || c) && (a <= 0 || !b || c <= 0)))
 			return Result::kInvalid;
 		_conversation.room = a;
 		_conversation.node = b;

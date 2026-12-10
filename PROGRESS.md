@@ -6,6 +6,7 @@
 - La modalità 28 verifica in Debug e Release il trascinamento della corda fra due punti del panorama di Atlantide. Il rilascio fuori bersaglio lascia invariato il flag 219. Dopo l’aggancio, gli hotspot e il dialogo del tempio portano alla consegna e conservano 21/6/106. La prova prepara lo stato iniziale a 21/7/9.
 - La modalità 27 è passata in Debug e Release. La deviazione per il balcone dà accesso all’identità 32, scambiata con la 34. Dopo aver ottenuto la 33 alle ruote, il collaudo usa le due identità sui bersagli delle porte originali fino a 23/6/14.
 - Arthur legge le regole contestuali dall’eseguibile GOG. In Debug e Release, dopo il dialogo al molo di Atlantide, la modalità 29 riproduce la voce 1234 una sola volta e attiva il flag 196 richiesto dal dialogo che apre il passaggio tra le rocce.
+- Verificato il passaggio in traghetto ai canali di Atlantide in Debug e Release. La conversazione con la guida abilita il viaggio da 21/4/1 a 21/6/2 e il motore usa la destinazione registrata nell’ultimo spezzone.
 - Verificata in sola lettura l'installazione GOG inglese 1207659009. Contiene 942 file per 4.157.994.167 byte.
 - Letti e convalidati 25 indici ARC, con 873 membri JPEG e 377 membri BMP. Un controllo separato ha decodificato tutte le immagini in memoria con Pillow 11.3.0.
 - Rilevate 801 risorse AIFF e 95 file MOV. FFprobe ha aperto 94 MOV e 801 AIFF. `data/TD/TDwalk.mov` ha il solo atomo visibile `mdat` e FFprobe segnala l'assenza di `moov`.
