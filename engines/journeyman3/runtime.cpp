@@ -4928,6 +4928,10 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative, Engine
 				if (ferry.getCode() != Common::kNoError)
 					return ferry;
 				debug("Journeyman 3 continuous journey: reached the Atlantis ferry destination from New Game");
+				const Common::Error returnTrip = runAtlantisReturnTrip();
+				if (returnTrip.getCode() != Common::kNoError)
+					return returnTrip;
+				debug("Journeyman 3 continuous journey: captured identity 8 from New Game");
 			}
 			return Common::kNoError;
 		}

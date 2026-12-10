@@ -283,7 +283,7 @@ foreach ($closingReport in @(
     }
     Write-Output $closingReport
 }
-$startup = Invoke-ScummVM -TimeoutMs 2100000 -Arguments @(
+$startup = Invoke-ScummVM -TimeoutMs 3000000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value
 )
@@ -434,7 +434,8 @@ foreach ($report in @(
     'Journeyman 3 pickup: item 7, flag 104, sound 1053',
     'Journeyman 3 Atlantis harbor check: original item 7 acquired in 21/2/9',
     'Journeyman 3 Atlantis ferry check: obtained and dropped identity 4, reached 21/7/1',
-    'Journeyman 3 continuous journey: reached the Atlantis ferry destination from New Game'
+    'Journeyman 3 continuous journey: reached the Atlantis ferry destination from New Game',
+    'Journeyman 3 continuous journey: captured identity 8 from New Game'
 )) {
     if (!$startup.Contains($report)) {
         throw "ScummVM did not complete the scripted route after the first time jump. Log directory: $scratch`n$startup"
