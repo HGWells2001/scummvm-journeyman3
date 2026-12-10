@@ -12,6 +12,11 @@ from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
 from tools.archive_audit import REFERENCE
 
 
+def time_position_address(mem, state_address, group):
+    groups = [struct.unpack("<H", bytes(mem.mem_read(0x44C4A0 + i * 36, 2)))[0] for i in range(9)]
+    return state_address + 0xF8 + groups.index(group) * 16
+
+
 def verify(path):
     size, digest = REFERENCE["Legacy.exe"]
     with path.open("rb") as stream:
@@ -33,7 +38,11 @@ def verify(path):
     struct.pack_into("<H", state, 0, 0x1234)
     location = (21, 0, 1, 120, -5.25, 216.5)
     struct.pack_into("<4H2f", state, 0x10, *location)
+    destination = (2, 108, 16.25, 38.5, 14, 0)
+    destination_offset = time_position_address(mem, state_address, 22) - state_address
+    struct.pack_into("<2H2fhH", state, destination_offset, *destination)
     flags = bytearray((index * 17 + index // 5) & 255 for index in range(2048))
+    flags[45] = 7
     flags[52:118] = bytes(66)
     for index in (52 + 6, 52 + 31, 97 + 3, 97 + 7, 97 + 10):
         flags[index] = 1
@@ -112,6 +121,27 @@ def verify_restore(mem, payload, file_handle, state_address, stop, stack):
     if item_count != 3 or bytes(mem.mem_read(0x45CDE8, item_count)) != bytes((0, 3, 7)):
         raise AssertionError("Native restore did not reconstruct the current era inventory")
 
+    destination_group = 22
+    destination_address = time_position_address(mem, state_address, destination_group)
+    saved_destination = bytes(mem.mem_read(destination_address, 16))
+    mem.mem_write(stack, struct.pack("<2I", stop, destination_group))
+    mem.reg_write(UC_X86_REG_ESP, stack)
+    mem.emu_start(0x408FE0, scene_entry, count=1000)
+    if mem.reg_read(UC_X86_REG_EIP) != scene_entry:
+        raise AssertionError("Native time travel did not call the saved scene")
+    saved_origin = bytes(mem.mem_read(time_position_address(mem, state_address, group), 16))
+    actual_origin = struct.unpack_from("<2H2fh", saved_origin)
+    restored_camera = bytes(mem.mem_read(state_address + 0x14, 16))
+    selected_item = bytes(mem.mem_read(state_address + 0x188 + 45, 1))[0]
+    jump_args = bytes(mem.mem_read(mem.reg_read(UC_X86_REG_ESP) + 4, 12))
+    actual_jump = tuple(word & 0xFFFF for word in struct.unpack("<3I", jump_args))
+    destination_room, destination_node, _, _, destination_item = struct.unpack_from("<2H2fh", saved_destination)
+    if actual_origin != (room, node, pitch, yaw, 7):
+        raise AssertionError("Native time travel did not preserve the outgoing scene and item")
+    if (restored_camera != saved_destination or selected_item != destination_item
+            or actual_jump != (destination_group, destination_room, destination_node)):
+        raise AssertionError("Native time travel did not restore the saved destination and item")
+
     payload_to_read = b"\x78\x56" + payload[2:]
     mem.mem_write(buffer, bytes(len(payload)))
     mem.mem_write(state_address, initial)
@@ -126,4 +156,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=Path)
     block_size, flag_count = verify(parser.parse_args().executable)
-    print(f"Native save and restore state verified: {block_size} bytes, {flag_count} script flags, scene, camera, identities and inventory")
+    print(f"Native save and restore state verified: {block_size} bytes, {flag_count} script flags, scene, camera, identities, inventory and time destinations")

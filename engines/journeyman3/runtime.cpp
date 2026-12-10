@@ -442,6 +442,24 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		return action.arity() == 0 ? playTimeDeparture() : Result::kInvalid;
 	case 81:
 		return action.arity() == 0 ? playTimeArrival() : Result::kInvalid;
+	case 82: {
+		if (action.arity() != 2 || !_room)
+			return Result::kInvalid;
+		const Room *room = a ? findRoom(_rooms, _room->group, a) : _room;
+		const int16 node = b ? b : _node;
+		if (!room || !findNode(*room, node))
+			return Result::kInvalid;
+		const auto position = Common::find_if(_timePositions.begin(), _timePositions.end(), [room](const TimePosition &entry) {
+			return entry.group == room->group;
+		});
+		if (position == _timePositions.end())
+			return Result::kInvalid;
+		_room = room;
+		_node = node;
+		*position = TimePosition{room->group, room->key, node, float(_pitch), float(_yaw), state.flag(45)};
+		state.setFlag(38, 1);
+		return Result::kContinue;
+	}
 	case 83:
 	case 84:
 		if (action.arity() != (code == 83 ? 1u : 0u) || a < 0)
@@ -2693,6 +2711,62 @@ Common::Error GogRuntime::playLogoActions() {
 	return movies == 2 ? Common::kNoError : Common::Error(Common::kReadingFailed, "QuickTime logo actions missing");
 }
 
+Common::Error GogRuntime::verifyClosingCinematics() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_unpacedNarrative = true;
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	if (enter(3, 1, 20) != Result::kContinue || _room->group != 2 || _room->key != 1 ||
+	    _node != 310 || _backgroundKey != 310 || _state.flag(24) || !_pictureEnabled || _inputLocks)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Closing sequence, node %d, opcode %u", _node, _unsupported));
+	debug("Journeyman 3 closing check: returned to original scene 2/1/310 after the credits");
+	return Common::kNoError;
+}
+
+Common::Error GogRuntime::verifyElDoradoArtifactReturn() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_unpacedNarrative = true;
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	_state.setFlag(244, 1);
+	_state.setFlag(246, 1);
+	if (!loadInterfacePanels() || enter(22, 2, 108) != Result::kContinue ||
+	    verifyWalkStep(64, 44, 103, false) != Result::kContinue ||
+	    verifyWalkStep(64, 19, 101, false) != Result::kContinue ||
+	    verifyWalkStep(64, 1013, 501, false) != Result::kContinue ||
+	    verifyIdentityCapture(27, 244) != Result::kContinue || _node != 201 || _state.flag(246) != 2 ||
+	    verifyWalkStep(64, 91, 203, false) != Result::kContinue ||
+	    verifyWalkStep(68, 4, 219, false) != Result::kContinue ||
+	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 619 ||
+	    verifyWalkStep(64, 1044, 519, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "El Dorado artifact entry");
+	const Node &scene = *findNode(*_room, _node);
+	const auto pickup = Common::find_if(scene.interactions.begin(), scene.interactions.end(), [](const Interaction &entry) {
+		return entry.spatialWords.size() == 5 && !entry.actions.empty() && entry.actions.front().code() == 109;
+	});
+	Common::Event press;
+	press.type = Common::EVENT_LBUTTONDOWN;
+	if (pickup == scene.interactions.end() || !pointAtSceneRect(&pickup->spatialWords[0], press.mouse))
+		return Common::Error(Common::kReadingFailed, "El Dorado artifact hotspot");
+	Common::Event release = press;
+	release.type = Common::EVENT_LBUTTONUP;
+	release.mouse = Common::Point(kIdentityPortrait.left + 20, kIdentityPortrait.top + 20);
+	_system.getEventManager()->pushEvent(release);
+	if (handleInput(scene, press) != Result::kContinue || _room->group != 2 || _room->key != 1 ||
+	    _node != 101 || !_state.flag(245) || _state.flag(119) != 1 || _state.flag(80) || !_state.flag(38))
+		return Common::Error(Common::kReadingFailed, Common::String::format("El Dorado artifact return, node %d, opcode %u", _node, _unsupported));
+	const auto position = Common::find_if(_timePositions.begin(), _timePositions.end(), [](const TimePosition &entry) {
+		return entry.group == 22;
+	});
+	if (position == _timePositions.end() || position->room != 2 || position->node != 219 ||
+	    position->pitch != 0 || position->yaw != 270 || position->selectedItem != 0)
+		return Common::Error(Common::kReadingFailed, "El Dorado artifact return destination");
+	debug("Journeyman 3 El Dorado artifact check: delivered the artifact and stored return scene 22/2/219");
+	return Common::kNoError;
+}
+
 Common::Error GogRuntime::verifyWalkStops() {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
@@ -2828,14 +2902,54 @@ Common::Error GogRuntime::verifyAtlantisIdentity() {
 	return Common::kNoError;
 }
 
+Common::Error GogRuntime::verifyAtlantisIdentityExchange() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(31, 21);
+	_state.setFlag(35, 1);
+	_state.setFlag(44, -1);
+	_state.setFlag(164, 1);
+	_state.setFlag(173, 1);
+	for (TimePosition &position : _timePositions) {
+		if (position.group == 21)
+			position = TimePosition{21, 1, 10, 0, 0, 0};
+	}
+	if (!loadInterfacePanels() || enter(22, 3, 12) != Result::kContinue ||
+	    verifyWalkStep(64, 1006, 112, false) != Result::kContinue ||
+	    verifyIdentityCapture(26, 3) != Result::kContinue ||
+	    verifyWalkStep(64, 1007, 12, false) != Result::kContinue ||
+	    verifyTimePanelSelection(0) != Result::kContinue || _room->group != 21 || _room->key != 1 ||
+	    _node != 10 || !_state.flag(78))
+		return Common::Error(Common::kReadingFailed, "Identity 26 acquisition and travel to Atlantis");
+	debug("Journeyman 3 Atlantis exchange check: captured identity 26 in El Dorado and returned to 21/1/10");
+	if (verifyWalkStep(66, 164, 11, false) != Result::kContinue ||
+	    verifyWalkStep(18, 169, 111, false) != Result::kContinue ||
+	    verifyWalkStep(86, 11111, 112, false) != Result::kContinue ||
+	    verifyDisguiseDrop(26) != Result::kContinue || _state.flag(78) || _state.flag(173) || !_state.flag(177))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis identity 26 target, node %d", _node));
+	if (verifyWalkStep(66, 164, 111, false) != Result::kContinue ||
+	    verifyWalkStep(86, 10111, 111, false) != Result::kContinue || _state.flag(177) || !_state.flag(181) ||
+	    verifyWalkStep(86, 11111, 112, false) != Result::kContinue ||
+	    verifyIdentityCapture(8, 181, 9112) != Result::kContinue || !_state.flag(171) || !_state.flag(1314))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis identity 8 reward, node %d", _node));
+	debug("Journeyman 3 Atlantis exchange check: original target exchanged identity 26 for identity 8");
+	return Common::kNoError;
+}
+
 Common::Error GogRuntime::verifyElDoradoDialoguePickup() {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
 	_state.setFlag(1, 1);
 	_state.setFlag(44, -1);
 	_state.setFlag(45, 10);
-	if (!loadInterfacePanels() || enter(22, 4, 32) != Result::kContinue ||
-	    collectItem(10, false) != Result::kContinue || verifyWalkStep(43, 13, 32, false) != Result::kContinue)
+	if (!loadInterfacePanels() || enter(22, 4, 32) != Result::kContinue || collectItem(10, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "El Dorado dialogue pickup entry");
+	return runElDoradoDialoguePickup();
+}
+
+Common::Error GogRuntime::runElDoradoDialoguePickup() {
+	if (verifyWalkStep(43, 13, 32, false) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "El Dorado dialogue pickup entry");
 	const int16 choices[] = {974, 972, 981, 991, 997, 1000, 1004, 973};
 	if (verifyConversationChoices(13, choices, ARRAYSIZE(choices)) != Result::kContinue ||
@@ -2878,7 +2992,7 @@ Common::Error GogRuntime::verifyWalkAcrossRooms() {
 	return Common::kNoError;
 }
 
-Common::Error GogRuntime::verifyElDoradoDisguiseJourney() {
+Common::Error GogRuntime::verifyElDoradoDisguiseJourney(bool continuous) {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
 	_state.setFlag(1, 1);
@@ -2888,8 +3002,25 @@ Common::Error GogRuntime::verifyElDoradoDisguiseJourney() {
 	_state.setFlag(44, -1);
 	_state.setFlag(289, 1);
 	_state.setFlag(290, 1);
-	if (!loadInterfacePanels() || enter(23, 3, 15) != Result::kContinue ||
-	    verifyWalkStep(66, 290, 17, false) != Result::kContinue ||
+	_state.setFlag(234, 1);
+	_state.setFlag(246, 3);
+	if (!loadInterfacePanels() || enter(23, continuous ? 5 : 3, continuous ? 2 : 15) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Shangri-La journey entry");
+	if (continuous && (verifyWalkStep(68, 3, 3, true) != Result::kContinue ||
+	    verifyWalkStep(68, 12, 10, false) != Result::kContinue ||
+	    verifyWalkStep(68, 21, 11, true) != Result::kContinue ||
+	    verifyWalkStep(68, 22, 12, true) != Result::kContinue ||
+	    verifyWalkStep(68, 24, 15, false) != Result::kContinue ||
+	    verifyWalkStep(64, 26, 16, false) != Result::kContinue ||
+	    verifyWalkStep(68, 27, 18, false) != Result::kContinue ||
+	    verifyWalkStep(64, 48, 19, false) != Result::kContinue ||
+	    verifyWalkStep(64, 49, 4, false) != Result::kContinue || _room->key != 3 ||
+	    verifyWalkStep(66, 288, 5, false) != Result::kContinue ||
+	    verifyWalkStep(71, 15, 16, true) != Result::kContinue ||
+	    verifyWalkStep(71, 15, 15, true) != Result::kContinue))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Shangri-La approach, room %d, node %d, opcode %u",
+		                                                                  _room->key, _node, _unsupported));
+	if (verifyWalkStep(66, 290, 17, false) != Result::kContinue ||
 	    verifyIdentityCapture(31, 289) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Shangri-La identity 31 capture");
 	if (verifyTimePanelSelection(1) != Result::kContinue || _room->group != 22 ||
@@ -2925,7 +3056,23 @@ Common::Error GogRuntime::verifyElDoradoDisguiseJourney() {
 		return Common::Error(Common::kReadingFailed, Common::String::format("El Dorado passage for identity 31, node %d, opcode %u",
 		                                                                  _node, _unsupported));
 	debug("Journeyman 3 El Dorado journey check: identity 31 opened the path to 22/4/32, item 10 selected");
-	return Common::kNoError;
+	if (!continuous)
+		return Common::kNoError;
+	const Common::Error pickup = runElDoradoDialoguePickup();
+	if (pickup.getCode() != Common::kNoError)
+		return pickup;
+	if (verifyWalkStep(68, 93, 28, false) != Result::kContinue || _room->key != 3 ||
+	    verifyWalkStep(68, 46, 27, true) != Result::kContinue ||
+	    verifyWalkStep(68, 47, 10, true) != Result::kContinue ||
+	    verifyWalkStep(68, 14, 2, false) != Result::kContinue ||
+	    verifyWalkStep(64, 8, 1, false) != Result::kContinue ||
+	    verifyWalkStep(64, 1001, 26, false) != Result::kContinue || _room->key != 1 ||
+	    verifyWalkStep(68, 51, 25, true) != Result::kContinue ||
+	    verifyWalkStep(68, 28, 2, false) != Result::kContinue ||
+	    verifyWalkStep(64, 36, 1, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format("El Dorado dialogue return, room %d, node %d, opcode %u",
+		                                                                  _room->key, _node, _unsupported));
+	return runElDoradoTemple();
 }
 
 Common::Error GogRuntime::verifyElDoradoTemple() {
@@ -2940,9 +3087,14 @@ Common::Error GogRuntime::verifyElDoradoTemple() {
 	if (!loadInterfacePanels() || enter(22, 1, 1) != Result::kContinue ||
 	    verifyWalkStep(43, 10, 1, false) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "El Dorado temple dialogue entry");
+	return runElDoradoTemple();
+}
+
+Common::Error GogRuntime::runElDoradoTemple() {
+	const int16 activeIdentity = _state.flag(44);
 	const int16 choices[] = {853, 856, 854};
 	if (verifyConversationChoices(10, choices, ARRAYSIZE(choices)) != Result::kContinue ||
-	    !_state.flag(846) || !_state.flag(79) || _state.flag(44) != -1 || _state.flag(234))
+	    !_state.flag(846) || !_state.flag(79) || _state.flag(44) != activeIdentity || _state.flag(234))
 		return Common::Error(Common::kReadingFailed, "El Dorado temple dialogue identity");
 	debug("Journeyman 3 El Dorado temple check: dialogue clip 846 granted identity 27");
 
@@ -3533,12 +3685,14 @@ GogRuntime::Result GogRuntime::verifySecondIdentity() {
 	return Result::kContinue;
 }
 
-GogRuntime::Result GogRuntime::verifyIdentityCapture(int16 identity, int16 guard) {
+GogRuntime::Result GogRuntime::verifyIdentityCapture(int16 identity, int16 guard, int16 script) {
 	const Node &node = *findNode(*_room, _node);
 	const Interaction *capture = nullptr;
+	const uint opcode = script ? 86 : 109;
+	const int16 operand = script ? script : identity;
 	for (const Interaction &interaction : node.interactions) {
-		if (interaction.spatialWords.size() == 5 && !interaction.actions.empty() && interaction.actions.front().code() == 109 &&
-		    interaction.actions.front().words[0] == identity) {
+		if (interaction.spatialWords.size() == 5 && !interaction.actions.empty() && interaction.actions.front().code() == opcode &&
+		    interaction.actions.front().words[0] == operand) {
 			capture = &interaction;
 			break;
 		}

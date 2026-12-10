@@ -140,33 +140,27 @@ foreach ($identityReport in @(
     }
     Write-Output $identityReport
 }
-$disguiseJourney = Invoke-ScummVM -TimeoutMs 300000 -Arguments @(
+$exchange = Invoke-ScummVM -TimeoutMs 180000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
-    '--gfx-mode=surfacesdl', '--boot-param=13', '-d1', $target.Groups[1].Value
+    '--gfx-mode=surfacesdl', '--boot-param=15', '-d1', $target.Groups[1].Value
+)
+foreach ($exchangeReport in @(
+    'Journeyman 3 Atlantis exchange check: captured identity 26 in El Dorado and returned to 21/1/10',
+    'Journeyman 3 Atlantis exchange check: original target exchanged identity 26 for identity 8'
+)) {
+    if (!$exchange.Contains($exchangeReport)) {
+        throw "ScummVM did not pass the Atlantis identity exchange checkpoint. Log directory: $scratch`n$exchange"
+    }
+    Write-Output $exchangeReport
+}
+$disguiseJourney = Invoke-ScummVM -TimeoutMs 1100000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=14', '-d1', $target.Groups[1].Value
 )
 foreach ($journeyReport in @(
     'Journeyman 3 El Dorado journey check: captured identity 31 in Shangri-La and traveled to 22/1/4',
-    'Journeyman 3 El Dorado journey check: identity 31 opened the path to 22/4/32, item 10 selected'
-)) {
-    if (!$disguiseJourney.Contains($journeyReport)) {
-        throw "ScummVM did not pass the Shangri-La to El Dorado checkpoint. Log directory: $scratch`n$disguiseJourney"
-    }
-    Write-Output $journeyReport
-}
-$dialoguePickup = Invoke-ScummVM -TimeoutMs 300000 -Arguments @(
-    "--config=$config", "--savepath=$scratch", "--logfile=$log",
-    '--gfx-mode=surfacesdl', '--boot-param=11', '-d1', $target.Groups[1].Value
-)
-$dialoguePickupReport = 'Journeyman 3 El Dorado dialogue pickup check: original item 14 selected, flag 235 set'
-if (!$dialoguePickup.Contains($dialoguePickupReport)) {
-    throw "ScummVM did not pass the El Dorado dialogue pickup checkpoint. Log directory: $scratch`n$dialoguePickup"
-}
-Write-Output $dialoguePickupReport
-$temple = Invoke-ScummVM -TimeoutMs 420000 -Arguments @(
-    "--config=$config", "--savepath=$scratch", "--logfile=$log",
-    '--gfx-mode=surfacesdl', '--boot-param=10', '-d1', $target.Groups[1].Value
-)
-foreach ($templeReport in @(
+    'Journeyman 3 El Dorado journey check: identity 31 opened the path to 22/4/32, item 10 selected',
+    'Journeyman 3 El Dorado dialogue pickup check: original item 14 selected, flag 235 set',
     'Journeyman 3 El Dorado temple check: dialogue clip 846 granted identity 27',
     'Journeyman 3 El Dorado temple check: identity 27 readied the wheels at 22/2/4',
     'Journeyman 3 action 95: EPanim.mov, segment 1046, range 1458-1511, 54/54 frames, skipped=0',
@@ -174,11 +168,20 @@ foreach ($templeReport in @(
     'Journeyman 3 El Dorado wheels check: door opened by four wheel inputs, scene 22/2/108',
     'Journeyman 3 El Dorado wheels check: acquired identity 16 at 22/1/14'
 )) {
-    if (!$temple.Contains($templeReport)) {
-        throw "ScummVM did not pass the El Dorado temple checkpoint. Log directory: $scratch`n$temple"
+    if (!$disguiseJourney.Contains($journeyReport)) {
+        throw "ScummVM did not pass the Shangri-La to El Dorado checkpoint. Log directory: $scratch`n$disguiseJourney"
     }
-    Write-Output $templeReport
+    Write-Output $journeyReport
 }
+$artifact = Invoke-ScummVM -TimeoutMs 180000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=17', '-d1', $target.Groups[1].Value
+)
+$artifactReport = 'Journeyman 3 El Dorado artifact check: delivered the artifact and stored return scene 22/2/219'
+if (!$artifact.Contains($artifactReport)) {
+    throw "ScummVM did not pass the El Dorado artifact return checkpoint. Log directory: $scratch`n$artifact"
+}
+Write-Output $artifactReport
 $media = Invoke-ScummVM -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=2', '-d1', $target.Groups[1].Value
@@ -189,6 +192,20 @@ if (!$media.Contains($mediaReport) -or $media.Contains('Unknown Cinepak chunk ID
 $media"
 }
 Write-Output $mediaReport
+$closing = Invoke-ScummVM -TimeoutMs 180000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=16', '-d1', $target.Groups[1].Value
+)
+foreach ($closingReport in @(
+    'Journeyman 3 NIS 12: TXNIS_12.mov, 2907/2907 frames, 0 caption frames, skipped=0, canceled=0',
+    'Journeyman 3 NIS 13: TXNIS_13.mov, 6388/6388 frames, 0 caption frames, skipped=0, canceled=0',
+    'Journeyman 3 closing check: returned to original scene 2/1/310 after the credits'
+)) {
+    if (!$closing.Contains($closingReport)) {
+        throw "ScummVM did not pass the closing cinematics checkpoint. Log directory: $scratch`n$closing"
+    }
+    Write-Output $closingReport
+}
 $startup = Invoke-ScummVM -TimeoutMs 1700000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value

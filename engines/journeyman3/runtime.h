@@ -36,14 +36,17 @@ public:
 	~GogRuntime() override;
 
 	Common::Error playLogoActions();
+	Common::Error verifyClosingCinematics();
+	Common::Error verifyElDoradoArtifactReturn();
 	Common::Error verifyWalkStops();
 	Common::Error verifyAtlantisFerry();
 	Common::Error verifyAtlantisIdentity();
+	Common::Error verifyAtlantisIdentityExchange();
 	Common::Error verifyElDoradoWheels();
 	Common::Error verifyElDoradoTemple();
 	Common::Error verifyElDoradoDialoguePickup();
 	Common::Error verifyWalkAcrossRooms();
-	Common::Error verifyElDoradoDisguiseJourney();
+	Common::Error verifyElDoradoDisguiseJourney(bool continuous = false);
 	Common::Error start(bool verifyPrefix, bool unpacedNarrative = false);
 
 private:
@@ -171,6 +174,8 @@ private:
 	Result verifyConversationChoices(int16 actor, const int16 *choices, uint count);
 	Result verifyWheelSetting(int16 flag, int16 value);
 	Common::Error runElDoradoWheels();
+	Common::Error runElDoradoTemple();
+	Common::Error runElDoradoDialoguePickup();
 	Result verifyFirstTimeJump(const Node &departure);
 	Result verifyArthurConversation();
 	Result verifyFirstIdentity();
@@ -180,7 +185,7 @@ private:
 	Result verifyTimePanelSelection(int chosenSlot);
 	Result verifyNextTimeDestination();
 	Result verifySecondIdentity();
-	Result verifyIdentityCapture(int16 identity, int16 guard);
+	Result verifyIdentityCapture(int16 identity, int16 guard, int16 script = 0);
 	Result verifyDisguiseDrop(int16 identity);
 	Result verifyElDoradoDisguises();
 	Result verifySecondReturn();

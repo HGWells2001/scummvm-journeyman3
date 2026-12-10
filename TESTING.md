@@ -48,7 +48,7 @@ La prova panoramica confronta 113.400 punti con `0x41ddb0`, costruendo cinque ro
 py -3 -c "import sys, runpy; sys.argv[0]='tests/compare_native_save_layout.py'; runpy.run_path(sys.argv[0],run_name='__main__')" 'C:\Program Files (x86)\GOG Galaxy\Games\Journeyman Project 3\Legacy.exe'
 ```
 
-Il controllo del salvataggio nativo esegue `0x41a730` e `0x41a830` con dati sintetici e intercetta `WriteFile` e `ReadFile` in memoria. Verifica la scrittura e il ripristino di un singolo blocco di 2.440 byte con la posizione, gli angoli e 2.048 flag. Verifica anche il rifiuto di un identificatore incompatibile. I metadati esterni al blocco restano fuori dalla prova.
+Il controllo del salvataggio nativo esegue `0x41a730` e `0x41a830` con dati sintetici e intercetta `WriteFile` e `ReadFile` in memoria. Verifica la scrittura e il ripristino del blocco di 2.440 byte con 2.048 flag, posizione e angoli. Verifica la ricostruzione delle identità e dell’inventario, gli argomenti passati all’ingresso della scena, il riuso delle coordinate e dell’oggetto selezionato al salto successivo e il rifiuto di un identificatore incompatibile. I metadati esterni al blocco restano fuori dalla prova.
 
 ### Build ScummVM su Windows
 
@@ -115,6 +115,10 @@ La prova continua selezionando l’oggetto 2 in 21/1/19 e raggiungendo 21/1/9 da
 
 La modalità 8 raggiunge poi il bersaglio in 21/1/112 attraverso i sottoscript 9011 e 11111. Il rilascio usa l’identità 6, azzera 171 e imposta 173. In Debug e Release il rientro ha riprodotto i 30 fotogrammi del segmento 1007 di `APanim.mov` con l’azione 95 e i 36 fotogrammi del segmento 26 di `APwalk.mov`, fino a 21/1/10.
 
+La modalità 15 parte da 22/3/12 con la posizione di ritorno ad Atlantide e il flag 173 preparati come al termine della modalità 8. Usa la vista piana di El Dorado per catturare l’identità 26, torna ad Atlantide dal pannello temporale e trascina il travestimento sul bersaglio in 21/1/112. Il collaudo esegue i sottoscript 10111, 9000 e 9112 e acquisisce l’identità 8 dopo lo scambio. La prova è passata in Debug e Release.
+
+La modalità 14 parte da 23/5/2, la posizione di arrivo di Shangri-La indicata dalla tabella originale, con gli slot temporali e i flag iniziali preparati. Attraversa 23/5/19 e 23/3/4 e raggiunge il panorama 15 attraverso le camminate circolari. Da lì segue i controlli della modalità 13, poi prosegue con il dialogo della modalità 11. Da 22/4/31 torna a 22/1/1 con i passaggi originali, conserva l’oggetto 14 e il flag 235 e usa il percorso della modalità 10 fino all’identità 16. Il percorso continuo è passato in Debug e Release.
+
 La modalità 13 parte da 23/3/15 con gli slot temporali e i flag di cattura preparati. Raggiunge il panorama 17, cattura l’identità 31 e usa il pannello per viaggiare a 22/1/4. Raccoglie e seleziona l’oggetto 10. Seguendo i passaggi tra le stanze raggiunge 22/4/16, rilascia l’identità 31 sul bersaglio originale e usa lo spezzone 1011 di `EAanim.mov`. Il viaggio prosegue fino al nodo 22/4/32 con l’oggetto 10 ancora selezionato. Il percorso è passato in Debug e Release.
 
 La modalità 11 parte da 22/4/32 con l’oggetto 10 selezionato. Raccoglie l’oggetto 13 dall’hotspot che copre l’interlocutore 13 e apre il dialogo. Il test usa il rettangolo del record originale 974 per trascinare l’oggetto 14 nell’inventario, quindi percorre le risposte fino all’opzione 1000, che imposta 235. Al nodo 22/4/31 seleziona l’oggetto 14 dal pannello.
@@ -124,6 +128,10 @@ La modalità 10 parte da 22/1/1 con l’oggetto 14 selezionato e il flag 235 pre
 La modalità 9 parte da 22/2/4 con il meccanismo pronto. Attraversa la sala e aziona tutte e quattro le ruote tramite gli hotspot originali. Ogni clic avvia il suono 1531 e attende la fine dell’animazione. La combinazione (4, 4, 3, 3) attiva il sottoscript 1500, riproduce i 54 fotogrammi dello spezzone 1046 di `EPanim.mov` e imposta i flag 236 e 237. La combinazione (1, 5, 3, 5) avvia il suono direzionale 1530 e apre la porta verso 22/2/108. Il test raggiunge poi 22/1/14 attraverso i passaggi tra le stanze e cattura l’identità 16 con il trascinamento previsto dal gioco. Il percorso e la cattura sono stati verificati in Debug e Release.
 
 Una prova mirata con stato preparato a Shangri-La ha verificato che l’azione 128 prosegue se manca il suono opzionale 1216. Nell’installazione GOG provata il file `sr_chort.aif` non è disponibile.
+
+La modalità 16 parte dal nodo finale 3/1/20. In Debug e Release lo script originale ha decodificato 2.907 fotogrammi di `TXNIS_12.mov` e 6.388 di `TXNIS_13.mov`, il filmato dei titoli. La prova usa la decodifica accelerata senza mixer e verifica il ritorno alla scena originale 2/1/310. La soluzione del puzzle degli artefatti viene prima del punto di partenza di questa prova.
+
+La modalità 17 parte da 22/2/108 con lo stato prodotto dall’apertura della porta nella modalità 14. Torna a 22/2/501, riprende l’identità 27 e raggiunge 22/2/201, poi segue gli spezzoni originali fino alla vista dell’artefatto 22/2/519. Il trascinamento sull’area del JumpSuit raccoglie l’artefatto, incrementa il contatore a uno e richiama la consegna in 2/1/110. La consegna consuma la relativa identità, torna a 2/1/101 e conserva la destinazione 22/2/219 con azimut 270° per la prossima visita.
 
 Il percorso verso il porto attiva i cinque segmenti originali da 21/3/105 a 21/3/205, prende il passaggio da 21/3/204 verso 21/3/10, attraversa 21/3/12 e arriva in 21/2/1. Il percorso al porto riproduce i 77 fotogrammi dei record 5–6 di `ADwalk.mov` e raccoglie l’oggetto 7. Una prova Debug distinta verifica che l’azione 38 possa concedere l’identità 11 senza equipaggiarla, poi trascina l’identità su un bersaglio in 21/6/108 e verifica la sostituzione con la 17 dopo 81 fotogrammi del segmento 1013.
 
