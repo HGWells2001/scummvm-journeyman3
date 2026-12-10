@@ -214,6 +214,8 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		return Result::kContinue;
 	case 6:
 	case 7:
+	case 8:
+	case 11:
 		return loadImage(action);
 	case 13:
 		if (action.arity() != 3 || c < 0)
@@ -636,8 +638,10 @@ GogRuntime::Result GogRuntime::loadImage(const Action &action) {
 	const uint code = action.code();
 	const bool background = code == 3 || code == 4;
 	const bool panorama = code == 1;
-	const bool animatedOverlay = code == 5 || code == 6 || code == 7 || code == 9;
-	const bool conditionalOverlay = code == 6 || code == 7 || code == 10;
+	const bool indexedOverlay = code == 11;
+	const bool oneShotOverlay = code == 7 || code == 8;
+	const bool animatedOverlay = code == 5 || code == 6 || oneShotOverlay || code == 9 || indexedOverlay;
+	const bool conditionalOverlay = code == 6 || oneShotOverlay || code == 10 || indexedOverlay;
 	if (!_room || action.arity() != (conditionalOverlay ? 2u : 1u) ||
 	    (!background && !panorama && _overlays.size() >= 20))
 		return Result::kInvalid;
@@ -691,9 +695,12 @@ GogRuntime::Result GogRuntime::loadImage(const Action &action) {
 		overlay.condition = conditionalOverlay ? action.words[1] : 1;
 		overlay.frames = animatedOverlay ? MAX<int>(image->frames, 1) : 1;
 		overlay.frameRate = animatedOverlay ? MAX<int>(image->frameRate, 0) : 0;
-		overlay.oneShot = code == 7;
-		if (surface.w % overlay.frames || (overlay.oneShot &&
-		    (overlay.condition <= 0 || overlay.condition >= 2048 || overlay.frames < 2 || !overlay.frameRate)))
+		overlay.oneShot = oneShotOverlay;
+		overlay.signedDirection = code == 8;
+		overlay.indexed = indexedOverlay;
+		if (surface.w % overlay.frames || ((overlay.oneShot || overlay.indexed) &&
+		    (overlay.condition <= 0 || overlay.condition >= 2048 || overlay.frames < 2)) ||
+		    (overlay.oneShot && !overlay.frameRate))
 			return Result::kInvalid;
 		_overlays.push_back(Common::move(overlay));
 	}
@@ -2391,6 +2398,10 @@ bool GogRuntime::hasViewport() const {
 }
 
 int GogRuntime::overlayFrame(Overlay &overlay, uint32 now) {
+	if (overlay.indexed) {
+		const int frame = _state.flag(overlay.condition);
+		return frame > 0 && uint(frame) <= overlay.frames ? frame - 1 : -1;
+	}
 	bool enabled;
 	if (!_state.testCondition(overlay.condition, enabled) || !enabled) {
 		overlay.playing = false;
@@ -2403,11 +2414,12 @@ int GogRuntime::overlayFrame(Overlay &overlay, uint32 now) {
 		overlay.start = now;
 	}
 	const uint64 frame = uint64(now - overlay.start) * overlay.frameRate / 1000;
+	const bool reverse = overlay.signedDirection && _state.flag(overlay.condition) < 0;
 	if (frame < overlay.frames)
-		return frame;
+		return reverse && frame ? overlay.frames - frame : frame;
 	overlay.playing = false;
 	_state.setFlag(overlay.condition, 0);
-	return overlay.frames - 1;
+	return reverse ? 1 : overlay.frames - 1;
 }
 
 void GogRuntime::present(int black, int white) {
@@ -2903,6 +2915,43 @@ Common::Error GogRuntime::verifyClosingCinematics() {
 	_unpacedNarrative = true;
 	_state.setFlag(1, 1);
 	_state.setFlag(44, -1);
+	_room = findRoom(_rooms, 3, 1);
+	const Node *puzzle = _room ? findNode(*_room, 10) : nullptr;
+	if (!puzzle || puzzle->rules.empty())
+		return Common::Error(Common::kReadingFailed, "Closing overlay records");
+	uint animated = 0, indexed = 0;
+	for (const Action &action : puzzle->rules.front().actions) {
+		if (action.code() != 8 && action.code() != 11)
+			continue;
+		if (loadImage(action) != Result::kContinue)
+			return Common::Error(Common::kReadingFailed, "Closing overlay image");
+		Overlay &overlay = _overlays.back();
+		const uint32 step = overlay.frameRate ? (1000 + overlay.frameRate - 1) / overlay.frameRate : 0;
+		const int flag = overlay.condition;
+		if (overlay.indexed) {
+			++indexed;
+			_state.setFlag(flag, overlay.frames);
+			if (overlayFrame(overlay, 0) != int(overlay.frames) - 1)
+				return Common::Error(Common::kReadingFailed, "Closing indexed overlay frame");
+			_state.setFlag(flag, 0);
+		} else {
+			++animated;
+			for (int direction : {1, -1}) {
+				_state.setFlag(flag, direction);
+				if (overlayFrame(overlay, 0) != 0 ||
+				    overlayFrame(overlay, step) != (direction > 0 ? 1 : int(overlay.frames) - 1))
+					return Common::Error(Common::kReadingFailed, "Closing overlay direction");
+				overlayFrame(overlay, step * overlay.frames);
+				if (_state.flag(flag))
+					return Common::Error(Common::kReadingFailed, "Closing overlay completion");
+			}
+		}
+		if (overlayFrame(overlay, 0) != -1)
+			return Common::Error(Common::kReadingFailed, "Closing inactive overlay");
+	}
+	if (animated != 6 || indexed != 3)
+		return Common::Error(Common::kReadingFailed, "Closing overlay count");
+	debug("Journeyman 3 closing overlays: six reversible and three indexed strips");
 	if (enter(3, 1, 20) != Result::kContinue || _room->group != 2 || _room->key != 1 ||
 	    _node != 310 || _backgroundKey != 310 || _state.flag(24) || !_pictureEnabled || _inputLocks)
 		return Common::Error(Common::kReadingFailed, Common::String::format("Closing sequence, node %d, opcode %u", _node, _unsupported));

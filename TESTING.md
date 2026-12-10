@@ -131,7 +131,7 @@ La modalità 9 parte da 22/2/4 con il meccanismo pronto. Attraversa la sala e az
 
 Una prova mirata con stato preparato a Shangri-La ha verificato che l’azione 128 prosegue se manca il suono opzionale 1216. Nell’installazione GOG provata il file `sr_chort.aif` non è disponibile.
 
-La modalità 16 parte dal nodo finale 3/1/20. In Debug e Release lo script originale ha decodificato 2.907 fotogrammi di `TXNIS_12.mov` e 6.388 di `TXNIS_13.mov`, il filmato dei titoli. La prova usa la decodifica accelerata senza mixer e verifica il ritorno alla scena originale 2/1/310. La soluzione del puzzle degli artefatti viene prima del punto di partenza di questa prova.
+La modalità 16 carica i sei effetti reversibili e le tre strisce indicizzate direttamente dai comandi originali di 3/1/10. Verifica entrambi i versi, la cancellazione del flag al termine e la selezione del fotogramma indicizzato. La prova dei filmati parte dal nodo 3/1/20. In Debug e Release lo script originale ha decodificato 2.907 fotogrammi di `TXNIS_12.mov` e 6.388 di `TXNIS_13.mov`, il filmato dei titoli. La prova usa la decodifica accelerata senza mixer e verifica il ritorno alla scena originale 2/1/310. La soluzione del puzzle degli artefatti viene prima del punto di partenza di questa prova.
 
 La modalità 17 parte da 22/2/108 con lo stato prodotto dall’apertura della porta nella modalità 14. Torna a 22/2/501, riprende l’identità 27 e raggiunge 22/2/201, poi segue gli spezzoni originali fino alla vista dell’artefatto 22/2/519. Il trascinamento sull’area del JumpSuit raccoglie l’artefatto, incrementa il contatore a uno e richiama la consegna in 2/1/110. La consegna consuma la relativa identità, torna a 2/1/101 e conserva la destinazione 22/2/219 con azimut 270° per la prossima visita.
 

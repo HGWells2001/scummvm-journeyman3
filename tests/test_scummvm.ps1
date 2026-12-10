@@ -210,6 +210,7 @@ $closing = Invoke-ScummVM -TimeoutMs 180000 -Arguments @(
     '--gfx-mode=surfacesdl', '--boot-param=16', '-d1', $target.Groups[1].Value
 )
 foreach ($closingReport in @(
+    'Journeyman 3 closing overlays: six reversible and three indexed strips',
     'Journeyman 3 NIS 12: TXNIS_12.mov, 2907/2907 frames, 0 caption frames, skipped=0, canceled=0',
     'Journeyman 3 NIS 13: TXNIS_13.mov, 6388/6388 frames, 0 caption frames, skipped=0, canceled=0',
     'Journeyman 3 closing check: returned to original scene 2/1/310 after the credits'

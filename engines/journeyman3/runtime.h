@@ -66,6 +66,8 @@ private:
 		uint frameRate;
 		uint32 start = 0;
 		bool oneShot = false;
+		bool signedDirection = false;
+		bool indexed = false;
 		bool playing = false;
 	};
 
