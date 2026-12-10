@@ -47,6 +47,7 @@ public:
 	Common::Error verifyAtlantisArtifactReturn();
 	Common::Error verifyWalkStops();
 	Common::Error verifyAtlantisFerry();
+	Common::Error verifyAtlantisReturnTrip();
 	Common::Error verifyAtlantisIdentity();
 	Common::Error verifyAtlantisIdentityExchange();
 	Common::Error verifyElDoradoWheels();
@@ -216,6 +217,7 @@ private:
 	Result verifyThirdReturn();
 	Result verifyAtlantisRevisit();
 	Result verifyAtlantisHarbor();
+	Common::Error runAtlantisFerry();
 	bool pointAtSceneRect(const int16 *rect, Common::Point &point);
 	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
 	bool scenePoint(Common::Point screen, Common::Point &position) const;

@@ -137,6 +137,15 @@ if (!$ferry.Contains($ferryReport)) {
     throw "ScummVM did not pass the Atlantis ferry checkpoint. Log directory: $scratch`n$ferry"
 }
 Write-Output $ferryReport
+$returnTrip = Invoke-ScummVM -TimeoutMs 420000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=21', '-d1', $target.Groups[1].Value
+)
+$returnTripReport = 'Journeyman 3 Atlantis return trip: guide and ferry unlocked the city and identity 5'
+if (!$returnTrip.Contains($returnTripReport)) {
+    throw "ScummVM did not pass the Atlantis return trip checkpoint. Log directory: $scratch`n$returnTrip"
+}
+Write-Output $returnTripReport
 $identityTest = Invoke-ScummVM -TimeoutMs 300000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=8', '-d1', $target.Groups[1].Value
@@ -249,7 +258,7 @@ foreach ($closingReport in @(
     }
     Write-Output $closingReport
 }
-$startup = Invoke-ScummVM -TimeoutMs 1700000 -Arguments @(
+$startup = Invoke-ScummVM -TimeoutMs 2100000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value
 )
@@ -398,7 +407,9 @@ foreach ($report in @(
     'Journeyman 3 action 64: ATanim.mov, segment 1105, range 32-137, 106/106 frames, skipped=0',
     'Journeyman 3 action 69: AD, segments 5-6, range 292-368, 77/77 frames, scene 21/2/9',
     'Journeyman 3 pickup: item 7, flag 104, sound 1053',
-    'Journeyman 3 Atlantis harbor check: original item 7 acquired in 21/2/9'
+    'Journeyman 3 Atlantis harbor check: original item 7 acquired in 21/2/9',
+    'Journeyman 3 Atlantis ferry check: obtained and dropped identity 4, reached 21/7/1',
+    'Journeyman 3 continuous journey: reached the Atlantis ferry destination from New Game'
 )) {
     if (!$startup.Contains($report)) {
         throw "ScummVM did not complete the scripted route after the first time jump. Log directory: $scratch`n$startup"

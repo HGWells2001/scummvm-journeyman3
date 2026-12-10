@@ -3394,7 +3394,13 @@ Common::Error GogRuntime::verifyAtlantisFerry() {
 	_state.setFlag(202, 1);
 	_state.setFlag(203, 1);
 	if (!loadInterfacePanels() || enter(21, 2, 9) != Result::kContinue || collectItem(0, false) != Result::kContinue ||
-	    verifyWalkStep(43, 7, 9, false) != Result::kContinue || verifyWalkStep(69, 32, 7, false) != Result::kContinue ||
+	    verifyWalkStep(43, 7, 9, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Atlantis ferry setup");
+	return runAtlantisFerry();
+}
+
+Common::Error GogRuntime::runAtlantisFerry() {
+	if (verifyWalkStep(69, 32, 7, false) != Result::kContinue ||
 	    verifyWalkStep(69, 5, 8, true) != Result::kContinue || verifyIdentityCapture(2, 203) != Result::kContinue ||
 	    verifyWalkStep(64, 1007, 13, false) != Result::kContinue || verifyWalkStep(64, 28, 12, false) != Result::kContinue ||
 	    verifyWalkStep(43, 8, 12, false) != Result::kContinue || verifySelectItem(8) != Result::kContinue ||
@@ -3425,6 +3431,51 @@ Common::Error GogRuntime::verifyAtlantisFerry() {
 	    !_state.flag(54) || _state.flag(14))
 		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis ferry dialogue, room %d, node %d", _room->key, _node));
 	debug("Journeyman 3 Atlantis ferry check: obtained and dropped identity 4, reached 21/7/1");
+	return Common::kNoError;
+}
+
+Common::Error GogRuntime::verifyAtlantisReturnTrip() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	_state.setFlag(1402, 1);
+	_state.setFlag(185, 1);
+	if (!loadInterfacePanels() || enter(21, 7, 1) != Result::kContinue ||
+	    collectItem(0, false) != Result::kContinue || collectItem(3, false) != Result::kContinue ||
+	    collectItem(7, false) != Result::kContinue || verifySelectItem(7) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Atlantis return trip setup");
+
+	const int16 toGuide[] = {451, 458};
+	if (verifyConversationChoices(3, toGuide, ARRAYSIZE(toGuide)) != Result::kContinue || _room->key != 4 ||
+	    _node != 1 || !_state.flag(1403) || verifyWalkStep(64, 1, 2, false) != Result::kContinue ||
+	    verifyWalkStep(43, 4, 2, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis ferry to guide, room %d, node %d, action %u",
+		                                                                    _room->key, _node, _unsupported));
+	const int16 guideChoices[] = {467};
+	if (verifyConversationChoices(4, guideChoices, ARRAYSIZE(guideChoices)) != Result::kContinue || !_state.flag(166) ||
+	    verifyWalkStep(64, 2, 1, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Atlantis guide and return to ferry");
+
+	const int16 toIsland[] = {452, 458};
+	if (verifyConversationChoices(3, toIsland, ARRAYSIZE(toIsland)) != Result::kContinue || _room->key != 7 ||
+	    _node != 1 || !_state.flag(1404))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis ferry to island, room %d, node %d, action %u",
+		                                                                    _room->key, _node, _unsupported));
+	const int16 farewell[] = {455};
+	if (verifyConversationChoices(3, farewell, ARRAYSIZE(farewell)) != Result::kContinue || !_state.flag(183))
+		return Common::Error(Common::kReadingFailed, "Atlantis ferry opening the city route");
+	const int16 toCity[] = {453, 458};
+	if (verifyConversationChoices(3, toCity, ARRAYSIZE(toCity)) != Result::kContinue || _room->key != 1 ||
+	    _node != 1 || !_state.flag(1405) || _state.flag(14))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis ferry to city, room %d, node %d, action %u",
+		                                                                    _room->key, _node, _unsupported));
+	if (verifyWalkStep(69, 1, 3, false) != Result::kContinue || verifyWalkStep(69, 3, 7, false) != Result::kContinue ||
+	    verifyWalkStep(66, 185, 8, false) != Result::kContinue || verifyWalkStep(43, 1, 8, false) != Result::kContinue ||
+	    verifyWalkStep(89, 1002, 8, false) != Result::kContinue || !_state.flag(167) ||
+	    verifyIdentityCapture(5, 167) != Result::kContinue || _state.flag(166))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis city identity 5, node %d, action %u", _node, _unsupported));
+	debug("Journeyman 3 Atlantis return trip: guide and ferry unlocked the city and identity 5");
 	return Common::kNoError;
 }
 
@@ -4683,6 +4734,10 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative, Engine
 				if (verifyAtlantisHarbor() != Result::kContinue)
 					return Common::Error(Common::kReadingFailed, Common::String::format(
 					    "Atlantis harbor at %d/%d/%d, action %u", _room->group, _room->key, _node, _unsupported));
+				const Common::Error ferry = runAtlantisFerry();
+				if (ferry.getCode() != Common::kNoError)
+					return ferry;
+				debug("Journeyman 3 continuous journey: reached the Atlantis ferry destination from New Game");
 			}
 			return Common::kNoError;
 		}
