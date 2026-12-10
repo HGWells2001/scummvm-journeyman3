@@ -3224,6 +3224,55 @@ Common::Error GogRuntime::verifyElDoradoArtifactReturn() {
 	return Common::kNoError;
 }
 
+Common::Error GogRuntime::verifyShangriLaArtifactReturn() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_unpacedNarrative = true;
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	_state.setFlag(342, 1);
+	if (!loadInterfacePanels() || enter(23, 6, 20) != Result::kContinue ||
+	    verifyWalkStep(64, 51, 21, false) != Result::kContinue || verifyIdentityCapture(41, 342) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Shangri-La identity 41 capture");
+	struct WalkStep {
+		uint opcode;
+		int16 segment, room, node;
+		bool release;
+	};
+	const WalkStep route[] = {
+		{64, 52, 6, 20, false}, {64, 50, 6, 119, false}, {64, 139, 6, 18, false},
+		{68, 40, 6, 13, false}, {64, 45, 6, 8, false}, {71, 23, 6, 7, true},
+		{71, 23, 6, 6, true}, {71, 23, 6, 5, true}, {64, 14, 6, 4, false},
+		{64, 12, 6, 2, false}, {68, 9, 6, 1, true}, {68, 3, 6, 22, false},
+		{64, 106, 4, 6, false}, {68, 24, 4, 5, true}, {69, 17, 4, 14, false},
+		{68, 11, 4, 11, true}, {64, 6, 1, 16, false}, {64, 1002, 1, 116, false},
+		{68, 25, 1, 5, false}, {67, 3, 1, 4, false}, {64, 7, 1, 3, false},
+		{69, 8, 5, 22, false}, {68, 1, 5, 5, false}
+	};
+	for (const WalkStep &step : route) {
+		const int16 fromRoom = _room->key, fromNode = _node;
+		if (verifyWalkStep(step.opcode, step.segment, step.node, step.release) != Result::kContinue || _room->key != step.room)
+			return Common::Error(Common::kReadingFailed, Common::String::format(
+			    "Shangri-La walk from %d/%d using segment %d, reached %d/%d, action %u",
+			    fromRoom, fromNode, step.segment, _room->key, _node, _unsupported));
+	}
+	if (verifyWalkStep(43, 16, 5, false) != Result::kContinue || !_state.flag(113))
+		return Common::Error(Common::kReadingFailed, "Shangri-La lotus pickup");
+	_verifyDialogueChoices.push_back(621);
+	if (verifyWalkStep(86, 1005, 5, false) != Result::kContinue || !_verifyDialogueChoices.empty() || !_state.flag(94))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Shangri-La artifact dialogue, action %u", _unsupported));
+	if (hover(*findNode(*_room, _node)) != Result::kContinue || _room->group != 2 || _room->key != 1 ||
+	    _node != 101 || !_state.flag(298) || _state.flag(119) != 1 || _state.flag(94))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Shangri-La artifact return, node %d, action %u", _node, _unsupported));
+	const auto position = Common::find_if(_timePositions.begin(), _timePositions.end(), [](const TimePosition &entry) {
+		return entry.group == 23;
+	});
+	if (position == _timePositions.end() || position->room != 5 || position->node != 5)
+		return Common::Error(Common::kReadingFailed, "Shangri-La artifact return destination");
+	debug("Journeyman 3 Shangri-La artifact check: recovered identity 41, completed option 621 and delivered the artifact");
+	return Common::kNoError;
+}
+
 Common::Error GogRuntime::verifyWalkStops() {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();

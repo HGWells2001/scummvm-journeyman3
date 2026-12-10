@@ -43,6 +43,7 @@ public:
 	Common::Error verifyClosingCinematics();
 	bool copyTransitionThumbnail(Graphics::Surface &target) const;
 	Common::Error verifyElDoradoArtifactReturn();
+	Common::Error verifyShangriLaArtifactReturn();
 	Common::Error verifyWalkStops();
 	Common::Error verifyAtlantisFerry();
 	Common::Error verifyAtlantisIdentity();

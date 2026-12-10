@@ -195,6 +195,15 @@ if (!$artifact.Contains($artifactReport)) {
     throw "ScummVM did not pass the El Dorado artifact return checkpoint. Log directory: $scratch`n$artifact"
 }
 Write-Output $artifactReport
+$shangriArtifact = Invoke-ScummVM -TimeoutMs 360000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=19', '-d1', $target.Groups[1].Value
+)
+$shangriArtifactReport = 'Journeyman 3 Shangri-La artifact check: recovered identity 41, completed option 621 and delivered the artifact'
+if (!$shangriArtifact.Contains($shangriArtifactReport)) {
+    throw "ScummVM did not pass the Shangri-La artifact return checkpoint. Log directory: $scratch`n$shangriArtifact"
+}
+Write-Output $shangriArtifactReport
 $media = Invoke-ScummVM -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=2', '-d1', $target.Groups[1].Value
