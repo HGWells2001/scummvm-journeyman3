@@ -33,7 +33,10 @@ def verify(path):
     struct.pack_into("<H", state, 0, 0x1234)
     location = (21, 0, 1, 120, -5.25, 216.5)
     struct.pack_into("<4H2f", state, 0x10, *location)
-    flags = bytes((index * 17 + index // 5) & 255 for index in range(2048))
+    flags = bytearray((index * 17 + index // 5) & 255 for index in range(2048))
+    flags[52:118] = bytes(66)
+    for index in (52 + 6, 52 + 31, 97 + 3, 97 + 7, 97 + 10):
+        flags[index] = 1
     state[0x188:] = flags
     mem.mem_write(state_address, bytes(state))
 
@@ -67,7 +70,7 @@ def verify(path):
 def verify_restore(mem, payload, file_handle, state_address, stop, stack):
     read_file, buffer = 0x200200, 0x201000
     mem.mem_write(0x41CF20, b"\xb8" + struct.pack("<I", buffer) + b"\xc3")
-    for helper in (0x416970, 0x401540, 0x41CF40):
+    for helper in (0x416970, 0x401540, 0x41CF40, 0x401620, 0x419710):
         mem.mem_write(helper, b"\xc3")
     for helper in (0x4093A0, 0x4160D0):
         mem.mem_write(helper, b"\x31\xc0\xc3")
@@ -88,10 +91,26 @@ def verify_restore(mem, payload, file_handle, state_address, stop, stack):
     mem.mem_write(state_address, initial)
     mem.mem_write(stack, struct.pack("<2I", stop, file_handle))
     mem.reg_write(UC_X86_REG_ESP, stack)
-    # Stop after the state copy, before external scene and interface reinitialization.
     mem.emu_start(0x41A830, 0x41A935, count=1000)
     if mem.reg_read(UC_X86_REG_EIP) != 0x41A935 or bytes(mem.mem_read(state_address, len(payload))) != payload:
         raise AssertionError("Native restore did not recover the complete state")
+
+    scene_entry = 0x408E70
+    mem.emu_start(0x41A935, scene_entry, count=10000)
+    if mem.reg_read(UC_X86_REG_EIP) != scene_entry:
+        raise AssertionError("Native restore did not call the scene entry routine")
+    stack_args = bytes(mem.mem_read(mem.reg_read(UC_X86_REG_ESP) + 4, 12))
+    actual_scene = tuple(word & 0xFFFF for word in struct.unpack("<3I", stack_args))
+    group, _, room, node, pitch, yaw = struct.unpack_from("<4H2f", payload, 0x10)
+    camera = struct.unpack("<2f", bytes(mem.mem_read(state_address + 0x18, 8)))
+    if actual_scene != (group, room, node) or camera != (pitch, yaw):
+        raise AssertionError("Native restore selected the wrong scene or camera")
+    identity_count = struct.unpack("<H", bytes(mem.mem_read(0x45406C, 2)))[0]
+    item_count = struct.unpack("<H", bytes(mem.mem_read(0x45CDE0, 2)))[0]
+    if identity_count != 2 or bytes(mem.mem_read(0x454070, identity_count)) != bytes((6, 31)):
+        raise AssertionError("Native restore did not reconstruct the available identities")
+    if item_count != 3 or bytes(mem.mem_read(0x45CDE8, item_count)) != bytes((0, 3, 7)):
+        raise AssertionError("Native restore did not reconstruct the current era inventory")
 
     payload_to_read = b"\x78\x56" + payload[2:]
     mem.mem_write(buffer, bytes(len(payload)))
@@ -107,4 +126,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=Path)
     block_size, flag_count = verify(parser.parse_args().executable)
-    print(f"Native save and restore state verified: {block_size} bytes, including {flag_count} script flags")
+    print(f"Native save and restore state verified: {block_size} bytes, {flag_count} script flags, scene, camera, identities and inventory")
