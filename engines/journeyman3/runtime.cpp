@@ -3454,6 +3454,9 @@ Common::Error GogRuntime::verifyAtlantisReturnTrip() {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
 	_state.setFlag(1, 1);
+	_state.setFlag(31, 21);
+	_state.setFlag(32, 22);
+	_state.setFlag(35, 1);
 	_state.setFlag(44, -1);
 	_state.setFlag(1402, 1);
 	_state.setFlag(164, 1);
@@ -3463,7 +3466,10 @@ Common::Error GogRuntime::verifyAtlantisReturnTrip() {
 	    collectItem(0, false) != Result::kContinue || collectItem(3, false) != Result::kContinue ||
 	    collectItem(7, false) != Result::kContinue || verifySelectItem(7) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Atlantis return trip setup");
+	return runAtlantisReturnTrip();
+}
 
+Common::Error GogRuntime::runAtlantisReturnTrip() {
 	const int16 toGuide[] = {451, 458};
 	if (verifyConversationChoices(3, toGuide, ARRAYSIZE(toGuide)) != Result::kContinue || _room->key != 4 ||
 	    _node != 1 || !_state.flag(1403) || verifyWalkStep(64, 1, 2, false) != Result::kContinue ||
@@ -3494,7 +3500,8 @@ Common::Error GogRuntime::verifyAtlantisReturnTrip() {
 	    verifyIdentityCapture(5, 167) != Result::kContinue || _state.flag(166))
 		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis city identity 5, node %d, action %u", _node, _unsupported));
 	debug("Journeyman 3 Atlantis return trip: guide and ferry unlocked the city and identity 5");
-	return runAtlantisIdentityJourney();
+	const Common::Error journey = runAtlantisIdentityJourney();
+	return journey.getCode() == Common::kNoError ? runAtlantisIdentityExchange() : journey;
 }
 
 Common::Error GogRuntime::verifyAtlantisIdentity() {

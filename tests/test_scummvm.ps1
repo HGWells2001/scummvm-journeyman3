@@ -137,14 +137,15 @@ if (!$ferry.Contains($ferryReport)) {
     throw "ScummVM did not pass the Atlantis ferry checkpoint. Log directory: $scratch`n$ferry"
 }
 Write-Output $ferryReport
-$returnTrip = Invoke-ScummVM -TimeoutMs 780000 -Arguments @(
+$returnTrip = Invoke-ScummVM -TimeoutMs 960000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=21', '-d1', $target.Groups[1].Value
 )
 foreach ($returnTripReport in @(
     'Journeyman 3 Atlantis return trip: guide and ferry unlocked the city and identity 5',
     'Journeyman 3 Atlantis identity check: captured identity 5, replaced by identity 6 in 21/1/120',
-    'Journeyman 3 Atlantis identity use check: left identity 6 in 21/1/112, returned to 21/1/10'
+    'Journeyman 3 Atlantis identity use check: left identity 6 in 21/1/112, returned to 21/1/10',
+    'Journeyman 3 Atlantis exchange check: original target exchanged identity 26 for identity 8'
 )) {
     if (!$returnTrip.Contains($returnTripReport)) {
         throw "ScummVM did not pass the Atlantis return trip checkpoint. Log directory: $scratch`n$returnTrip"
