@@ -139,6 +139,10 @@ La modalità 19 parte da 23/6/20 con il flag 342 impostato dallo script di avvio
 
 La modalità 22 prepara l’identità 13 in 23/6/23. Il collaudo la trascina sul bersaglio originale, ruota sei ruote con il mouse e cattura l’identità 33. Debug e Release riproducono tutti i 73 fotogrammi per ogni rotazione e selezionano le piste audio 7, 2, 1, 4, 5 e 3 nell’ordine previsto.
 
+La modalità 23 parte da 23/5/2, usa le orientazioni iniziali dei tunnel dallo script di avvio e prepara l’identità 13 ottenuta ad Atlantide. Attraversa i tunnel da 23/8/33 a 23/8/32, raggiunge 23/6/23 e prosegue con la prova delle ruote fino alla cattura della 33. La modalità è passata in Debug e Release.
+
+La modalità 24 parte da 23/8/815 con le orientazioni 312 e 315 attive. Il clic sul comando ruota il tunnel, ricarica il panorama tramite l’azione 72 e attiva 302 e 272 nel sottoscript 9100. Il collaudo attraversa i tunnel con l’orientazione ottenuta, raggiunge 23/7/4 e cattura l’identità 39. La modalità è passata in Debug e Release.
+
 La modalità 20 parte da 21/5/1 con l’identità 2 disponibile. Attraversa la stanza 6 e usa l’identità sul bersaglio in 21/6/106. L’azione 94 riproduce lo spezzone 1007 e avvia la dissolvenza ambiente al fotogramma assoluto 676. Il trascinamento raccoglie l’artefatto in 21/6/206. Alla consegna lo script consuma l’identità dell’artefatto, torna a 2/1/101 e conserva 21/6/106 con azimut 128°.
 
 Il percorso verso il porto attiva i cinque segmenti originali da 21/3/105 a 21/3/205, prende il passaggio da 21/3/204 verso 21/3/10, attraversa 21/3/12 e arriva in 21/2/1. Il percorso al porto riproduce i 77 fotogrammi dei record 5–6 di `ADwalk.mov` e raccoglie l’oggetto 7. Una prova Debug distinta verifica che l’azione 38 possa concedere l’identità 11 senza equipaggiarla, poi trascina l’identità su un bersaglio in 21/6/108 e verifica la sostituzione con la 17 dopo 81 fotogrammi del segmento 1013.

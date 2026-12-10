@@ -214,17 +214,28 @@ if (!$artifact.Contains($artifactReport)) {
     throw "ScummVM did not pass the El Dorado artifact return checkpoint. Log directory: $scratch`n$artifact"
 }
 Write-Output $artifactReport
-$shangriWheels = Invoke-ScummVM -TimeoutMs 150000 -Arguments @(
+$shangriWheels = Invoke-ScummVM -TimeoutMs 660000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
-    '--gfx-mode=surfacesdl', '--boot-param=22', '-d1', $target.Groups[1].Value
+    '--gfx-mode=surfacesdl', '--boot-param=23', '-d1', $target.Groups[1].Value
 )
 $wheelMovies = [regex]::Matches($shangriWheels, 'Journeyman 3 wheel movie: STwheels\.mov, audio track (\d+), 73/73 frames')
 $wheelTracks = ($wheelMovies | ForEach-Object { $_.Groups[1].Value }) -join ','
+$tunnelReport = 'Journeyman 3 Shangri-La tunnel check: reached the wheels from the time travel arrival'
 $wheelReport = 'Journeyman 3 Shangri-La wheels check: six turns unlocked identity 33'
-if ($wheelTracks -ne '7,2,1,4,5,3' -or !$shangriWheels.Contains($wheelReport)) {
+if ($wheelTracks -ne '7,2,1,4,5,3' -or !$shangriWheels.Contains($tunnelReport) -or !$shangriWheels.Contains($wheelReport)) {
     throw "ScummVM did not pass the Shangri-La wheels checkpoint. Log directory: $scratch`n$shangriWheels"
 }
+Write-Output $tunnelReport
 Write-Output $wheelReport
+$shangriGate = Invoke-ScummVM -TimeoutMs 220000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=24', '-d1', $target.Groups[1].Value
+)
+$gateReport = 'Journeyman 3 Shangri-La gate check: tunnel rotation unlocked identity 39'
+if (!$shangriGate.Contains($gateReport)) {
+    throw "ScummVM did not pass the Shangri-La tunnel gate checkpoint. Log directory: $scratch`n$shangriGate"
+}
+Write-Output $gateReport
 $shangriArtifact = Invoke-ScummVM -TimeoutMs 360000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=19', '-d1', $target.Groups[1].Value

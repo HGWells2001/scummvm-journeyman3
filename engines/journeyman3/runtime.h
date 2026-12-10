@@ -44,7 +44,8 @@ public:
 	bool copyTransitionThumbnail(Graphics::Surface &target) const;
 	Common::Error verifyElDoradoArtifactReturn();
 	Common::Error verifyShangriLaArtifactReturn();
-	Common::Error verifyShangriLaWheels();
+	Common::Error verifyShangriLaWheels(bool approach);
+	Common::Error verifyShangriLaTunnelGate();
 	Common::Error verifyAtlantisArtifactReturn();
 	Common::Error verifyWalkStops();
 	Common::Error verifyAtlantisFerry();
@@ -223,6 +224,7 @@ private:
 	Common::Error runAtlantisReturnTrip();
 	Common::Error runAtlantisIdentityJourney();
 	Common::Error runAtlantisIdentityExchange();
+	Common::Error verifyShangriLaWheelApproach();
 	Common::Error runElDoradoArtifactJourney();
 	bool pointAtSceneRect(const int16 *rect, Common::Point &point);
 	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
