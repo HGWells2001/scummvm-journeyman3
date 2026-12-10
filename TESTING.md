@@ -99,7 +99,7 @@ La modalità 1 carica 25 interlocutori, 143 menu e 407 opzioni originali. Una pr
 
 Una prova mirata Release avvia la conversazione 3 in 21/7/1 con l’oggetto 7 selezionato dall’inventario. Le opzioni 450 e 458 richiamano i segmenti originali da 2001 in `AWanim.mov` e da 1001 in `ADanim.mov`. Il test attende le voci 1402 e 1407, verifica il nodo 21/2/19 e controlla che il flag di dialogo sia azzerato. Questa prova prepara lo stato iniziale per isolare il traghettatore.
 
-Il controllo `--boot-param=7` parte dal molo 21/2/9. Raccoglie l’oggetto 7, lo seleziona nell’inventario in 21/2/7 e raccoglie l’oggetto 3 in 21/2/18. Verifica le rotazioni a 21/2/10 e 21/2/20 e il ripristino tra i due nodi. Il clic sul traghettatore e le opzioni 452 e 457 portano a 21/7/1 dopo le voci 1402 e 1407. Il controllo usa il percorso di input normale e parte da uno stato preparato al molo.
+Il controllo `--boot-param=7` parte dal molo 21/2/9. Raccoglie l’oggetto 7 e si ferma in 21/2/8 per catturare l’identità 2. Recupera l’oggetto 8 in 21/2/12, lo seleziona e torna al molo, dove ottiene l’identità 4 dalla risposta 565 all’opzione 556. Seleziona poi l’oggetto 7 in 21/2/7. Raccoglie l’oggetto 3 in 21/2/18 e verifica le rotazioni a 21/2/10 e 21/2/20. Durante il dialogo con il traghettatore seleziona l’opzione testuale 452 e trascina l’identità 4 sul bersaglio, attivando la risposta 457. Verifica le voci 1402 e 1407, l’arrivo a 21/7/1 e la disponibilità dell’identità 2 per il seguito.
 
 La modalità 7 è passata in Debug e Release. Una prova Release distinta ha proseguito a 21/7/15 senza ricaricare la scena. Dopo le opzioni 525, 538 e 526, gli script hanno impostato 183 e azzerato il flag di dialogo 14.
 

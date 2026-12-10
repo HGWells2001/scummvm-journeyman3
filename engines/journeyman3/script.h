@@ -100,6 +100,8 @@ struct ConversationLabel {
 	Common::String text;
 	int16 pickupItem;
 	Common::Rect pickupBounds;
+	Common::Array<byte> dropIdentities;
+	bool itemDropControl;
 };
 
 struct ConversationOption {

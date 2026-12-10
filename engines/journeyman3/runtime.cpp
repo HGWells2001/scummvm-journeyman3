@@ -1082,23 +1082,35 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
                                                                 Result &result) {
 	const ConversationOption *pickup = nullptr;
 	const ConversationLabel *pickupLabel = nullptr;
+	struct IdentityOption {
+		const ConversationOption *option;
+		const ConversationLabel *label;
+	};
+	Common::Array<IdentityOption> identityOptions;
 	for (uint index = 0; index < options.size();) {
 		const int16 key = options[index]->label;
 		const auto label = Common::find_if(conversation.labels.begin(), conversation.labels.end(), [key](const ConversationLabel &entry) {
 			return entry.key == key;
 		});
-		if (label == conversation.labels.end() || label->pickupItem < 0) {
+		if (label == conversation.labels.end()) {
 			++index;
 			continue;
 		}
-		if (!_state.flag(97 + label->pickupItem)) {
-			pickup = options[index];
-			pickupLabel = &*label;
+		if (label->pickupItem >= 0) {
+			if (!_state.flag(97 + label->pickupItem)) {
+				pickup = options[index];
+				pickupLabel = &*label;
+			}
+		} else if (!label->dropIdentities.empty()) {
+			identityOptions.push_back(IdentityOption{options[index], &*label});
+		} else if (!label->itemDropControl) {
+			++index;
+			continue;
 		}
 		options.remove_at(index);
 	}
 	const Graphics::Font *font = FontMan.getFontByUsage(Graphics::FontManager::kConsoleFont);
-	if (!font || (options.empty() && !pickup))
+	if (!font || (options.empty() && !pickup && identityOptions.empty()))
 		return nullptr;
 	const int rowHeight = font->getFontHeight() + 6;
 	const int visible = MIN<int>(options.size(), 8);
@@ -1113,7 +1125,13 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 		const int16 key = _verifyDialogueChoices.back();
 		Common::Event click;
 		click.type = Common::EVENT_LBUTTONDOWN;
-		if (pickup && pickup->label == key) {
+		const auto identity = Common::find_if(identityOptions.begin(), identityOptions.end(), [key](const IdentityOption &choice) {
+			return choice.option->label == key;
+		});
+		if (identity != identityOptions.end()) {
+			if (!node || !queueDialogueDisguiseDrop(*node, *identity->label))
+				return nullptr;
+		} else if (pickup && pickup->label == key) {
 			const Common::Rect &rect = pickupLabel->pickupBounds;
 			const int16 words[] = {rect.left, rect.top, rect.right, rect.bottom};
 			if (!pointAtSceneRect(words, click.mouse))
@@ -1137,7 +1155,7 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 	bool redraw = true;
 	bool draggingPickup = false;
 	while (!Engine::shouldQuit()) {
-		if (redraw) {
+		if (redraw && visible) {
 			list.clear(format.RGBToColor(20, 20, 20));
 			for (int row = 0; row < visible; ++row) {
 				const int16 key = options[first + row]->label;
@@ -1155,9 +1173,25 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 			const bool identityInput = _identityPanelPressed || _identityGrid.getPixels() || _draggedIdentity >= 0 ||
 			                           (event.type == Common::EVENT_LBUTTONDOWN && kIdentityDropArea.contains(event.mouse));
 			if (identityInput && node && !_identities.empty()) {
+				const ConversationOption *dropped = nullptr;
+				if (event.type == Common::EVENT_LBUTTONUP && _draggedIdentity >= 0 &&
+				    (ABS(event.mouse.x - _identityDragPosition.x) > 4 || ABS(event.mouse.y - _identityDragPosition.y) > 4)) {
+					_mouse = event.mouse;
+					if (hitTest(*node, _draggedIdentity)) {
+						for (const IdentityOption &choice : identityOptions) {
+							const auto &allowed = choice.label->dropIdentities;
+							if (Common::find(allowed.begin(), allowed.end(), _draggedIdentity) != allowed.end()) {
+								dropped = choice.option;
+								break;
+							}
+						}
+					}
+				}
 				result = handleInput(*node, event);
 				if (result != Result::kContinue || node != findNode(*_room, _node))
 					return nullptr;
+				if (dropped)
+					return dropped;
 				present();
 				redraw = true;
 				continue;
@@ -3357,20 +3391,20 @@ Common::Error GogRuntime::verifyAtlantisFerry() {
 	_timeOrigin = _system.getMillis();
 	_state.setFlag(1, 1);
 	_state.setFlag(44, -1);
+	_state.setFlag(202, 1);
+	_state.setFlag(203, 1);
 	if (!loadInterfacePanels() || enter(21, 2, 9) != Result::kContinue || collectItem(0, false) != Result::kContinue ||
-	    verifyWalkStep(43, 7, 9, false) != Result::kContinue || verifyWalkStep(69, 32, 7, false) != Result::kContinue)
-		return Common::Error(Common::kReadingFailed, "Atlantis dock, item 7 and return walk");
-
-	const Node &dock = *findNode(*_room, _node);
-	Common::Event click;
-	click.type = Common::EVENT_LBUTTONDOWN;
-	click.mouse = Common::Point(kInventoryPanel.left + 12, kInventoryPanel.top + 10);
-	if (handleInput(dock, click) != Result::kContinue || !_inventoryGrid.getPixels())
-		return Common::Error(Common::kReadingFailed, "Atlantis ferry inventory");
-	click.mouse = Common::Point(kInventoryGridLeft + 3 * kInventoryCellWidth / 2,
-	                            kViewportBottom - kInventoryCellHeight / 2);
-	if (handleInput(dock, click) != Result::kContinue || _state.flag(45) != 7)
-		return Common::Error(Common::kReadingFailed, "Atlantis ferry item selection");
+	    verifyWalkStep(43, 7, 9, false) != Result::kContinue || verifyWalkStep(69, 32, 7, false) != Result::kContinue ||
+	    verifyWalkStep(69, 5, 8, true) != Result::kContinue || verifyIdentityCapture(2, 203) != Result::kContinue ||
+	    verifyWalkStep(64, 1007, 13, false) != Result::kContinue || verifyWalkStep(64, 28, 12, false) != Result::kContinue ||
+	    verifyWalkStep(43, 8, 12, false) != Result::kContinue || verifySelectItem(8) != Result::kContinue ||
+	    verifyWalkStep(86, 1012, 13, false) != Result::kContinue || verifyWalkStep(66, 203, 8, false) != Result::kContinue ||
+	    verifyWalkStep(64, 6, 9, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis dock items, node %d, action %u", _node, _unsupported));
+	const int16 dockChoices[] = {556, 558};
+	if (verifyConversationChoices(7, dockChoices, ARRAYSIZE(dockChoices)) != Result::kContinue || !_state.flag(56) ||
+	    verifyWalkStep(69, 32, 7, false) != Result::kContinue || verifySelectItem(7) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis dock identity 4, action %u", _unsupported));
 
 	if (verifyWalkStep(64, 45, 6, false) != Result::kContinue ||
 	    verifyWalkStep(64, 34, 5, false) != Result::kContinue ||
@@ -3385,20 +3419,12 @@ Common::Error GogRuntime::verifyAtlantisFerry() {
 	    verifyWalkStep(64, 19, 20, false) != Result::kContinue || _panoramaPitch != -5)
 		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis ferry path, node %d", _node));
 
-	const Node &ferry = *findNode(*_room, _node);
-	const auto talk = Common::find_if(ferry.interactions.begin(), ferry.interactions.end(), [](const Interaction &entry) {
-		for (const Action &step : entry.actions)
-			if (step.code() == 96 && step.words[0] == 3)
-				return true;
-		return false;
-	});
-	_verifyDialogueChoices.push_back(457);
-	_verifyDialogueChoices.push_back(452);
-	if (talk == ferry.interactions.end() || !pointAtSceneRect(&talk->spatialWords[0], click.mouse) ||
-	    handleInput(ferry, click) != Result::kContinue || !_verifyDialogueChoices.empty() ||
-	    _room->group != 21 || _room->key != 7 || _node != 1 || !_state.flag(452) || !_state.flag(457) || _state.flag(14))
+	const int16 ferryChoices[] = {452, 457};
+	if (verifyConversationChoices(3, ferryChoices, ARRAYSIZE(ferryChoices)) != Result::kContinue ||
+	    _room->group != 21 || _room->key != 7 || _node != 1 || !_state.flag(452) || !_state.flag(457) ||
+	    !_state.flag(54) || _state.flag(14))
 		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis ferry dialogue, room %d, node %d", _room->key, _node));
-	debug("Journeyman 3 Atlantis ferry check: item 7, options 452 and 457, reached 21/7/1");
+	debug("Journeyman 3 Atlantis ferry check: obtained and dropped identity 4, reached 21/7/1");
 	return Common::kNoError;
 }
 
@@ -4280,6 +4306,38 @@ GogRuntime::Result GogRuntime::verifyIdentityCapture(int16 identity, int16 guard
 	    _state.flag(guard) || !_identityPortrait.getPixels())
 		return Result::kInvalid;
 	return Result::kContinue;
+}
+
+bool GogRuntime::queueDialogueDisguiseDrop(const Node &node, const ConversationLabel &label) {
+	const auto owned = Common::find_if(_identities.begin(), _identities.end(), [&label](int16 identity) {
+		return Common::find(label.dropIdentities.begin(), label.dropIdentities.end(), identity) != label.dropIdentities.end();
+	});
+	if (owned == _identities.end())
+		return false;
+	const auto target = Common::find_if(node.interactions.begin(), node.interactions.end(), [owned](const Interaction &input) {
+		return input.spatialWords.size() >= 5 && input.spatialWords.back() == -200 - *owned;
+	});
+	Common::Point point;
+	if (target == node.interactions.end() || !pointAtSceneRect(target->spatialWords.data(), point))
+		return false;
+	const uint cell = owned - _identities.begin();
+	const uint rows = (_identities.size() + kIdentityColumns - 1) / kIdentityColumns;
+	Common::Event event;
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = Common::Point(kIdentityPortrait.left + 12, kIdentityPortrait.top + 12);
+	_system.getEventManager()->pushEvent(event);
+	event.type = Common::EVENT_LBUTTONUP;
+	_system.getEventManager()->pushEvent(event);
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = Common::Point(kIdentityGridLeft + (cell % kIdentityColumns) * kIdentityCellWidth + kIdentityCellWidth / 2,
+	                            kViewportBottom - rows * kIdentityCellHeight - 1 + (cell / kIdentityColumns) * kIdentityCellHeight + kIdentityCellHeight / 2);
+	_system.getEventManager()->pushEvent(event);
+	event.type = Common::EVENT_MOUSEMOVE;
+	event.mouse = point + kIdentityTargetOffset;
+	_system.getEventManager()->pushEvent(event);
+	event.type = Common::EVENT_LBUTTONUP;
+	_system.getEventManager()->pushEvent(event);
+	return true;
 }
 
 GogRuntime::Result GogRuntime::verifyDisguiseDrop(int16 identity) {

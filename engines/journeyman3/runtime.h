@@ -208,6 +208,7 @@ private:
 	Result verifySecondIdentity();
 	Result verifyIdentityCapture(int16 identity, int16 guard, int16 script = 0);
 	Result verifyDisguiseDrop(int16 identity);
+	bool queueDialogueDisguiseDrop(const Node &node, const ConversationLabel &label);
 	Result verifyElDoradoDisguises();
 	Result verifySecondReturn();
 	Result verifyShangriLaArrival();
