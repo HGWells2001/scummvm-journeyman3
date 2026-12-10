@@ -176,14 +176,15 @@ foreach ($exchangeReport in @(
     'Journeyman 3 time jump: slot 1, scene 22/1/4',
     'Journeyman 3 time jump: slot 0, scene 21/1/10',
     'Journeyman 3 Atlantis exchange check: captured identity 26 in El Dorado and returned to 21/1/10',
-    'Journeyman 3 Atlantis exchange check: original target exchanged identity 26 for identity 8'
+    'Journeyman 3 Atlantis exchange check: original target exchanged identity 26 for identity 8',
+    'Journeyman 3 Atlantis identity variants check: captured 11 and 12, transformed 11 into 13'
 )) {
     if (!$exchange.Contains($exchangeReport)) {
         throw "ScummVM did not pass the Atlantis identity exchange checkpoint. Log directory: $scratch`n$exchange"
     }
     Write-Output $exchangeReport
 }
-$disguiseJourney = Invoke-ScummVM -TimeoutMs 1100000 -Arguments @(
+$disguiseJourney = Invoke-ScummVM -TimeoutMs 1350000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=14', '-d1', $target.Groups[1].Value
 )
@@ -196,7 +197,8 @@ foreach ($journeyReport in @(
     'Journeyman 3 action 95: EPanim.mov, segment 1046, range 1458-1511, 54/54 frames, skipped=0',
     'Journeyman 3 El Dorado wheels check: secondary combination, flags 236 and 237',
     'Journeyman 3 El Dorado wheels check: door opened by four wheel inputs, scene 22/2/108',
-    'Journeyman 3 El Dorado wheels check: acquired identity 16 at 22/1/14'
+    'Journeyman 3 El Dorado wheels check: acquired identity 16 at 22/1/14',
+    'Journeyman 3 El Dorado artifact check: delivered the artifact and stored return scene 22/2/219'
 )) {
     if (!$disguiseJourney.Contains($journeyReport)) {
         throw "ScummVM did not pass the Shangri-La to El Dorado checkpoint. Log directory: $scratch`n$disguiseJourney"

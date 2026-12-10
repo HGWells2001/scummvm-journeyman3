@@ -3335,6 +3335,10 @@ Common::Error GogRuntime::verifyElDoradoArtifactReturn() {
 	if (!loadInterfacePanels() || enter(22, 1, 14) != Result::kContinue ||
 	    verifyIdentityCapture(16, 237) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "El Dorado artifact journey setup");
+	return runElDoradoArtifactJourney();
+}
+
+Common::Error GogRuntime::runElDoradoArtifactJourney() {
 	if (verifyWalkStep(68, 10, 11, false) != Result::kContinue ||
 	    verifyWalkStep(68, 13, 4, false) != Result::kContinue ||
 	    verifyWalkStep(68, 22, 25, false) != Result::kContinue ||
@@ -3714,7 +3718,22 @@ Common::Error GogRuntime::verifyAtlantisIdentityExchange() {
 	_state.setFlag(173, 1);
 	if (!loadInterfacePanels() || enter(21, 1, 10) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Atlantis identity exchange setup");
-	return runAtlantisIdentityExchange();
+	const Common::Error exchange = runAtlantisIdentityExchange();
+	if (exchange.getCode() != Common::kNoError)
+		return exchange;
+	if (verifyWalkStep(66, 164, 111, false) != Result::kContinue ||
+	    verifyIdentityCapture(11, 164, 10011) != Result::kContinue || !_state.flag(64))
+		return Common::Error(Common::kReadingFailed, "Atlantis identities 11 and 12 acquisition");
+	if (verifyWalkStep(95, 26, 10, false) != Result::kContinue ||
+	    verifyWalkStep(69, 39, 6, false) != Result::kContinue ||
+	    verifyWalkStep(69, 16, 5, true) != Result::kContinue ||
+	    verifyWalkStep(67, 17, 4, false) != Result::kContinue ||
+	    verifyWalkStep(69, 9, 18, false) != Result::kContinue ||
+	    verifyDisguiseDrop(11) != Result::kContinue || _state.flag(63) || !_state.flag(64) || !_state.flag(65) ||
+	    !_state.flag(194) || _state.flag(44) != 13)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis identity 13 transformation, node %d", _node));
+	debug("Journeyman 3 Atlantis identity variants check: captured 11 and 12, transformed 11 into 13");
+	return Common::kNoError;
 }
 
 Common::Error GogRuntime::runAtlantisIdentityExchange() {
@@ -3886,7 +3905,13 @@ Common::Error GogRuntime::verifyElDoradoDisguiseJourney(bool continuous) {
 	    verifyWalkStep(64, 36, 1, false) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, Common::String::format("El Dorado dialogue return, room %d, node %d, opcode %u",
 		                                                                  _room->key, _node, _unsupported));
-	return runElDoradoTemple();
+	const Common::Error temple = runElDoradoTemple();
+	if (temple.getCode() != Common::kNoError)
+		return temple;
+	if (verifySelectItem(0) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "El Dorado clear selected item before artifact return");
+	_unpacedNarrative = true;
+	return runElDoradoArtifactJourney();
 }
 
 Common::Error GogRuntime::verifyElDoradoTemple() {
