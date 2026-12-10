@@ -211,9 +211,14 @@ $closing = Invoke-ScummVM -TimeoutMs 180000 -Arguments @(
 )
 foreach ($closingReport in @(
     'Journeyman 3 closing overlays: six reversible and three indexed strips',
+    'Journeyman 3 NIS 11: TXNIS_11.mov, 1181/1181 frames, 0 caption frames, skipped=0, canceled=0',
+    'Journeyman 3 action 64: TXanim.mov, segment 1001, range 0-60, 61/61 frames, skipped=0',
+    'Journeyman 3 action 91: TXanim.mov, segment 1002, range 61-366, 306/306 frames, skipped=0',
     'Journeyman 3 closing masks: hotspot rotation and 6 matching combinations out of 1728',
+    'Journeyman 3 action 90: TXanim.mov, segment 1003, range 367-428, 61/61 frames, skipped=0',
     'Journeyman 3 NIS 12: TXNIS_12.mov, 2907/2907 frames, 0 caption frames, skipped=0, canceled=0',
     'Journeyman 3 NIS 13: TXNIS_13.mov, 6388/6388 frames, 0 caption frames, skipped=0, canceled=0',
+    'Journeyman 3 closing solution: placement hotspot triggered the final scene and credits',
     'Journeyman 3 closing check: returned to original scene 2/1/310 after the credits'
 )) {
     if (!$closing.Contains($closingReport)) {

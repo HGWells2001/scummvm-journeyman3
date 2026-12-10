@@ -75,6 +75,10 @@ public:
 		return _runtime ? _runtime->readSave(*stream) : Common::kReadingFailed;
 	}
 
+	bool copyTransitionThumbnail(Graphics::Surface &target) const {
+		return _runtime && _runtime->copyTransitionThumbnail(target);
+	}
+
 	Common::Error run() override {
 		const Common::FSNode root(ConfMan.getPath("path"));
 		Common::File pe;
@@ -194,6 +198,13 @@ private:
 class JourneyMetaEngine final : public AdvancedMetaEngine<ADGameDescription> {
 public:
 	const char *getName() const override { return "journeyman3"; }
+
+	void getSavegameThumbnail(Graphics::Surface &thumb) override {
+		if (g_engine && g_engine->getMetaEngine() == this &&
+		    static_cast<const JourneymanEngine *>(g_engine)->copyTransitionThumbnail(thumb))
+			return;
+		MetaEngine::getSavegameThumbnail(thumb);
+	}
 
 	Common::Error createInstance(OSystem *system, Engine **engine, const ADGameDescription *) const override {
 		*engine = new JourneymanEngine(system);

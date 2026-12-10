@@ -56,6 +56,7 @@ struct MovieWalk {
 struct MoviePresentation {
 	int left = -1;
 	int top = -1;
+	Common::Rect sourceRect;
 	const Common::Array<MovieCaption> *captions = nullptr;
 	Graphics::ManagedSurface *lastFrameImage = nullptr;
 	int firstFrame = 0;

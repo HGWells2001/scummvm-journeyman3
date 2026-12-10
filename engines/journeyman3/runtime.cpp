@@ -376,6 +376,7 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 	case 67:
 	case 89:
 	case 90:
+	case 91:
 	case 95:
 		return playMovieSegment(action);
 	case 96: {
@@ -639,6 +640,18 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		if (action.arity() || !_room)
 			return Result::kInvalid;
 		return showTimeBanner();
+	case 157: {
+		if (action.arity())
+			return Result::kInvalid;
+		present();
+		const Graphics::Surface *screen = _system.lockScreen();
+		if (!screen)
+			return Result::kInvalid;
+		_transitionThumbnail.create(163, 73, screen->format);
+		_transitionThumbnail.blitFrom(*screen, kViewport, _transitionThumbnail.getBounds());
+		_system.unlockScreen();
+		return Result::kContinue;
+	}
 	case 158:
 		return playNarrative(action);
 	case 160:
@@ -2347,6 +2360,13 @@ bool GogRuntime::canSaveFromMenu() const {
 	return canLoadFromMenu() && _room && hasViewport() && _pictureEnabled && _state.flag(30);
 }
 
+bool GogRuntime::copyTransitionThumbnail(Graphics::Surface &target) const {
+	if (!_transitionThumbnail.getPixels())
+		return false;
+	target.copyFrom(_transitionThumbnail.rawSurface());
+	return true;
+}
+
 Common::Error GogRuntime::writeSave(Common::WriteStream &stream) const {
 	if (!canSaveFromMenu())
 		return Common::kWritingFailed;
@@ -2433,6 +2453,7 @@ Common::Error GogRuntime::readSave(Common::SeekableReadStream &stream) {
 		return Common::kReadingFailed;
 	if (!loadInterfacePanels())
 		return Common::kReadingFailed;
+	_transitionThumbnail.free();
 
 	auto *mixer = _system.getMixer();
 	mixer->stopHandle(_speechSound);
@@ -2803,7 +2824,8 @@ GogRuntime::Result GogRuntime::enterMovieDestination(const MovieSegment &segment
 
 GogRuntime::Result GogRuntime::playMovieRange(const Room &room, const MovieSegment &first,
                                             const MovieSegment &last, MoviePlayback &playback,
-                                            Graphics::ManagedSurface *lastFrame, const MovieWalk *walk) {
+                                            Graphics::ManagedSurface *lastFrame, const MovieWalk *walk,
+                                            const Common::Rect *placement) {
 	const bool windowed = hasViewport();
 	const Common::String name = Common::String::format("%s%s.mov", room.archiveTag,
 	                                                 first.key >= 1000 ? "anim" : "walk");
@@ -2811,6 +2833,12 @@ GogRuntime::Result GogRuntime::playMovieRange(const Room &room, const MovieSegme
 	MoviePresentation presentation;
 	presentation.top = windowed ? kViewportTop : -1;
 	presentation.preserveScreen = windowed;
+	if (placement) {
+		presentation.left = placement->left;
+		presentation.top = placement->top + (windowed ? kViewportTop : 0);
+		presentation.sourceRect = *placement;
+		presentation.preserveScreen = true;
+	}
 	presentation.firstFrame = first.firstFrame;
 	presentation.lastFrame = last.lastFrame;
 	presentation.segmentFrameRate = 15;
@@ -2841,9 +2869,19 @@ GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
 	const bool conditional = action.code() == 66;
 	const bool extraAlignment = action.code() == 67;
 	const bool separateAlignment = action.code() == 95;
-	const uint operands = conditional || extraAlignment ? 3 : separateAlignment ? 2 : 1;
+	const bool positioned = action.code() == 91;
+	const uint operands = positioned ? 5 : conditional || extraAlignment ? 3 : separateAlignment ? 2 : 1;
 	if (action.arity() != operands || !_room)
 		return Result::kInvalid;
+	Common::Rect placement;
+	if (positioned) {
+		const int x = action.words[1], y = action.words[2];
+		const int width = action.words[3], height = action.words[4];
+		if (x < 0 || y < 0 || width <= 0 || height <= 0 || x + width > kScreenWidth ||
+		    y + height > (hasViewport() ? kViewportHeight : kScreenHeight))
+			return Result::kInvalid;
+		placement = Common::Rect(x, y, x + width, y + height);
+	}
 
 	int16 key = action.words[separateAlignment ? 1 : 0];
 	if (conditional) {
@@ -2878,7 +2916,8 @@ GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
 	Graphics::ManagedSurface *lastFrame = action.code() == 90 && _backgroundInViewport ? &_background : nullptr;
 	if (separateAlignment)
 		_state.setFlag(23, 0);
-	const Result result = playMovieRange(source, segment, segment, playback, lastFrame);
+	const Result result = playMovieRange(source, segment, segment, playback, lastFrame, nullptr,
+	                                    positioned ? &placement : nullptr);
 	if (separateAlignment)
 		_state.setFlag(23, 1);
 	if (result != Result::kContinue)
@@ -3078,7 +3117,11 @@ Common::Error GogRuntime::verifyClosingCinematics() {
 	if (animated != 6 || indexed != 3)
 		return Common::Error(Common::kReadingFailed, "Closing overlay count");
 	debug("Journeyman 3 closing overlays: six reversible and three indexed strips");
-	if (enter(3, 1, 10) != Result::kContinue)
+	const Node *approach = findNode(*_room, 9);
+	_state.setFlag(119, 3);
+	if (!approach || !loadInterfacePanels() || enter(2, 1, 110) != Result::kContinue ||
+	    _room->group != 3 || _room->key != 1 || _node != 9 ||
+	    hover(*approach) != Result::kContinue || _node != 10 || _inputLocks)
 		return Common::Error(Common::kReadingFailed, "Artifact puzzle entry");
 	const auto rotation = Common::find_if(puzzle->interactions.begin(), puzzle->interactions.end(), [](const Interaction &input) {
 		return input.spatialWords.size() == 5 && !input.actions.empty() && input.actions.front().code() == 165;
@@ -3100,6 +3143,7 @@ Common::Error GogRuntime::verifyClosingCinematics() {
 	if (compare == actions.end())
 		return Common::Error(Common::kReadingFailed, "Artifact puzzle comparison action");
 	uint matches = 0;
+	int solution[3] = {0, 0, 0};
 	for (int a = 1; a <= kArtifactShapeCount; ++a) {
 		_state.setFlag(120, a);
 		for (int b = 1; b <= kArtifactShapeCount; ++b) {
@@ -3108,16 +3152,31 @@ Common::Error GogRuntime::verifyClosingCinematics() {
 				_state.setFlag(122, c);
 				if (executeHostAction(*compare, _state) != Result::kContinue)
 					return Common::Error(Common::kReadingFailed, "Artifact puzzle mask comparison");
-				matches += _state.flag(compare->words[0]);
+				if (_state.flag(compare->words[0])) {
+					++matches;
+					solution[0] = a;
+					solution[1] = b;
+					solution[2] = c;
+				}
 			}
 		}
 	}
 	if (matches != 6)
 		return Common::Error(Common::kReadingFailed, "Artifact puzzle match count");
 	debug("Journeyman 3 closing masks: hotspot rotation and 6 matching combinations out of 1728");
-	if (enter(3, 1, 20) != Result::kContinue || _room->group != 2 || _room->key != 1 ||
-	    _node != 310 || _backgroundKey != 310 || _state.flag(24) || !_pictureEnabled || _inputLocks)
+	_state.setFlag(120, solution[0]);
+	_state.setFlag(121, solution[1]);
+	_state.setFlag(122, 0);
+	_state.setFlag(125, solution[2]);
+	const auto place = Common::find_if(puzzle->interactions.begin(), puzzle->interactions.end(), [](const Interaction &input) {
+		return input.selector == -122 && input.spatialWords.size() == 5;
+	});
+	if (place == puzzle->interactions.end() || !pointAtSceneRect(place->spatialWords.data(), click.mouse) ||
+	    handleInput(*puzzle, click) != Result::kContinue || _room->group != 2 || _room->key != 1 ||
+	    _node != 310 || _backgroundKey != 310 || _state.flag(24) || !_pictureEnabled || _inputLocks ||
+	    _transitionThumbnail.w != 163 || _transitionThumbnail.h != 73)
 		return Common::Error(Common::kReadingFailed, Common::String::format("Closing sequence, node %d, opcode %u", _node, _unsupported));
+	debug("Journeyman 3 closing solution: placement hotspot triggered the final scene and credits");
 	debug("Journeyman 3 closing check: returned to original scene 2/1/310 after the credits");
 	return Common::kNoError;
 }

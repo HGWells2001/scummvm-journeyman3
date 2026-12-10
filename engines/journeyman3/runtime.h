@@ -41,6 +41,7 @@ public:
 
 	Common::Error playLogoActions();
 	Common::Error verifyClosingCinematics();
+	bool copyTransitionThumbnail(Graphics::Surface &target) const;
 	Common::Error verifyElDoradoArtifactReturn();
 	Common::Error verifyWalkStops();
 	Common::Error verifyAtlantisFerry();
@@ -170,7 +171,8 @@ private:
 	Result enterMovieDestination(const MovieSegment &segment, uint index);
 	Result playMovieRange(const Room &room, const MovieSegment &first,
 	                      const MovieSegment &last, MoviePlayback &playback,
-	                      Graphics::ManagedSurface *lastFrame = nullptr, const MovieWalk *walk = nullptr);
+	                      Graphics::ManagedSurface *lastFrame = nullptr, const MovieWalk *walk = nullptr,
+	                      const Common::Rect *placement = nullptr);
 	Result setAmbience(int level, uint32 duration);
 	Result prepareAmbience(const Room &room, int16 node);
 	Result selectAmbience(const Room &room, int16 key);
@@ -236,6 +238,7 @@ private:
 	const ArtifactTables &_artifacts;
 	Common::Array<Common::Array<byte>> _artifactMasks;
 	Graphics::ManagedSurface _artifactTexture;
+	Graphics::ManagedSurface _transitionThumbnail;
 	Common::Rect _artifactRect;
 	int16 _artifactCondition = 0;
 	bool _artifactXor = false;

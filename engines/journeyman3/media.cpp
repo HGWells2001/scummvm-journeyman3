@@ -300,14 +300,24 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 		}
 		if (presentation.lastFrameImage)
 			presentation.lastFrameImage->copyFrom(*frame);
+		const Graphics::Surface *display = frame;
+		Graphics::Surface crop;
+		if (!presentation.sourceRect.isEmpty()) {
+			Common::Rect area = presentation.sourceRect;
+			area.clip(frame->w, frame->h);
+			if (!area.isEmpty())
+				crop = frame->getSubArea(area);
+			display = &crop;
+		}
 		const int left = MAX<int>(presentation.left, 0);
-		const int width = MIN<int>(system.getWidth() - left, frame->w);
+		const int width = MIN<int>(system.getWidth() - left, display->w);
 		const int top = MAX<int>(presentation.top, 0);
-		const int height = MIN<int>(system.getHeight() - top, frame->h);
+		const int height = MIN<int>(system.getHeight() - top, display->h);
 		const int x = presentation.left < 0 ? (system.getWidth() - width) / 2 : left;
 		const int y = presentation.top < 0 ? (system.getHeight() - height) / 2 : presentation.top;
-		system.copyRectToScreen(frame->getBasePtr((frame->w - width) / 2, (frame->h - height) / 2),
-		                        frame->pitch, x, y, width, height);
+		if (width > 0 && height > 0)
+			system.copyRectToScreen(display->getBasePtr((display->w - width) / 2, (display->h - height) / 2),
+			                        display->pitch, x, y, width, height);
 		const int tick = presentation.unpaced ? playback.shownFrames : uint64(movie.getTime()) * 15 / 1000;
 		if (presentation.captions && drawCaption(system, *presentation.captions, tick, captionShade, captionWasVisible))
 			++playback.captionFrames;
