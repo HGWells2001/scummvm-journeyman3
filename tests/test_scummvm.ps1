@@ -255,15 +255,20 @@ foreach ($shangriArtifactReport in @(
     }
     Write-Output $shangriArtifactReport
 }
-$arthurClue = Invoke-ScummVM -TimeoutMs 240000 -Arguments @(
+$arthurClue = Invoke-ScummVM -TimeoutMs 780000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
-    '--gfx-mode=surfacesdl', '--boot-param=29', '-d1', $target.Groups[1].Value
+    '--gfx-mode=surfacesdl', '--boot-param=31', '-d1', $target.Groups[1].Value
 )
 $arthurClueReport = 'Journeyman 3 Arthur clue check: the dock conversation triggered cue 1234 and unlocked flag 196'
 if (!$arthurClue.Contains($arthurClueReport)) {
     throw "ScummVM did not pass the contextual Arthur checkpoint. Log directory: $scratch`n$arthurClue"
 }
+$rockGateReport = 'Journeyman 3 Atlantis rock gate check: Arthur and the dock guard unlocked the prisoner''s passage'
+if (!$arthurClue.Contains($rockGateReport)) {
+    throw "ScummVM did not pass the Atlantis rock gate checkpoint. Log directory: $scratch"
+}
 Write-Output $arthurClueReport
+Write-Output $rockGateReport
 $atlantisArtifact = Invoke-ScummVM -TimeoutMs 900000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=30', '-d1', $target.Groups[1].Value

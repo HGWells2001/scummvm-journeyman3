@@ -157,6 +157,8 @@ La modalità 29 parte da 21/2/12 con Arthur attivo e il flag 195 già impostato 
 
 La modalità 30 prepara la visita alla guida in 21/4/1 con le rocce già aperte e i canali pieni. Parte con gli oggetti 2, 7 e 8 e l’identità 2. Usa l’oggetto 2 con la guida, seleziona 468 e prende il traghetto che termina in 21/6/2. Usa l’identità 2 per svuotare i canali in 21/6/6, torna all’isola in traghetto e raggiunge la consegna attraverso il percorso della modalità 28. Debug e Release hanno superato la prova.
 
+La modalità 31 estende la modalità 29. Fa assegnare l’identità 4 dall’interlocutore 7, ottiene il flag 197 dalla guardia e usa l’identità 4 nel dialogo del traghetto. In 21/7/9 le opzioni 511, 525 e 526 fanno aprire il passaggio. La prova verifica che il flag 214 sia spento e 226 resti attivo. Debug e Release hanno superato la prova.
+
 Il percorso verso il porto attiva i cinque segmenti originali da 21/3/105 a 21/3/205, prende il passaggio da 21/3/204 verso 21/3/10, attraversa 21/3/12 e arriva in 21/2/1. Il percorso al porto riproduce i 77 fotogrammi dei record 5–6 di `ADwalk.mov` e raccoglie l’oggetto 7. Una prova Debug distinta verifica che l’azione 38 possa concedere l’identità 11 senza equipaggiarla, poi trascina l’identità su un bersaglio in 21/6/108 e verifica la sostituzione con la 17 dopo 81 fotogrammi del segmento 1013.
 
 Il controllo mirato `--boot-param=6` parte dalla scena originale 22/4/35 e invia un clic che resta premuto per la sequenza 54–56. In Debug e Release, senza oggetto selezionato, la regola ferma la camminata a 22/4/33 dopo 39 dei 57 fotogrammi. Impostando l’oggetto 1 come dato di prova, l’interazione presenta tutti i 57 fotogrammi e raggiunge 22/4/32.
