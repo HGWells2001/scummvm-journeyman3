@@ -256,6 +256,27 @@ foreach ($shangriArtifactReport in @(
     }
     Write-Output $shangriArtifactReport
 }
+$shangriIdentityCases = @(
+    @{ Mode = 36; Reports = @(
+        'Journeyman 3 Shangri-La identity check: received identity 35 in conversation and exchanged it for 36'
+    )}
+    @{ Mode = 38; Reports = @(
+        'Journeyman 3 movie segment: SPanim.mov ends before scripted frame 240; final visual frame 222',
+        'Journeyman 3 Shangri-La identity check: captured identity 19 in Atlantis and exchanged it for 40'
+    )}
+)
+foreach ($identityCase in $shangriIdentityCases) {
+    $identityOutput = Invoke-ScummVM -TimeoutMs 510000 -Arguments @(
+        "--config=$config", "--savepath=$scratch", "--logfile=$log",
+        '--gfx-mode=surfacesdl', "--boot-param=$($identityCase.Mode)", '-d1', $target.Groups[1].Value
+    )
+    foreach ($report in $identityCase.Reports) {
+        if (!$identityOutput.Contains($report)) {
+            throw "ScummVM did not pass Shangri-La identity mode $($identityCase.Mode). Log directory: $scratch`n$identityOutput"
+        }
+        Write-Output $report
+    }
+}
 $arthurClue = Invoke-ScummVM -TimeoutMs 780000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=31', '-d1', $target.Groups[1].Value

@@ -3667,6 +3667,80 @@ Common::Error GogRuntime::runShangriLaArtifactReturn() {
 	return Common::kNoError;
 }
 
+Common::Error GogRuntime::verifyShangriLaIdentity36() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	for (int16 flag : {276, 1667, 1671})
+		_state.setFlag(flag, 1);
+	if (!loadInterfacePanels() || enter(23, 4, 1) != Result::kContinue ||
+	    verifyWalkStep(43, 18, 1, false) != Result::kContinue ||
+	    verifyWalkStep(64, 33, 5, false) != Result::kContinue ||
+	    verifyWalkStep(69, 17, 14, false) != Result::kContinue ||
+	    verifyWalkStep(68, 11, 11, true) != Result::kContinue ||
+	    verifyWalkStep(68, 1, 12, false) != Result::kContinue ||
+	    verifyWalkStep(64, 3, 3, false) != Result::kContinue || _room->key != 2 ||
+	    verifyWalkStep(64, 15, 9, false) != Result::kContinue ||
+	    verifyWalkStep(69, 22, 11, false) != Result::kContinue ||
+	    verifyWalkStep(43, 19, 11, false) != Result::kContinue ||
+	    verifySelectItem(18) != Result::kContinue || verifyWalkStep(64, 26, 12, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format(
+		    "Shangri-La approach to the palace dialogue, room %d, node %d, action %u", _room->key, _node, _unsupported));
+
+	const int16 dialogue[] = {710, 724, 734, 740, 752, 711};
+	if (verifyConversationChoices(19, dialogue, ARRAYSIZE(dialogue)) != Result::kContinue ||
+	    !_state.flag(757) || !_state.flag(87))
+		return Common::Error(Common::kReadingFailed, "Shangri-La palace dialogue for identity 35");
+	if (verifyWalkStep(64, 27, 11, false) != Result::kContinue ||
+	    verifyWalkStep(69, 24, 10, true) != Result::kContinue ||
+	    verifyWalkStep(69, 20, 4, true) != Result::kContinue ||
+	    verifyWalkStep(69, 5, 16, false) != Result::kContinue || _room->key != 1 ||
+	    verifyWalkStep(64, 1002, 116, false) != Result::kContinue ||
+	    verifyWalkStep(68, 25, 5, false) != Result::kContinue ||
+	    verifyWalkStep(67, 3, 4, false) != Result::kContinue ||
+	    verifyWalkStep(64, 7, 3, false) != Result::kContinue ||
+	    verifyWalkStep(69, 8, 22, false) != Result::kContinue || _room->key != 5 ||
+	    verifyWalkStep(68, 1, 1, true) != Result::kContinue ||
+	    verifyWalkStep(68, 2, 2, true) != Result::kContinue ||
+	    verifyWalkStep(68, 3, 3, true) != Result::kContinue ||
+	    verifyWalkStep(68, 12, 10, false) != Result::kContinue ||
+	    verifyWalkStep(64, 36, 9, false) != Result::kContinue ||
+	    verifyDisguiseDrop(35) != Result::kContinue || _state.flag(87) ||
+	    verifyIdentityCapture(36, 271) != Result::kContinue || !_state.flag(88))
+		return Common::Error(Common::kReadingFailed, Common::String::format(
+		    "Shangri-La exchange of identities 35 and 36, room %d, node %d, action %u", _room->key, _node, _unsupported));
+	debug("Journeyman 3 Shangri-La identity check: received identity 35 in conversation and exchanged it for 36");
+	return Common::kNoError;
+}
+
+Common::Error GogRuntime::verifyShangriLaIdentity40() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(31, 21);
+	_state.setFlag(32, 22);
+	_state.setFlag(33, 23);
+	_state.setFlag(35, 1);
+	_state.setFlag(44, -1);
+	_state.setFlag(199, 1);
+	const auto position = Common::find_if(_timePositions.begin(), _timePositions.end(), [](const TimePosition &entry) {
+		return entry.group == 23;
+	});
+	if (position == _timePositions.end())
+		return Common::Error(Common::kReadingFailed, "Shangri-La time destination setup for identity 40");
+	*position = TimePosition{23, 2, 5, 0, 0, 0};
+	if (!loadInterfacePanels() || enter(21, 2, 11) != Result::kContinue || verifyIdentityCapture(19, 199) != Result::kContinue ||
+	    verifyTimePanelSelection(2) != Result::kContinue || _room->group != 23 || _room->key != 2 || _node != 5 ||
+	    verifyDisguiseDrop(19) != Result::kContinue || _state.flag(71) ||
+	    verifyIdentityCapture(40, 274) != Result::kContinue || !_state.flag(92))
+		return Common::Error(Common::kReadingFailed, Common::String::format(
+		    "Shangri-La exchange of identities 19 and 40, scene %d/%d/%d, action %u",
+		    _room->group, _room->key, _node, _unsupported));
+	debug("Journeyman 3 Shangri-La identity check: captured identity 19 in Atlantis and exchanged it for 40");
+	return Common::kNoError;
+}
+
 Common::Error GogRuntime::verifyShangriLaWheels(bool approach, bool visitBalcony) {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();

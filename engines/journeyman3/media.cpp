@@ -228,14 +228,14 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 		const Audio::Timestamp endTolerance(0, lastFrame, rate);
 		const Audio::Timestamp visualEnd(0, frameCount, rate);
 		const Audio::Timestamp duration = movie.getDuration();
+		// The native player finishes at the movie's end when the scripted segment runs longer.
+		if (duration < endTolerance)
+			debug("Journeyman 3 movie segment: %s ends before scripted frame %d; final visual frame %u",
+			      node.getName().c_str(), lastFrame, frameCount - 1);
 		if (duration > visualEnd) {
-			if (duration < endTolerance)
-				return invalidMedia(node);
 			if (end < duration)
 				movie.setEndTime(end);
 			includesAudioTail = true;
-		} else if (uint(lastFrame) != frameCount) {
-			return invalidMedia(node);
 		}
 		lastFrame = frameCount - 1;
 	}

@@ -202,6 +202,8 @@ L’azione 14 imposta un’oscillazione sinusoidale della visuale a partire dai 
 
 ## Spezzoni QuickTime e timer panoramico
 
+Nel GOG lo scambio di identità a 23/2/5 richiede i fotogrammi 163–240 di SPanim.mov. La traccia video contiene 223 fotogrammi. Il percorso nativo da `0x40eb00` a `0x40f920` imposta l’intervallo e controlla la fine della riproduzione a `0x40fac8` e `0x40fb72`. Il runtime conclude lo spezzone al fotogramma disponibile 222, mantiene la coda audio disponibile e applica il seguito dello script.
+
 L’azione 95 chiama `0x40cc60`. Il primo operando indica lo spezzone da usare per l’allineamento iniziale e zero salta l’allineamento. Il secondo indica lo spezzone riprodotto da `0x40eb00`. Il flag 23 viene azzerato durante la riproduzione e riportato a uno dopo. Il nodo e l’orientamento di fine spezzone restano gestiti dalle istruzioni successive. In 21/1/111 lo script usa `95(26,1007)` prima di `64(26)`. In 22/2/1500 usa `95(0,1046)` dopo aver verificato le quattro variabili del meccanismo del tempio.
 
 L’azione 7 a `0x40a723` registra una sovrapposizione animata tramite `0x411f60`, con il parametro a +0x1a del record impostato a uno. Quando il fotogramma avanza oltre l’ultimo, `0x404833` azzera la variabile di attivazione tramite `0x4092b0`. Le immagini `EPnodes.arc` 1504–6504 della scena 504 hanno 18 fotogrammi a 15 Hz. Gli hotspot delle ruote attivano una di queste animazioni e attendono l’azzeramento della variabile mediante l’azione 85. A `0x40bc9e` Esc interrompe l’attesa e ferma la voce quando l’operando è 27.

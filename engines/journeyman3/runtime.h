@@ -236,6 +236,8 @@ private:
 	Common::Error verifyShangriLaWheelApproach(bool visitBalcony);
 	Common::Error verifyShangriLaBalcony();
 	Common::Error verifyShangriLaFirstDoors();
+	Common::Error verifyShangriLaIdentity36();
+	Common::Error verifyShangriLaIdentity40();
 	Common::Error verifyShangriLaRemainingDoors();
 	Common::Error runShangriLaArtifactReturn();
 	Common::Error verifyShangriLaTunnelEntry();

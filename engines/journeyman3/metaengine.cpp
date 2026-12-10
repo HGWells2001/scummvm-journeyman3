@@ -94,7 +94,7 @@ public:
 			return Common::Error(Common::kReadingFailed, "Legacy.exe script data");
 
 		const int mode = ConfMan.getInt("boot_param");
-		if (mode == 0 || ((mode >= 3 && mode <= 31) || mode == 33)) {
+		if (mode == 0 || (mode >= 3 && mode <= 31) || mode == 33 || mode == 36 || mode == 38) {
 			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts);
 			_runtime = &runtime;
 			Common::Error result;
@@ -138,6 +138,10 @@ public:
 				result = runtime.verifyAtlantisArthurClue(mode == 31);
 			else if (mode == 30)
 				result = runtime.verifyAtlantisWaterways();
+			else if (mode == 36)
+				result = runtime.verifyShangriLaIdentity36();
+			else if (mode == 38)
+				result = runtime.verifyShangriLaIdentity40();
 			else
 				result = mode == 3 ? runtime.playLogoActions() : runtime.start(mode != 0, mode == 4, *this,
 				    mode == 0 && ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1);
