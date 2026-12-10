@@ -186,10 +186,10 @@ foreach ($exchangeReport in @(
 }
 $disguiseJourney = Invoke-ScummVM -TimeoutMs 1350000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
-    '--gfx-mode=surfacesdl', '--boot-param=14', '-d1', $target.Groups[1].Value
+    '--gfx-mode=surfacesdl', '--boot-param=25', '-d1', $target.Groups[1].Value
 )
 foreach ($journeyReport in @(
-    'Journeyman 3 El Dorado journey check: captured identity 31 in Shangri-La and traveled to 22/1/4',
+    'Journeyman 3 El Dorado journey check: captured identity 31 in Shangri-La and returned to 22/3/12',
     'Journeyman 3 El Dorado journey check: identity 31 opened the path to 22/4/32, item 10 selected',
     'Journeyman 3 El Dorado dialogue pickup check: original item 14 selected, flag 235 set',
     'Journeyman 3 El Dorado temple check: dialogue clip 846 granted identity 27',

@@ -141,6 +141,8 @@ La modalità 22 prepara l’identità 13 in 23/6/23. Il collaudo la trascina sul
 
 La modalità 23 parte da 23/5/2, usa le orientazioni iniziali dei tunnel dallo script di avvio e prepara l’identità 13 ottenuta ad Atlantide. Attraversa i tunnel da 23/8/33 a 23/8/32, raggiunge 23/6/23 e prosegue con la prova delle ruote fino alla cattura della 33. La modalità è passata in Debug e Release.
 
+La modalità 25 ripete il percorso della modalità 14 dalla posizione di ritorno 22/3/12, salvata durante la prima visita per ottenere l’identità 26. Da lì il test torna al mercato per l’oggetto 10 e prosegue nella stessa sessione fino alla consegna e al salvataggio di 22/2/219. La modalità è passata in Debug e Release.
+
 La modalità 24 parte da 23/8/815 con le orientazioni 312 e 315 attive. Il clic sul comando ruota il tunnel, ricarica il panorama tramite l’azione 72 e attiva 302 e 272 nel sottoscript 9100. Il collaudo attraversa i tunnel con l’orientazione ottenuta, raggiunge 23/7/4 e cattura l’identità 39. La modalità è passata in Debug e Release.
 
 La modalità 26 usa le orientazioni di Nuova partita e percorre Shangri-La da 23/5/2. Cinque rotazioni, effettuate attraverso i comandi dei tunnel, portano lo script ad aprire il cancello. Il collaudo prosegue fino alla cattura dell’identità 39 senza reinizializzare la scena o impostare i flag di soluzione. La modalità è passata in Debug e Release.

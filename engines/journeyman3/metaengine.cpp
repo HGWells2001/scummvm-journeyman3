@@ -94,7 +94,7 @@ public:
 			return Common::Error(Common::kReadingFailed, "Legacy.exe script data");
 
 		const int mode = ConfMan.getInt("boot_param");
-		if (mode == 0 || (mode >= 3 && mode <= 24) || mode == 26) {
+		if (mode == 0 || (mode >= 3 && mode <= 26)) {
 			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts);
 			_runtime = &runtime;
 			Common::Error result;
@@ -112,8 +112,8 @@ public:
 				result = runtime.verifyElDoradoDialoguePickup();
 			else if (mode == 12)
 				result = runtime.verifyWalkAcrossRooms();
-			else if (mode == 13 || mode == 14)
-				result = runtime.verifyElDoradoDisguiseJourney(mode == 14);
+			else if (mode == 13 || mode == 14 || mode == 25)
+				result = runtime.verifyElDoradoDisguiseJourney(mode != 13, mode == 25);
 			else if (mode == 15)
 				result = runtime.verifyAtlantisIdentityExchange();
 			else if (mode == 16)

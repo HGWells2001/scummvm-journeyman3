@@ -56,7 +56,7 @@ public:
 	Common::Error verifyElDoradoTemple();
 	Common::Error verifyElDoradoDialoguePickup();
 	Common::Error verifyWalkAcrossRooms();
-	Common::Error verifyElDoradoDisguiseJourney(bool continuous = false);
+	Common::Error verifyElDoradoDisguiseJourney(bool continuous, bool revisit = false);
 	Common::Error start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot);
 	bool canLoadFromMenu() const;
 	bool canSaveFromMenu() const;
@@ -229,6 +229,7 @@ private:
 	Common::Error verifyShangriLaTunnelSolution();
 	Common::Error verifyShangriLaGateReward();
 	Common::Error runElDoradoArtifactJourney();
+	Common::Error runElDoradoDisguiseJourney(bool continuous);
 	bool pointAtSceneRect(const int16 *rect, Common::Point &point);
 	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
 	bool scenePoint(Common::Point screen, Common::Point &position) const;

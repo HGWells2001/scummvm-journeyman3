@@ -3993,7 +3993,7 @@ Common::Error GogRuntime::verifyWalkAcrossRooms() {
 	return Common::kNoError;
 }
 
-Common::Error GogRuntime::verifyElDoradoDisguiseJourney(bool continuous) {
+Common::Error GogRuntime::verifyElDoradoDisguiseJourney(bool continuous, bool revisit) {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
 	_state.setFlag(1, 1);
@@ -4005,8 +4005,20 @@ Common::Error GogRuntime::verifyElDoradoDisguiseJourney(bool continuous) {
 	_state.setFlag(290, 1);
 	_state.setFlag(234, 1);
 	_state.setFlag(246, 3);
+	if (revisit) {
+		const auto position = Common::find_if(_timePositions.begin(), _timePositions.end(), [](const TimePosition &entry) {
+			return entry.group == 22;
+		});
+		if (position == _timePositions.end())
+			return Common::Error(Common::kReadingFailed, "El Dorado revisit setup");
+		*position = TimePosition{22, 3, 12, 45, 301, 0};
+	}
 	if (!loadInterfacePanels() || enter(23, continuous ? 5 : 3, continuous ? 2 : 15) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Shangri-La journey entry");
+	return runElDoradoDisguiseJourney(continuous);
+}
+
+Common::Error GogRuntime::runElDoradoDisguiseJourney(bool continuous) {
 	if (continuous && (verifyWalkStep(68, 3, 3, true) != Result::kContinue ||
 	    verifyWalkStep(68, 12, 10, false) != Result::kContinue ||
 	    verifyWalkStep(68, 21, 11, true) != Result::kContinue ||
@@ -4024,12 +4036,23 @@ Common::Error GogRuntime::verifyElDoradoDisguiseJourney(bool continuous) {
 	if (verifyWalkStep(66, 290, 17, false) != Result::kContinue ||
 	    verifyIdentityCapture(31, 289) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Shangri-La identity 31 capture");
-	if (verifyTimePanelSelection(1) != Result::kContinue || _room->group != 22 ||
-	    _room->key != 1 || _node != 4 || !_state.flag(83))
+	if (verifyTimePanelSelection(1) != Result::kContinue || _room->group != 22 || !_state.flag(83))
 		return Common::Error(Common::kReadingFailed, "Shangri-La to El Dorado jump");
-	debug("Journeyman 3 El Dorado journey check: captured identity 31 in Shangri-La and traveled to 22/1/4");
-	if (verifyWalkStep(64, 34, 2, false) != Result::kContinue ||
-	    verifyWalkStep(64, 36, 1, false) != Result::kContinue ||
+	if (_room->key == 3 && _node == 12) {
+		debug("Journeyman 3 El Dorado journey check: captured identity 31 in Shangri-La and returned to 22/3/12");
+		if (verifyWalkStep(68, 21, 10, false) != Result::kContinue ||
+		    verifyWalkStep(68, 14, 2, false) != Result::kContinue ||
+		    verifyWalkStep(64, 8, 1, false) != Result::kContinue ||
+		    verifyWalkStep(64, 1001, 26, false) != Result::kContinue || _room->key != 1 ||
+		    verifyWalkStep(68, 51, 25, true) != Result::kContinue ||
+		    verifyWalkStep(68, 28, 2, false) != Result::kContinue)
+			return Common::Error(Common::kReadingFailed, "El Dorado walk from the saved arrival to the market");
+	} else {
+		if (_room->key != 1 || _node != 4 || verifyWalkStep(64, 34, 2, false) != Result::kContinue)
+			return Common::Error(Common::kReadingFailed, "El Dorado first arrival");
+		debug("Journeyman 3 El Dorado journey check: captured identity 31 in Shangri-La and traveled to 22/1/4");
+	}
+	if (verifyWalkStep(64, 36, 1, false) != Result::kContinue ||
 	    verifyWalkStep(43, 10, 1, false) != Result::kContinue || verifySelectItem(10) != Result::kContinue ||
 	    verifyWalkStep(19, 233, 2, false) != Result::kContinue ||
 	    verifyWalkStep(68, 21, 25, false) != Result::kContinue ||
