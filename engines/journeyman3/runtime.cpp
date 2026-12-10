@@ -9,6 +9,7 @@
 #include "common/algorithm.h"
 #include "common/events.h"
 #include "common/file.h"
+#include "common/memstream.h"
 #include "common/ptr.h"
 #include "common/system.h"
 #include "common/textconsole.h"
@@ -2168,7 +2169,12 @@ Common::Error GogRuntime::runMenu() {
 	uint32 lastPanoramaTick = 0;
 	while (!Engine::shouldQuit()) {
 		Common::Event event;
-		while (_system.getEventManager()->pollEvent(event)) {
+		for (;;) {
+			_atMenuPoll = true;
+			const bool hasEvent = _system.getEventManager()->pollEvent(event);
+			_atMenuPoll = false;
+			if (!hasEvent)
+				break;
 			const Node *node = _room ? findNode(*_room, _node) : nullptr;
 			if (!node)
 				return Common::Error(Common::kReadingFailed, "Current node");
@@ -2197,6 +2203,186 @@ Common::Error GogRuntime::runMenu() {
 		updateAmbience();
 		_system.delayMillis(10);
 	}
+	return Common::kNoError;
+}
+
+bool GogRuntime::canLoadFromMenu() const {
+	return _atMenuPoll && _depth == 0 && _inputLocks == 0 && !_mouseDown && !_identityPanelPressed && _draggedIdentity < 0 &&
+	       !_inventoryGrid.getPixels() && !_identityGrid.getPixels() && !_timeDestinations.getPixels();
+}
+
+bool GogRuntime::canSaveFromMenu() const {
+	return canLoadFromMenu() && _room && hasViewport() && _pictureEnabled && _state.flag(30);
+}
+
+Common::Error GogRuntime::writeSave(Common::WriteStream &stream) const {
+	if (!canSaveFromMenu())
+		return Common::kWritingFailed;
+	stream.writeUint32BE(MKTAG('J', 'M', '3', 'S'));
+	stream.writeByte(1);
+	stream.writeSint16LE(_room->group);
+	stream.writeSint16LE(_room->key);
+	stream.writeSint16LE(_node);
+	stream.writeFloatLE(float(_pitch));
+	stream.writeFloatLE(float(_yaw));
+	stream.writeSint16LE(_arthurHint);
+	stream.writeSint16LE(_arthurComment);
+	stream.writeUint32LE(_randomSeed);
+	stream.writeByte(_timeBanner.getPixels() != nullptr);
+	for (uint index = 0; index < 2048; ++index)
+		stream.writeByte(byte(_state.flag(index)));
+	for (const TimePosition &position : _timePositions) {
+		stream.writeSint16LE(position.room);
+		stream.writeSint16LE(position.node);
+		stream.writeFloatLE(position.pitch);
+		stream.writeFloatLE(position.yaw);
+		stream.writeSint16LE(position.selectedItem);
+	}
+	for (const auto *list : {&_inventory, &_identities}) {
+		stream.writeByte(list->size());
+		for (int16 id : *list)
+			stream.writeByte(id);
+	}
+	return stream.err() ? Common::kWritingFailed : Common::kNoError;
+}
+
+Common::Error GogRuntime::readSave(Common::SeekableReadStream &stream) {
+	if (stream.readUint32BE() != MKTAG('J', 'M', '3', 'S') || stream.readByte() != 1)
+		return Common::kReadingFailed;
+	const int16 group = stream.readSint16LE();
+	const int16 room = stream.readSint16LE();
+	const int16 node = stream.readSint16LE();
+	const float pitch = stream.readFloatLE();
+	const float yaw = stream.readFloatLE();
+	const int16 hint = stream.readSint16LE();
+	const int16 comment = stream.readSint16LE();
+	const uint32 randomSeed = stream.readUint32LE();
+	const byte banner = stream.readByte();
+	const Room *destination = findRoom(_rooms, group, room);
+	if (!destination || !findNode(*destination, node) || !std::isfinite(pitch) || !std::isfinite(yaw) ||
+	    hint < 0 || hint >= 2048 || comment < 0 || comment >= 2048 || banner > 1)
+		return Common::kReadingFailed;
+	ScriptState state;
+	for (uint index = 0; index < 2048; ++index)
+		state.setFlag(index, stream.readByte());
+	Common::Array<TimePosition> positions = _timePositions;
+	for (TimePosition &position : positions) {
+		position.room = stream.readSint16LE();
+		position.node = stream.readSint16LE();
+		position.pitch = stream.readFloatLE();
+		position.yaw = stream.readFloatLE();
+		position.selectedItem = stream.readSint16LE();
+		const Room *target = findRoom(_rooms, position.group, position.room);
+		// The original table includes unvisited entries for startup and the ending.
+		const bool startup = position.group == 1 && position.room == 0 && position.node == 0;
+		const bool ending = position.group == 3 && position.room == 1 && position.node == 1;
+		if (!startup && !ending && (!target || !findNode(*target, position.node)))
+			return Common::kReadingFailed;
+		if (!std::isfinite(position.pitch) || !std::isfinite(position.yaw) || position.selectedItem < 0 || position.selectedItem > 20)
+			return Common::kReadingFailed;
+	}
+	Common::Array<int16> inventory, identities;
+	for (auto *list : {&inventory, &identities}) {
+		const uint limit = list == &inventory ? 21 : 45;
+		const uint count = stream.readByte();
+		if (count > limit)
+			return Common::kReadingFailed;
+		for (uint index = 0; index < count; ++index) {
+			const int16 id = stream.readByte();
+			if (id >= int(limit) || Common::find(list->begin(), list->end(), id) != list->end())
+				return Common::kReadingFailed;
+			list->push_back(id);
+		}
+	}
+	const int16 identity = state.flag(44);
+	if (stream.err() || stream.eos() || identity < -1 || identity >= 45 ||
+	    (identity >= 0 && Common::find(identities.begin(), identities.end(), identity) == identities.end()) ||
+	    state.flag(45) < 0 || state.flag(45) > 20)
+		return Common::kReadingFailed;
+	if (!loadInterfacePanels())
+		return Common::kReadingFailed;
+
+	auto *mixer = _system.getMixer();
+	mixer->stopHandle(_speechSound);
+	mixer->stopHandle(_effectSound);
+	_state = state;
+	_timePositions = Common::move(positions);
+	_inventory = Common::move(inventory);
+	_identities = Common::move(identities);
+	_identityGrid.free();
+	_identityPortrait.free();
+	_timeBanner.free();
+	_inventoryPreviewItem = -1;
+	_speechKey = 0;
+	_arthurHint = hint;
+	_arthurComment = comment;
+	_randomSeed = randomSeed;
+	_timeOrigin = _system.getMillis();
+	_lastScriptSecond = 0;
+	_lightningNextTick = 0;
+	_pictureEnabled = true;
+	_state.setFlag(44, -1);
+	if (equipIdentity(identity) != Result::kContinue)
+		return Common::kReadingFailed;
+	_pitch = pitch;
+	_yaw = yaw;
+	if (enter(group, room, node) != Result::kContinue)
+		return Common::kReadingFailed;
+	_pitch = pitch;
+	_yaw = yaw;
+	if (setAmbience(100, ambientFadeMillis(30)) != Result::kContinue ||
+	    (banner && showTimeBanner() != Result::kContinue))
+		return Common::kReadingFailed;
+	present();
+	debug("Journeyman 3 loaded save: scene %d/%d/%d, pitch %.2f, yaw %.2f", _room->group, _room->key, _node, _pitch, _yaw);
+	return Common::kNoError;
+}
+
+Common::Error GogRuntime::verifySaveRestore(Engine &engine) {
+	initGameScreen();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	if (!loadInterfacePanels() || enter(23, 3, 15) != Result::kContinue ||
+	    collectItem(17, false) != Result::kContinue || grantIdentity(31) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Save test setup");
+	_state.setFlag(30, 1);
+	_state.setFlag(31, 22);
+	_state.setFlag(35, 1);
+	_state.setFlag(45, 17);
+	_state.setFlag(289, 1);
+	_pitch = -5.25;
+	_yaw = 216.5;
+	const auto home = Common::find_if(_timePositions.begin(), _timePositions.end(), [](const TimePosition &position) {
+		return position.group == 22;
+	});
+	if (home == _timePositions.end())
+		return Common::Error(Common::kReadingFailed, "Save test destination");
+	*home = TimePosition{22, 3, 12, 0, 301, 0};
+	present();
+	_atMenuPoll = true;
+	const Common::Error written = engine.saveGameState(98, "Journeyman 3 save checkpoint");
+	_atMenuPoll = false;
+	if (written.getCode() != Common::kNoError)
+		return written;
+	const byte shortSave[] = {'J', 'M', '3', 'S', 1};
+	Common::MemoryReadStream malformed(shortSave, sizeof(shortSave));
+	if (readSave(malformed).getCode() == Common::kNoError || _node != 15 || _state.flag(44) != 31)
+		return Common::Error(Common::kReadingFailed, "Corrupt save changed the current scene");
+	if (removeIdentity(31) != Result::kContinue || enter(22, 1, 4) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Save test scene change");
+	_inventory.clear();
+	home->node = 4;
+	const Common::Error restored = engine.loadGameState(98);
+	if (restored.getCode() != Common::kNoError)
+		return restored;
+	if (_room->group != 23 || _room->key != 3 || _node != 15 || _pitch != -5.25 || _yaw != 216.5 ||
+	    _state.flag(44) != 31 || _state.flag(45) != 17 || !_state.flag(289) || !_identityPortrait.getPixels() ||
+	    _inventory.size() != 1 || _inventory[0] != 17 || _identities.size() != 1 || _identities[0] != 31)
+		return Common::Error(Common::kReadingFailed, "Saved scene state differs after loading");
+	debug("Journeyman 3 save check: restored camera, identity, inventory and flags at 23/3/15");
+	if (verifyTimePanelSelection(0) != Result::kContinue || _room->group != 22 || _room->key != 3 || _node != 12 || _yaw != 301)
+		return Common::Error(Common::kReadingFailed, "Saved time destination");
+	debug("Journeyman 3 save check: traveled to restored destination 22/3/12");
 	return Common::kNoError;
 }
 
@@ -3914,11 +4100,15 @@ GogRuntime::Result GogRuntime::verifyAtlantisHarbor() {
 	return Result::kContinue;
 }
 
-Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative) {
+Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot) {
 	_unpacedNarrative = unpacedNarrative;
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
 	_randomSeed = _timeOrigin;
+	if (saveSlot >= 0) {
+		const Common::Error restored = engine.loadGameState(saveSlot);
+		return restored.getCode() == Common::kNoError ? runMenu() : restored;
+	}
 	_state.setFlag(1, 1);
 	_state.setFlag(44, -1);
 

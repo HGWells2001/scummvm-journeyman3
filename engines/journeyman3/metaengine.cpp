@@ -59,6 +59,21 @@ Common::Error verifyImageArchive(const Common::FSNode &node, ImageKind kind, uin
 class JourneymanEngine final : public Engine {
 public:
 	explicit JourneymanEngine(OSystem *system) : Engine(system) {}
+	bool hasFeature(EngineFeature feature) const override {
+		return feature == kSupportsSavingDuringRuntime || feature == kSupportsLoadingDuringRuntime || Engine::hasFeature(feature);
+	}
+	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override {
+		return _runtime && _runtime->canSaveFromMenu();
+	}
+	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override {
+		return _runtime && _runtime->canLoadFromMenu();
+	}
+	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave) override {
+		return _runtime ? _runtime->writeSave(*stream) : Common::kWritingFailed;
+	}
+	Common::Error loadGameStream(Common::SeekableReadStream *stream) override {
+		return _runtime ? _runtime->readSave(*stream) : Common::kReadingFailed;
+	}
 
 	Common::Error run() override {
 		const Common::FSNode root(ConfMan.getPath("path"));
@@ -74,8 +89,9 @@ public:
 			return Common::Error(Common::kReadingFailed, "Legacy.exe script data");
 
 		const int mode = ConfMan.getInt("boot_param");
-		if (mode == 0 || (mode >= 3 && mode <= 17)) {
+		if (mode == 0 || (mode >= 3 && mode <= 18)) {
 			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan);
+			_runtime = &runtime;
 			Common::Error result;
 			if (mode == 6)
 				result = runtime.verifyWalkStops();
@@ -99,8 +115,12 @@ public:
 				result = runtime.verifyClosingCinematics();
 			else if (mode == 17)
 				result = runtime.verifyElDoradoArtifactReturn();
+			else if (mode == 18)
+				result = runtime.verifySaveRestore(*this);
 			else
-				result = mode == 3 ? runtime.playLogoActions() : runtime.start(mode != 0, mode == 4);
+				result = mode == 3 ? runtime.playLogoActions() : runtime.start(mode != 0, mode == 4, *this,
+				    mode == 0 && ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1);
+			_runtime = nullptr;
 			if (mode != 0 && result.getCode() != Common::kNoError)
 				warning("Journeyman 3 test mode %d: %s", mode, result.getDesc().c_str());
 			return result;
@@ -165,6 +185,9 @@ public:
 		      rooms.size(), nodes, rules, interactions, actions, bmps, jpegs);
 		return Common::kNoError;
 	}
+
+private:
+	GogRuntime *_runtime = nullptr;
 };
 
 class JourneyMetaEngine final : public AdvancedMetaEngine<ADGameDescription> {

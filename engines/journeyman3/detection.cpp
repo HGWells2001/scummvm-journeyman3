@@ -17,7 +17,7 @@ static const ADGameDescription kEditions[] = {
 		"journeyman3", "GOG",
 		AD_ENTRY2s("Legacy.exe", "d9437cec76ea8e03ed5ed84dca222739", 443904,
 		           "graph.arc", "1854306154aa9deb26b31f98368ca66c", 14238310),
-		Common::EN_ANY, Common::kPlatformWindows, ADGF_UNSTABLE, GUIO1(GUIO_NOLAUNCHLOAD)
+		Common::EN_ANY, Common::kPlatformWindows, ADGF_UNSTABLE, GUIO0()
 	},
 	AD_TABLE_END_MARKER
 };

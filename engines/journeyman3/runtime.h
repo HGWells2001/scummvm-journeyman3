@@ -12,6 +12,7 @@
 #include "journeyman3/script.h"
 
 class OSystem;
+class Engine;
 
 namespace Audio {
 class RewindableAudioStream;
@@ -20,6 +21,8 @@ class SeekableAudioStream;
 
 namespace Common {
 struct Event;
+class SeekableReadStream;
+class WriteStream;
 }
 
 namespace Journeyman3 {
@@ -47,7 +50,12 @@ public:
 	Common::Error verifyElDoradoDialoguePickup();
 	Common::Error verifyWalkAcrossRooms();
 	Common::Error verifyElDoradoDisguiseJourney(bool continuous = false);
-	Common::Error start(bool verifyPrefix, bool unpacedNarrative = false);
+	Common::Error start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot);
+	bool canLoadFromMenu() const;
+	bool canSaveFromMenu() const;
+	Common::Error writeSave(Common::WriteStream &stream) const;
+	Common::Error readSave(Common::SeekableReadStream &stream);
+	Common::Error verifySaveRestore(Engine &engine);
 
 private:
 	struct Overlay {
@@ -224,6 +232,7 @@ private:
 	uint _entered = 0;
 	uint _unsupported = 0;
 	int _inputLocks = 0;
+	bool _atMenuPoll = false;
 	bool _previousCursorVisible;
 	int16 _backgroundKey = 0;
 	uint32 _timeOrigin = 0;

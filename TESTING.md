@@ -50,6 +50,8 @@ py -3 -c "import sys, runpy; sys.argv[0]='tests/compare_native_save_layout.py'; 
 
 Il controllo del salvataggio nativo esegue `0x41a730` e `0x41a830` con dati sintetici e intercetta `WriteFile` e `ReadFile` in memoria. Verifica la scrittura e il ripristino del blocco di 2.440 byte con 2.048 flag, posizione e angoli. Verifica la ricostruzione delle identità e dell’inventario, gli argomenti passati all’ingresso della scena, il riuso delle coordinate e dell’oggetto selezionato al salto successivo e il rifiuto di un identificatore incompatibile. I metadati esterni al blocco restano fuori dalla prova.
 
+La prova ScummVM `--boot-param=18` scrive nello slot 98 della cartella temporanea. Usa una scena GOG in 23/3/15 e verifica posizione, angoli, identità, inventario e flag dopo un cambio di scena. Verifica inoltre il rifiuto di un file troncato e il salto effettivo alla destinazione salvata 22/3/12. Una prova separata con `--save-slot=98` verifica il ripristino diretto all’avvio.
+
 ### Build ScummVM su Windows
 
 Checkout ScummVM `93e4d4f1c214a08fc50dc4847b918e7e63d531c1`. Copiare `engines/journeyman3` nella directory `engines` del checkout di prova e applicare `patches/scummvm-cinepak-trailer.patch` e `patches/scummvm-quicktime-track-enabled.patch` dalla radice del checkout ScummVM con `git apply` e i percorsi assoluti. Da MSYS2 in modalità MINGW64, in una directory di build accanto a `scummvm`:

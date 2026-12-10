@@ -87,6 +87,19 @@ if (!$runtime.Contains($conversationCatalog)) {
     throw "ScummVM did not load the original actor dialogue tables. Log directory: $scratch"
 }
 Write-Output $conversationCatalog
+$save = Invoke-ScummVM -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=18', '-d1', $target.Groups[1].Value
+)
+foreach ($saveReport in @(
+    'Journeyman 3 save check: restored camera, identity, inventory and flags at 23/3/15',
+    'Journeyman 3 save check: traveled to restored destination 22/3/12'
+)) {
+    if (!$save.Contains($saveReport)) {
+        throw "ScummVM did not restore the saved game state. Log directory: $scratch`n$save"
+    }
+    Write-Output $saveReport
+}
 $walkStops = Invoke-ScummVM -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=6', '-d1', $target.Groups[1].Value

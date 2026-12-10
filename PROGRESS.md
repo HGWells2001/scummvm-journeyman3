@@ -53,9 +53,9 @@
 - In Debug e Release l’identità 26 viene catturata a El Dorado, trasportata ad Atlantide e usata sul bersaglio in 21/1/112. Il percorso esegue il cambio di stato originale e acquisisce l’identità 8.
 - In Debug e Release la prova parte dalla porta aperta a El Dorado, riprende l’identità 27, attraversa il secondo percorso del tempio e consegna l’artefatto. Il motore conserva 22/2/219 come punto di ritorno per il salto successivo.
 - In Debug e Release lo script di 3/1/20 riproduce il filmato finale e quello dei titoli in decodifica accelerata, poi rientra in 2/1/310. La prova inizia al nodo successivo al puzzle degli artefatti.
-- La prova nativa con dati sintetici ha verificato la scrittura e il ripristino del blocco, la ricostruzione delle identità e dell’inventario, il rifiuto di un identificatore incompatibile e un salto che usa le destinazioni salvate. Il salvataggio ScummVM resta da integrare.
+- La prova nativa con dati sintetici ha verificato la scrittura e il ripristino del blocco, la ricostruzione delle identità e dell’inventario, il rifiuto di un identificatore incompatibile e un salto che usa le destinazioni salvate. Il salvataggio ScummVM v1 ripristina scena, angoli, identità, inventario, flag e destinazioni temporali. Debug e Release hanno superato la prova di ripristino in partita e all’avvio.
 - Il lettore esegue le 15 regole originali di sosta condizionale ai confini dei segmenti. Il collaudo con mouse premuto verifica la sosta a 22/4/33 senza oggetto selezionato e la prosecuzione fino a 22/4/32 con un oggetto escluso dalla regola.
 - Durante la cattura il motore applica lo scorrimento ai bordi. Restano da confrontare il ritmo del trascinamento e la geometria dei cursori con l’eseguibile originale in uso interattivo.
-- Zero percorsi di gioco completi verificati. Gli stati dinamici dei pannelli, la navigazione tra nodi, gran parte degli opcode, la progressione e i salvataggi restano da implementare.
+- Zero percorsi di gioco completi verificati. Restano da verificare la progressione continua e l’uso dei salvataggi in tutte le epoche.
 
 L'ultimo checkpoint verificato si identifica con `git log -1 --oneline` nel checkout pulito. La corrispondenza col remoto si verifica con `git rev-parse HEAD` e `git ls-remote origin refs/heads/main`.
