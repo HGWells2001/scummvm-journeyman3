@@ -4,6 +4,8 @@ Le modalità 36 e 38 verificano in Debug e Release le acquisizioni di 36 e 40. L
 
 La modalità 37 parte da 23/8/33 con l’identità 17 disponibile. La usa nel tunnel, percorre gli hotspot fino alla cattura della 37 a 23/3/17 e torna a 23/3/11 per scambiarla con la 38. Debug e Release hanno completato il percorso.
 
+La modalità 35 parte da 22/1/14 con accesso al tempio di El Dorado e prepara due destinazioni temporali, 21/7/9 e 23/6/14. Dalla prima scena raccoglie tre artefatti e li consegna nell’ordine El Dorado, Atlantide, Shangri-La. Usa il pannello temporale per i due ritorni e verifica le tre consegne nello stesso stato di gioco. La terza consegna apre direttamente 3/1/9. La prova ruota le tre forme, attiva il comando di collocamento e raggiunge 2/1/310 dopo i titoli di coda. Debug e Release hanno superato la prova.
+
 Da PowerShell, nella directory del repository, con Python 3.11 o successivo:
 
 ```powershell

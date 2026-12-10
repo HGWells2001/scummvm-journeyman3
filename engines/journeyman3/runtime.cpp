@@ -3418,14 +3418,18 @@ Common::Error GogRuntime::verifyClosingCinematics() {
 	if (animated != 6 || indexed != 3)
 		return Common::Error(Common::kReadingFailed, "Closing overlay count");
 	debug("Journeyman 3 closing overlays: six reversible and three indexed strips");
-	const Node *approach = findNode(*_room, 9);
 	_state.setFlag(119, 3);
 	_state.setFlag(120, 4);
 	_state.setFlag(121, 7);
 	_state.setFlag(122, 10);
-	if (!approach || !loadInterfacePanels() || enter(2, 1, 110) != Result::kContinue ||
-	    _room->group != 3 || _room->key != 1 || _node != 9 ||
-	    hover(*approach) != Result::kContinue || _node != 10 || _inputLocks)
+	if (!loadInterfacePanels() || enter(2, 1, 110) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Artifact puzzle entry");
+	return runClosingPuzzle();
+}
+
+Common::Error GogRuntime::runClosingPuzzle() {
+	if (_room->group != 3 || _room->key != 1 || _node != 9 ||
+	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 10 || _inputLocks)
 		return Common::Error(Common::kReadingFailed, "Artifact puzzle entry");
 	const Node *comparison = findNode(*_room, 1010);
 	if (!comparison || comparison->rules.empty())
@@ -3621,6 +3625,7 @@ Common::Error GogRuntime::verifyShangriLaRemainingDoors() {
 }
 
 Common::Error GogRuntime::runShangriLaArtifactReturn() {
+	const int delivered = _state.flag(119);
 	if (verifyWalkStep(64, 51, 21, false) != Result::kContinue || verifyIdentityCapture(41, 342) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Shangri-La identity 41 capture");
 	struct WalkStep {
@@ -3655,8 +3660,8 @@ Common::Error GogRuntime::runShangriLaArtifactReturn() {
 	    !_state.flag(626) || _state.flag(45) || !_state.flag(94))
 		return Common::Error(Common::kReadingFailed, Common::String::format("Shangri-La artifact dialogue, action %u", _unsupported));
 	debug("Journeyman 3 dialogue inventory check: selected the lotus and empty hand in the same conversation");
-	if (hover(*findNode(*_room, _node)) != Result::kContinue || _room->group != 2 || _room->key != 1 ||
-	    _node != 101 || !_state.flag(298) || _state.flag(119) != 1 || _state.flag(94))
+	if (hover(*findNode(*_room, _node)) != Result::kContinue ||
+	    !verifiedArtifactDelivery(delivered) || !_state.flag(298) || _state.flag(94))
 		return Common::Error(Common::kReadingFailed, Common::String::format("Shangri-La artifact return, node %d, action %u", _node, _unsupported));
 	const auto position = Common::find_if(_timePositions.begin(), _timePositions.end(), [](const TimePosition &entry) {
 		return entry.group == 23;
@@ -4238,6 +4243,7 @@ Common::Error GogRuntime::runAtlantisIslandArtifact() {
 }
 
 Common::Error GogRuntime::runAtlantisArtifactReturn() {
+	const int delivered = _state.flag(119);
 	if (verifyWalkStep(64, 11, 108, false) != Result::kContinue || _room->key != 6 ||
 	    verifyWalkStep(64, 22, 105, false) != Result::kContinue || verifyWalkStep(64, 23, 106, false) != Result::kContinue ||
 	    verifyDisguiseDrop(2) != Result::kContinue || _node != 206 || !_state.flag(226))
@@ -4254,8 +4260,8 @@ Common::Error GogRuntime::runAtlantisArtifactReturn() {
 	release.type = Common::EVENT_LBUTTONUP;
 	release.mouse = Common::Point(kIdentityPortrait.left + 20, kIdentityPortrait.top + 20);
 	_system.getEventManager()->pushEvent(release);
-	if (handleInput(scene, press) != Result::kContinue || _room->group != 2 || _room->key != 1 ||
-	    _node != 101 || !_state.flag(229) || _state.flag(119) != 1 || _state.flag(74) || !_state.flag(38))
+	if (handleInput(scene, press) != Result::kContinue ||
+	    !verifiedArtifactDelivery(delivered) || !_state.flag(229) || _state.flag(74) || !_state.flag(38))
 		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis artifact return, node %d, action %u", _node, _unsupported));
 	const auto position = Common::find_if(_timePositions.begin(), _timePositions.end(), [](const TimePosition &entry) {
 		return entry.group == 21;
@@ -4265,6 +4271,62 @@ Common::Error GogRuntime::runAtlantisArtifactReturn() {
 		return Common::Error(Common::kReadingFailed, "Atlantis artifact return destination");
 	debug("Journeyman 3 Atlantis artifact check: delivered the artifact and stored return scene 21/6/106");
 	return Common::kNoError;
+}
+
+bool GogRuntime::verifiedArtifactDelivery(int previousCount) const {
+	if (_state.flag(119) != previousCount + 1 || _room->key != 1)
+		return false;
+	return previousCount == 2 ? _room->group == 3 && _node == 9 : _room->group == 2 && _node == 101;
+}
+
+Common::Error GogRuntime::verifyThreeArtifactsAndCredits() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_unpacedNarrative = true;
+	_state.setFlag(1, 1);
+	_state.setFlag(31, 21);
+	_state.setFlag(32, 22);
+	_state.setFlag(33, 23);
+	_state.setFlag(35, 1);
+	_state.setFlag(44, -1);
+	_state.setFlag(120, 4);
+	_state.setFlag(121, 7);
+	_state.setFlag(122, 10);
+	for (int16 flag : {221, 237, 244, 246, 336, 337, 342})
+		_state.setFlag(flag, 1);
+	for (TimePosition &position : _timePositions) {
+		if (position.group == 21)
+			position = TimePosition{21, 7, 9, 0, 85, 0};
+		else if (position.group == 23)
+			position = TimePosition{23, 6, 14, 0, 0, 0};
+	}
+	if (!loadInterfacePanels() || enter(22, 1, 14) != Result::kContinue || verifyIdentityCapture(16, 237) != Result::kContinue ||
+	    collectItem(8, false) != Result::kContinue || grantIdentity(2) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Three artifact journey setup");
+	for (int16 identity : {36, 39, 38, 40})
+		if (grantIdentity(identity) != Result::kContinue)
+			return Common::Error(Common::kReadingFailed, "Three artifact journey door identities");
+
+	const Common::Error elDorado = runElDoradoArtifactJourney();
+	if (elDorado.getCode() != Common::kNoError)
+		return elDorado;
+	if (verifyTimePanelSelection(0) != Result::kContinue || _room->group != 21 || _room->key != 7 || _node != 9)
+		return Common::Error(Common::kReadingFailed, "Three artifact journey Atlantis arrival");
+	const Common::Error atlantis = runAtlantisIslandArtifact();
+	if (atlantis.getCode() != Common::kNoError)
+		return atlantis;
+	if (verifyTimePanelSelection(2) != Result::kContinue || _room->group != 23 || _room->key != 6 || _node != 14)
+		return Common::Error(Common::kReadingFailed, "Three artifact journey Shangri-La arrival");
+	const Common::Error doors = verifyShangriLaRemainingDoors();
+	if (doors.getCode() != Common::kNoError)
+		return doors;
+	const Common::Error shangriLa = runShangriLaArtifactReturn();
+	if (shangriLa.getCode() != Common::kNoError)
+		return shangriLa;
+	if (!_state.flag(229) || !_state.flag(245) || !_state.flag(298))
+		return Common::Error(Common::kReadingFailed, "Three artifact journey delivery flags");
+	debug("Journeyman 3 three artifact check: all three recorded deliveries led to the puzzle without restarting");
+	return runClosingPuzzle();
 }
 
 Common::Error GogRuntime::verifyWalkStops() {
@@ -5253,6 +5315,9 @@ GogRuntime::Result GogRuntime::verifyTimePanelSelection(int chosenSlot) {
 	const int16 node = _node;
 	const Common::Point panel(kTimePanel.left + 12, kTimePanel.top + 10);
 	for (int slot = 0; slot <= chosenSlot; ++slot) {
+		const int destination = _state.flag(31 + slot);
+		if (slot < chosenSlot && destination > 0 && destination != room->group)
+			continue;
 		Common::Event press;
 		press.type = Common::EVENT_LBUTTONDOWN;
 		press.mouse = panel;

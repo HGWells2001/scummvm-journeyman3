@@ -41,6 +41,7 @@ public:
 
 	Common::Error playLogoActions();
 	Common::Error verifyClosingCinematics();
+	Common::Error verifyThreeArtifactsAndCredits();
 	bool copyTransitionThumbnail(Graphics::Surface &target) const;
 	Common::Error verifyElDoradoArtifactReturn();
 	Common::Error verifyShangriLaArtifactReturn(bool fromDoors);
@@ -198,6 +199,8 @@ private:
 	Result dispatchInteraction(const Interaction &interaction);
 	Result hover(const Node &node);
 	Result verifyArtifactRotations(int16 target, int16 orientation, int goal);
+	Common::Error runClosingPuzzle();
+	bool verifiedArtifactDelivery(int previousCount) const;
 	Result runArthurRules(int16 key);
 	Result updateArthur();
 	Result tickPanorama(const Node &node, uint32 second);

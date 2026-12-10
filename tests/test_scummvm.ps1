@@ -321,6 +321,23 @@ if (!$media.Contains($mediaReport) -or $media.Contains('Unknown Cinepak chunk ID
 $media"
 }
 Write-Output $mediaReport
+$combinedArtifacts = Invoke-ScummVM -TimeoutMs 1320000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=35', '-d1', $target.Groups[1].Value
+)
+foreach ($combinedArtifactReport in @(
+    'Journeyman 3 El Dorado artifact check: delivered the artifact and stored return scene 22/2/219',
+    'Journeyman 3 Atlantis artifact check: delivered the artifact and stored return scene 21/6/106',
+    'Journeyman 3 Shangri-La artifact check: recovered identity 41, completed option 621 and delivered the artifact',
+    'Journeyman 3 three artifact check: all three recorded deliveries led to the puzzle without restarting',
+    'Journeyman 3 closing rotations: aligned all three shapes through their original hotspots',
+    'Journeyman 3 closing check: returned to original scene 2/1/310 after the credits'
+)) {
+    if (!$combinedArtifacts.Contains($combinedArtifactReport)) {
+        throw "ScummVM did not pass the combined artifact and credits checkpoint. Log directory: $scratch`n$combinedArtifacts"
+    }
+    Write-Output $combinedArtifactReport
+}
 $closing = Invoke-ScummVM -TimeoutMs 180000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=16', '-d1', $target.Groups[1].Value
