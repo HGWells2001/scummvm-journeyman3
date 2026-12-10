@@ -4077,6 +4077,10 @@ Common::Error GogRuntime::verifyAtlantisArthurClue(bool openRocks) {
 		if (verifyConversationChoices(7, ferryIdentityChoices, ARRAYSIZE(ferryIdentityChoices)) != Result::kContinue || !_state.flag(56))
 			return Common::Error(Common::kReadingFailed, "Atlantis dock identity for the ferry");
 	}
+	return runAtlantisArthurClue(openRocks);
+}
+
+Common::Error GogRuntime::runAtlantisArthurClue(bool openRocks) {
 	const int16 dockChoices[] = {557, 558};
 	if (verifyConversationChoices(7, dockChoices, ARRAYSIZE(dockChoices)) != Result::kContinue ||
 	    !_state.flag(567) || _state.flag(196))
@@ -4101,7 +4105,27 @@ Common::Error GogRuntime::verifyAtlantisRockGate() {
 		return Common::Error(Common::kReadingFailed, "Atlantis walk from the dock conversation to the guard");
 	const int16 guardChoices[] = {580, 587, 605, 582};
 	if (verifyConversationChoices(8, guardChoices, ARRAYSIZE(guardChoices)) != Result::kContinue || !_state.flag(197) ||
-	    verifyWalkStep(64, 7, 12, false) != Result::kContinue ||
+	    walkAtlantisGuardToFerry() != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis guard and ferry pier, node %d, action %u", _node, _unsupported));
+	const int16 ferryChoices[] = {452, 457};
+	if (verifyConversationChoices(3, ferryChoices, ARRAYSIZE(ferryChoices)) != Result::kContinue ||
+	    _room->key != 7 || _node != 1 ||
+	    walkAtlantisIslandToPrisoner() != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis ferry to the rock gate, room %d, node %d, action %u",
+		                                                                    _room->key, _node, _unsupported));
+	const int16 password[] = {511};
+	const int16 open[] = {525, 526};
+	if ((!_state.flag(103) && verifyWalkStep(43, 6, 9, false) != Result::kContinue) ||
+	    verifyConversationChoices(6, password, ARRAYSIZE(password)) != Result::kContinue || !_state.flag(511) ||
+	    !_state.flag(214) || verifyConversationChoices(6, open, ARRAYSIZE(open)) != Result::kContinue ||
+	    _state.flag(214) || !_state.flag(226) || _node != 9)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis rock gate password, node %d, action %u", _node, _unsupported));
+	debug("Journeyman 3 Atlantis rock gate check: Arthur and the dock guard unlocked the prisoner's passage");
+	return Common::kNoError;
+}
+
+GogRuntime::Result GogRuntime::walkAtlantisGuardToFerry() {
+	if (verifyWalkStep(64, 7, 12, false) != Result::kContinue ||
 	    verifyWalkStep(86, 1012, 13, false) != Result::kContinue ||
 	    verifyWalkStep(66, 203, 8, false) != Result::kContinue ||
 	    verifyWalkStep(64, 33, 7, false) != Result::kContinue ||
@@ -4113,29 +4137,114 @@ Common::Error GogRuntime::verifyAtlantisRockGate() {
 	    verifyWalkStep(64, 41, 15, false) != Result::kContinue ||
 	    verifyWalkStep(64, 14, 16, false) != Result::kContinue ||
 	    verifyWalkStep(64, 17, 18, false) != Result::kContinue ||
-	    verifyWalkStep(43, 3, 18, false) != Result::kContinue ||
-	    verifyWalkStep(64, 18, 19, false) != Result::kContinue ||
-	    verifyWalkStep(64, 19, 20, false) != Result::kContinue)
-		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis guard and ferry pier, node %d, action %u", _node, _unsupported));
-	const int16 ferryChoices[] = {452, 457};
-	if (verifyConversationChoices(3, ferryChoices, ARRAYSIZE(ferryChoices)) != Result::kContinue ||
-	    _room->key != 7 || _node != 1 ||
-	    verifyWalkStep(64, 1, 2, false) != Result::kContinue ||
+	    (!_state.flag(100) && verifyWalkStep(43, 3, 18, false) != Result::kContinue) ||
+	    verifyWalkStep(64, 18, 19, false) != Result::kContinue)
+		return Result::kInvalid;
+	return verifyWalkStep(64, 19, 20, false);
+}
+
+GogRuntime::Result GogRuntime::walkAtlantisHarborToGuard() {
+	if (verifyWalkStep(64, 21, 18, false) != Result::kContinue ||
+	    verifyWalkStep(69, 22, 14, false) != Result::kContinue ||
+	    verifyWalkStep(66, 203, 13, false) != Result::kContinue ||
+	    verifyWalkStep(64, 28, 12, false) != Result::kContinue ||
+	    (!_state.flag(105) && verifyWalkStep(43, 8, 12, false) != Result::kContinue))
+		return Result::kInvalid;
+	return verifyWalkStep(86, 2012, 11, false);
+}
+
+GogRuntime::Result GogRuntime::walkAtlantisIslandToPrisoner() {
+	if (verifyWalkStep(64, 1, 2, false) != Result::kContinue ||
 	    verifyWalkStep(69, 2, 4, false) != Result::kContinue ||
-	    verifyWalkStep(64, 4, 5, false) != Result::kContinue ||
-	    verifyWalkStep(69, 5, 6, true) != Result::kContinue ||
-	    verifyWalkStep(64, 6, 9, false) != Result::kContinue)
-		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis ferry to the rock gate, room %d, node %d, action %u",
-		                                                                    _room->key, _node, _unsupported));
-	const int16 password[] = {511};
-	const int16 open[] = {525, 526};
-	if (verifyWalkStep(43, 6, 9, false) != Result::kContinue ||
-	    verifyConversationChoices(6, password, ARRAYSIZE(password)) != Result::kContinue || !_state.flag(511) ||
-	    !_state.flag(214) || verifyConversationChoices(6, open, ARRAYSIZE(open)) != Result::kContinue ||
-	    _state.flag(214) || !_state.flag(226) || _node != 9)
-		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis rock gate password, node %d, action %u", _node, _unsupported));
-	debug("Journeyman 3 Atlantis rock gate check: Arthur and the dock guard unlocked the prisoner's passage");
+	    verifyWalkStep(64, 4, 5, false) != Result::kContinue)
+		return Result::kInvalid;
+	if (!_state.flag(214))
+		return verifyWalkStep(69, 7, 9, false);
+	if (verifyWalkStep(69, 5, 6, true) != Result::kContinue)
+		return Result::kInvalid;
+	return verifyWalkStep(64, 6, 9, false);
+}
+
+GogRuntime::Result GogRuntime::walkAtlantisPrisonerToFerry() {
+	if (verifyWalkStep(69, 30, 5, false) != Result::kContinue ||
+	    verifyWalkStep(64, 32, 4, false) != Result::kContinue ||
+	    verifyWalkStep(69, 33, 2, false) != Result::kContinue)
+		return Result::kInvalid;
+	return verifyWalkStep(64, 35, 1, false);
+}
+
+Common::Error GogRuntime::verifyAtlantisIslandAndWaterways(bool fromCity) {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_unpacedNarrative = true;
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	for (int16 flag : {47, 200, 202, 214, 221, 226})
+		_state.setFlag(flag, 1);
+	if (fromCity) {
+		for (int16 flag : {1402, 1403, 1404, 1405})
+			_state.setFlag(flag, 1);
+	}
+	if (!loadInterfacePanels() || (fromCity ? enter(21, 1, 18) : enter(21, 7, 1)) != Result::kContinue ||
+	    collectItem(2, false) != Result::kContinue || collectItem(7, false) != Result::kContinue ||
+	    collectItem(8, false) != Result::kContinue || grantIdentity(2) != Result::kContinue ||
+	    grantIdentity(4) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Atlantis setup before returning to the island");
+	if (fromCity) {
+		if (collectItem(3, false) != Result::kContinue)
+			return Common::Error(Common::kReadingFailed, "Atlantis city ferry setup");
+		const Common::Error ferry = runAtlantisCityFerry();
+		if (ferry.getCode() != Common::kNoError)
+			return ferry;
+	}
+	return runAtlantisIslandAndWaterways();
+}
+
+Common::Error GogRuntime::runAtlantisCityFerry() {
+	const int16 island[] = {452, 458};
+	if (_room->group != 21 || _room->key != 1 || _node != 18 ||
+	    verifyWalkStep(69, 47, 4, false) != Result::kContinue || verifyWalkStep(64, 18, 3, false) != Result::kContinue ||
+	    verifyWalkStep(69, 7, 1, false) != Result::kContinue || verifySelectItem(7) != Result::kContinue ||
+	    verifyConversationChoices(3, island, ARRAYSIZE(island)) != Result::kContinue || _room->key != 7 || _node != 1)
+		return Common::Error(Common::kReadingFailed, Common::String::format(
+		    "Atlantis city ferry to the island, room %d, node %d, action %u", _room->key, _node, _unsupported));
+	debug("Journeyman 3 Atlantis city ferry: returned to the island from 21/1/18");
 	return Common::kNoError;
+}
+
+Common::Error GogRuntime::runAtlantisIslandAndWaterways() {
+	if ((!_state.flag(100) && verifyWalkStep(43, 3, 1, false) != Result::kContinue) ||
+	    verifySelectItem(7) != Result::kContinue || walkAtlantisIslandToPrisoner() != Result::kContinue ||
+	    (!_state.flag(103) && verifyWalkStep(43, 6, 9, false) != Result::kContinue))
+		return Common::Error(Common::kReadingFailed, "Atlantis first approach to the prisoner");
+	const int16 prisoner[] = {508};
+	const int16 harbor[] = {450, 458};
+	if (verifyConversationChoices(6, prisoner, ARRAYSIZE(prisoner)) != Result::kContinue || _state.flag(195) != 2 ||
+	    walkAtlantisPrisonerToFerry() != Result::kContinue ||
+	    verifyConversationChoices(3, harbor, ARRAYSIZE(harbor)) != Result::kContinue ||
+	    _room->key != 2 || _node != 19 || walkAtlantisHarborToGuard() != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format(
+		    "Atlantis first visit from the prisoner to the guard, room %d, node %d, action %u", _room->key, _node, _unsupported));
+	const int16 guard[] = {580, 585};
+	if (verifyConversationChoices(8, guard, ARRAYSIZE(guard)) != Result::kContinue || _state.flag(195) != 3 ||
+	    verifyWalkStep(64, 7, 12, false) != Result::kContinue ||
+	    verifySelectItem(8) != Result::kContinue ||
+	    verifyWalkStep(86, 1012, 13, false) != Result::kContinue ||
+	    verifyWalkStep(66, 203, 8, false) != Result::kContinue ||
+	    verifyWalkStep(64, 6, 9, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format(
+		    "Atlantis first guard dialogue and approach to the dock, node %d, action %u", _node, _unsupported));
+	debug("Journeyman 3 Atlantis preliminaries: visited the prisoner and the guard before asking about the weather");
+	const Common::Error rocks = runAtlantisArthurClue(true);
+	if (rocks.getCode() != Common::kNoError)
+		return rocks;
+	const int16 guide[] = {451, 458};
+	if (walkAtlantisPrisonerToFerry() != Result::kContinue ||
+	    verifyConversationChoices(3, guide, ARRAYSIZE(guide)) != Result::kContinue ||
+	    _room->key != 4 || _node != 1)
+		return Common::Error(Common::kReadingFailed, Common::String::format(
+		    "Atlantis travel from the open rock gate to the guide, room %d, node %d, action %u", _room->key, _node, _unsupported));
+	return runAtlantisWaterways();
 }
 
 Common::Error GogRuntime::verifyAtlantisWaterways() {
@@ -4150,8 +4259,14 @@ Common::Error GogRuntime::verifyAtlantisWaterways() {
 	    collectItem(2, false) != Result::kContinue || collectItem(7, false) != Result::kContinue ||
 	    collectItem(8, false) != Result::kContinue || grantIdentity(2) != Result::kContinue ||
 	    verifySelectItem(7) != Result::kContinue || enter(21, 4, 101) != Result::kContinue ||
-	    verifyWalkStep(43, 3, 1, false) != Result::kContinue || verifyWalkStep(64, 1, 2, false) != Result::kContinue ||
-	    verifyWalkStep(43, 4, 2, false) != Result::kContinue ||
+	    verifyWalkStep(43, 3, 1, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Atlantis waterways setup");
+	return runAtlantisWaterways();
+}
+
+Common::Error GogRuntime::runAtlantisWaterways() {
+	if (verifyWalkStep(64, 1, 2, false) != Result::kContinue ||
+	    (!_state.flag(101) && verifyWalkStep(43, 4, 2, false) != Result::kContinue) ||
 	    verifyWalkStep(64, 2, 1, false) != Result::kContinue ||
 	    verifySelectItem(2) != Result::kContinue || verifyWalkStep(64, 1, 2, false) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Atlantis guide preparation for the waterways");
@@ -4176,10 +4291,7 @@ Common::Error GogRuntime::verifyAtlantisWaterways() {
 	const int16 islandChoices[] = {452, 458};
 	if (verifyConversationChoices(3, islandChoices, ARRAYSIZE(islandChoices)) != Result::kContinue ||
 	    _room->key != 7 || _node != 1 ||
-	    verifyWalkStep(64, 1, 2, false) != Result::kContinue ||
-	    verifyWalkStep(69, 2, 4, false) != Result::kContinue ||
-	    verifyWalkStep(64, 4, 5, false) != Result::kContinue ||
-	    verifyWalkStep(69, 7, 9, false) != Result::kContinue || _state.flag(226))
+	    walkAtlantisIslandToPrisoner() != Result::kContinue || _state.flag(226))
 		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis ferry back to the island, room %d, node %d, action %u",
 		                                                                    _room->key, _node, _unsupported));
 	return runAtlantisIslandArtifact();

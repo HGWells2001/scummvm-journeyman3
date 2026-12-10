@@ -54,6 +54,7 @@ public:
 	Common::Error verifyAtlantisIslandArtifact();
 	Common::Error verifyAtlantisArthurClue(bool openRocks);
 	Common::Error verifyAtlantisWaterways();
+	Common::Error verifyAtlantisIslandAndWaterways(bool fromCity);
 	Common::Error verifyAtlantisCanalDisguise(bool continueToShangriLa);
 	Common::Error verifyWalkStops();
 	Common::Error verifyAtlantisFerry();
@@ -244,6 +245,14 @@ private:
 	Common::Error runShangriLaTunnelDisguise(int16 variant, int16 restored);
 	Common::Error runAtlantisIslandArtifact();
 	Common::Error verifyAtlantisRockGate();
+	Common::Error runAtlantisArthurClue(bool openRocks);
+	Common::Error runAtlantisCityFerry();
+	Common::Error runAtlantisIslandAndWaterways();
+	Common::Error runAtlantisWaterways();
+	Result walkAtlantisIslandToPrisoner();
+	Result walkAtlantisPrisonerToFerry();
+	Result walkAtlantisHarborToGuard();
+	Result walkAtlantisGuardToFerry();
 	Common::Error verifyShangriLaWheelApproach(bool visitBalcony);
 	Common::Error verifyShangriLaBalcony();
 	Common::Error verifyShangriLaFirstDoors();

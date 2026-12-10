@@ -314,11 +314,14 @@ if (!$arthurClue.Contains($rockGateReport)) {
 }
 Write-Output $arthurClueReport
 Write-Output $rockGateReport
-$atlantisArtifact = Invoke-ScummVM -TimeoutMs 900000 -Arguments @(
+$atlantisArtifact = Invoke-ScummVM -TimeoutMs 2100000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
-    '--gfx-mode=surfacesdl', '--boot-param=30', '-d1', $target.Groups[1].Value
+    '--gfx-mode=surfacesdl', '--boot-param=39', '-d1', $target.Groups[1].Value
 )
 foreach ($atlantisArtifactReport in @(
+    'Journeyman 3 Atlantis city ferry: returned to the island from 21/1/18',
+    'Journeyman 3 Atlantis preliminaries: visited the prisoner and the guard before asking about the weather',
+    'Journeyman 3 Atlantis rock gate check: Arthur and the dock guard unlocked the prisoner''s passage',
     'Journeyman 3 Atlantis waterways check: the ferry reached the canal controls and identity 2 drained the water',
     'Journeyman 3 Atlantis rope check: attached the rope by dragging across the panorama',
     'Journeyman 3 Atlantis temple check: the original gate opened the artifact route from the island',
