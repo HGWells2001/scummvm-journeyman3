@@ -3440,6 +3440,8 @@ Common::Error GogRuntime::verifyAtlantisReturnTrip() {
 	_state.setFlag(1, 1);
 	_state.setFlag(44, -1);
 	_state.setFlag(1402, 1);
+	_state.setFlag(164, 1);
+	_state.setFlag(171, 1);
 	_state.setFlag(185, 1);
 	if (!loadInterfacePanels() || enter(21, 7, 1) != Result::kContinue ||
 	    collectItem(0, false) != Result::kContinue || collectItem(3, false) != Result::kContinue ||
@@ -3476,7 +3478,7 @@ Common::Error GogRuntime::verifyAtlantisReturnTrip() {
 	    verifyIdentityCapture(5, 167) != Result::kContinue || _state.flag(166))
 		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis city identity 5, node %d, action %u", _node, _unsupported));
 	debug("Journeyman 3 Atlantis return trip: guide and ferry unlocked the city and identity 5");
-	return Common::kNoError;
+	return runAtlantisIdentityJourney();
 }
 
 Common::Error GogRuntime::verifyAtlantisIdentity() {
@@ -3493,6 +3495,10 @@ Common::Error GogRuntime::verifyAtlantisIdentity() {
 	    verifyWalkStep(89, 1002, 8, false) != Result::kContinue || !_state.flag(167) ||
 	    verifyIdentityCapture(5, 167) != Result::kContinue || _state.flag(166))
 		return Common::Error(Common::kReadingFailed, "Atlantis identity 5 capture");
+	return runAtlantisIdentityJourney();
+}
+
+Common::Error GogRuntime::runAtlantisIdentityJourney() {
 	if (verifyWalkStep(64, 21, 7, false) != Result::kContinue ||
 	    verifyWalkStep(69, 15, 3, false) != Result::kContinue ||
 	    verifyWalkStep(69, 3, 4, true) != Result::kContinue ||
@@ -3552,16 +3558,30 @@ Common::Error GogRuntime::verifyAtlantisIdentityExchange() {
 	_timeOrigin = _system.getMillis();
 	_state.setFlag(1, 1);
 	_state.setFlag(31, 21);
+	_state.setFlag(32, 22);
 	_state.setFlag(35, 1);
 	_state.setFlag(44, -1);
 	_state.setFlag(164, 1);
 	_state.setFlag(173, 1);
-	for (TimePosition &position : _timePositions) {
-		if (position.group == 21)
-			position = TimePosition{21, 1, 10, 0, 0, 0};
-	}
-	if (!loadInterfacePanels() || enter(22, 3, 12) != Result::kContinue ||
-	    verifyWalkStep(64, 1006, 112, false) != Result::kContinue ||
+	if (!loadInterfacePanels() || enter(21, 1, 10) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Atlantis identity exchange setup");
+	return runAtlantisIdentityExchange();
+}
+
+Common::Error GogRuntime::runAtlantisIdentityExchange() {
+	if (verifyTimePanelSelection(1) != Result::kContinue || _room->group != 22 || _room->key != 1 || _node != 4 ||
+	    verifyWalkStep(64, 34, 2, false) != Result::kContinue ||
+	    verifyWalkStep(68, 21, 25, false) != Result::kContinue ||
+	    verifyWalkStep(64, 50, 26, false) != Result::kContinue ||
+	    verifyWalkStep(86, 1026, 1, false) != Result::kContinue || _room->key != 3 ||
+	    verifyWalkStep(68, 1, 2, true) != Result::kContinue ||
+	    verifyWalkStep(68, 4, 8, false) != Result::kContinue ||
+	    verifyWalkStep(68, 12, 10, false) != Result::kContinue ||
+	    verifyWalkStep(68, 19, 11, true) != Result::kContinue ||
+	    verifyWalkStep(64, 20, 12, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format("El Dorado approach to identity 26, room %d, node %d, action %u",
+		                                                                    _room->key, _node, _unsupported));
+	if (verifyWalkStep(64, 1006, 112, false) != Result::kContinue ||
 	    verifyIdentityCapture(26, 3) != Result::kContinue ||
 	    verifyWalkStep(64, 1007, 12, false) != Result::kContinue ||
 	    verifyTimePanelSelection(0) != Result::kContinue || _room->group != 21 || _room->key != 1 ||

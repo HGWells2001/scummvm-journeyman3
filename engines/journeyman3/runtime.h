@@ -218,6 +218,8 @@ private:
 	Result verifyAtlantisRevisit();
 	Result verifyAtlantisHarbor();
 	Common::Error runAtlantisFerry();
+	Common::Error runAtlantisIdentityJourney();
+	Common::Error runAtlantisIdentityExchange();
 	bool pointAtSceneRect(const int16 *rect, Common::Point &point);
 	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
 	bool scenePoint(Common::Point screen, Common::Point &position) const;
