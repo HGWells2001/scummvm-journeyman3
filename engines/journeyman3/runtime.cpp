@@ -50,6 +50,7 @@ const int kIdentityCellWidth = 66;
 const int kIdentityCellHeight = 50;
 const int kIdentitySlots = 21;
 const Common::Point kIdentityTargetOffset(12, 19);
+const Common::Point kPanoramaLineOffset(12, 15);
 const Common::Rect kTimePanel(128, 40, 512, 64);
 const int kTimeListLeft = 130;
 const int kTimeListWidth = 379;
@@ -319,6 +320,8 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		const bool inRange = a <= b ? yaw >= a && yaw <= b : yaw >= a || yaw <= b;
 		return inRange ? Result::kContinue : Result::kReturn;
 	}
+	case 41:
+		return action.arity() == 5 ? dragPanoramaLine(Common::Point(a, b), c, action.words[3], action.words[4]) : Result::kInvalid;
 	case 42:
 	case 43:
 		return action.arity() == 1 ? collectItem(a, code == 43) : Result::kInvalid;
@@ -456,12 +459,14 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		present();
 		return Result::kContinue;
 	case 74:
+	case 75:
 	case 76: {
-		if (!_room || action.arity() != (code == 74 ? 1u : 3u))
+		if (!_room || action.arity() != code - 73)
 			return Result::kInvalid;
 		const int16 group = code == 76 && a ? a : _room->group;
-		const int16 room = code == 76 && b ? b : _room->key;
-		const int16 node = code == 76 ? c : a;
+		const int16 roomOperand = code == 76 ? b : code == 75 ? a : 0;
+		const int16 room = roomOperand ? roomOperand : _room->key;
+		const int16 node = code == 76 ? c : code == 75 ? b : a;
 		if (node < 0)
 			return Result::kUnsupported;
 		return enter(group, room, node ? node : _node);
@@ -2362,6 +2367,81 @@ bool GogRuntime::scenePoint(Common::Point screen, Common::Point &position) const
 	return true;
 }
 
+GogRuntime::Result GogRuntime::dragPanoramaLine(Common::Point anchor, int16 target, int16 minPitch, int16 maxPitch) {
+	if (!_panorama.getPixels() || target < 0 || target > 99 || minPitch > maxPitch ||
+	    anchor.x < 0 || anchor.x >= _panorama.w || anchor.y < 0 || anchor.y >= _panorama.h)
+		return Result::kInvalid;
+	const Node &node = *findNode(*_room, _node);
+	PanoramaLine line{anchor, anchor, false};
+	_panoramaLine = &line;
+	_panning = false;
+	bool canceled = false;
+	uint32 nextFrame = _system.getMillis();
+	while (_mouseDown && !canceled && !Engine::shouldQuit()) {
+		Common::Event event;
+		while (_system.getEventManager()->pollEvent(event)) {
+			trackInput(event);
+			canceled = event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE;
+			if (!_mouseDown || canceled)
+				break;
+		}
+		const uint32 now = _system.getMillis();
+		if (_mouseDown && !canceled && now >= nextFrame) {
+			nextFrame = now + 1000 / 30;
+			const int xOverflow = _mouse.x - CLIP<int>(_mouse.x, 32, kViewport.right - 32);
+			const int yOverflow = _mouse.y - CLIP<int>(_mouse.y, kViewport.top, kViewport.bottom);
+			_yaw = fmod(_yaw + CLIP<double>(xOverflow * 0.05, -3, 3) + 360, 360);
+			_pitch = CLIP<double>(_pitch + CLIP<double>(yOverflow * 0.05, -3, 3), minPitch, maxPitch);
+			const Common::Point mouse = _mouse;
+			_mouse -= kPanoramaLineOffset;
+			line.onTarget = hitTest(node, target, false) != nullptr;
+			scenePoint(Common::Point(CLIP<int>(_mouse.x, 0, kViewport.right - 1),
+			                       CLIP<int>(_mouse.y, kViewportTop, kViewportBottom - 1)), line.tip);
+			_mouse = mouse;
+			present();
+			if (_verifyPanoramaLineTarget.x >= 0)
+				queuePanoramaLineTestMove();
+		}
+		updateAmbience();
+		_system.delayMillis(5);
+	}
+	_panoramaLine = nullptr;
+	if (Engine::shouldQuit())
+		return Result::kHalt;
+	const Common::Point mouse = _mouse;
+	_mouse -= kPanoramaLineOffset;
+	const Interaction *drop = canceled ? nullptr : hitTest(node, target, false);
+	Common::Point tip;
+	if (scenePoint(_mouse, tip))
+		debug("Journeyman 3 panorama drag: released at %d,%d, target %d, matched %d", tip.x, tip.y, target, drop != nullptr);
+	_mouse = mouse;
+	present();
+	return drop ? dispatchInteraction(*drop) : Result::kContinue;
+}
+
+void GogRuntime::queuePanoramaLineTestMove() {
+	const PanoramaProjection projection = panoramaProjection();
+	ProjectionPoint aim;
+	Common::Event event;
+	if (projection.screenPoint(_verifyPanoramaLineTarget.x, _verifyPanoramaLineTarget.y, aim) &&
+	    aim.x >= 0 && aim.x < kViewport.width() - kPanoramaLineOffset.x - 1 &&
+	    aim.y >= 0 && aim.y < kViewport.height() - kPanoramaLineOffset.y - 1) {
+		event.mouse = Common::Point(int(aim.x + 0.5) + kPanoramaLineOffset.x, int(aim.y + 0.5) + kViewportTop + kPanoramaLineOffset.y);
+		event.type = Common::EVENT_LBUTTONUP;
+		_system.getEventManager()->pushEvent(event);
+		return;
+	}
+	double pitch, yaw;
+	projection.aimAt(_verifyPanoramaLineTarget.x, _verifyPanoramaLineTarget.y, pitch, yaw);
+	const double yawDelta = fmod(yaw - _yaw + 720.0, 360.0);
+	const int x = yawDelta > 180 ? 0 : kScreenWidth - 1;
+	const int y = pitch < _pitch ? 0 : kScreenHeight - 1;
+	event.type = Common::EVENT_MOUSEMOVE;
+	event.mouse = Common::Point(MIN(yawDelta, 360.0 - yawDelta) < 20 ? kScreenWidth / 2 : x,
+	                           ABS(pitch - _pitch) < 10 ? kViewportTop + kViewportHeight / 2 : y);
+	_system.getEventManager()->pushEvent(event);
+}
+
 const Interaction *GogRuntime::hitTest(const Node &node, int16 disguise, bool portraitDrag) {
 	Common::Point position;
 	const Common::Point screen = disguise >= 0 && portraitDrag ? _mouse - kIdentityTargetOffset : _mouse;
@@ -2826,6 +2906,15 @@ void GogRuntime::presentPanorama(double fov, int white, int black) {
 		if (cut < width)
 			source.blitFrom(overlay.image, Common::Rect(offset + cut, 0, offset + width, overlay.image.h),
 			                Common::Point(0, overlay.position.y));
+	}
+	if (_panoramaLine) {
+		const Common::Point anchor = _panoramaLine->anchor;
+		Common::Point tip = _panoramaLine->tip;
+		if (ABS(tip.x - anchor.x) > source.w / 2)
+			tip.x += tip.x > anchor.x ? -source.w : source.w;
+		const uint32 color = _panoramaLine->onTarget ? source.format.RGBToColor(148, 90, 46) : source.format.RGBToColor(74, 45, 23);
+		for (int copy : {-1, 0, 1})
+			source.drawThickLine(anchor.x + copy * source.w, anchor.y, tip.x + copy * source.w, tip.y, 8, 8, color);
 	}
 
 	const PanoramaProjection projection = panoramaProjection(fov);
@@ -3653,8 +3742,72 @@ Common::Error GogRuntime::verifyAtlantisArtifactReturn() {
 	_unpacedNarrative = true;
 	_state.setFlag(1, 1);
 	_state.setFlag(44, -1);
-	if (!loadInterfacePanels() || enter(21, 5, 1) != Result::kContinue || grantIdentity(2) != Result::kContinue ||
-	    verifyWalkStep(64, 11, 108, false) != Result::kContinue || _room->key != 6 ||
+	if (!loadInterfacePanels() || enter(21, 5, 1) != Result::kContinue || grantIdentity(2) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Atlantis artifact setup");
+	return runAtlantisArtifactReturn();
+}
+
+Common::Error GogRuntime::verifyAtlantisIslandArtifact() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_unpacedNarrative = true;
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	_state.setFlag(221, 1);
+	if (!loadInterfacePanels() || enter(21, 7, 9) != Result::kContinue || collectItem(8, false) != Result::kContinue ||
+	    grantIdentity(2) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Atlantis island artifact setup");
+	const Node &scene = *findNode(*_room, _node);
+	const auto rope = Common::find_if(scene.interactions.begin(), scene.interactions.end(), [](const Interaction &input) {
+		return input.actions.size() > 1 && input.actions[1].code() == 41;
+	});
+	const auto fixture = Common::find_if(scene.interactions.begin(), scene.interactions.end(), [](const Interaction &input) {
+		return input.spatialWords.size() == 5 && input.spatialWords.back() == -298;
+	});
+	Common::Event press;
+	press.type = Common::EVENT_LBUTTONDOWN;
+	if (rope == scene.interactions.end() || fixture == scene.interactions.end() || hover(scene) != Result::kContinue ||
+	    !pointAtSceneRect(rope->spatialWords.data(), press.mouse))
+		return Common::Error(Common::kReadingFailed, "Atlantis rope hotspot");
+	Common::Event release = press;
+	release.type = Common::EVENT_LBUTTONUP;
+	_system.getEventManager()->pushEvent(release);
+	if (handleInput(scene, press) != Result::kContinue || _state.flag(219) || hover(scene) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Atlantis rope release away from its fixture");
+	const auto &bounds = fixture->spatialWords;
+	_verifyPanoramaLineTarget = Common::Point((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2);
+	const Result attached = handleInput(scene, press);
+	_verifyPanoramaLineTarget = Common::Point(-1, -1);
+	if (attached != Result::kContinue || _state.flag(219) != 2 || _panoramaLine)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis rope attachment, flag 219 is %d, action %u",
+		                                                                    _state.flag(219), _unsupported));
+	debug("Journeyman 3 Atlantis rope check: attached the rope by dragging across the panorama");
+	if (verifyWalkStep(64, 11, 10, false) != Result::kContinue ||
+	    verifyWalkStep(64, 1006, 110, false) != Result::kContinue || !_state.flag(215) ||
+	    verifyWalkStep(68, 20, 109, true) != Result::kContinue ||
+	    verifyWalkStep(64, 1007, 8, false) != Result::kContinue || _room->key != 5 ||
+	    verifyWalkStep(64, 1012, 7, false) != Result::kContinue ||
+	    verifyWalkStep(64, 13, 4, false) != Result::kContinue ||
+	    verifyWalkStep(68, 23, 6, false) != Result::kContinue ||
+	    verifyWalkStep(43, 5, 6, false) != Result::kContinue || verifySelectItem(8) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis island to temple, room %d, node %d, action %u",
+		                                                                    _room->key, _node, _unsupported));
+	const int16 choices[] = {496, 497, 498};
+	if (verifyConversationChoices(5, choices, ARRAYSIZE(choices)) != Result::kContinue || _state.flag(221) || !_state.flag(73) ||
+	    verifyWalkStep(64, 1001, 206, false) != Result::kContinue ||
+	    verifyDisguiseDrop(21) != Result::kContinue || !_state.flag(224) ||
+	    verifyWalkStep(18, 223, 406, false) != Result::kContinue || !_state.flag(223) ||
+	    verifyWalkStep(19, 224, 106, false) != Result::kContinue ||
+	    verifyWalkStep(68, 6, 2, false) != Result::kContinue ||
+	    verifyWalkStep(64, 10, 1, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis temple passage, room %d, node %d, action %u",
+		                                                                    _room->key, _node, _unsupported));
+	debug("Journeyman 3 Atlantis temple check: the original gate opened the artifact route from the island");
+	return runAtlantisArtifactReturn();
+}
+
+Common::Error GogRuntime::runAtlantisArtifactReturn() {
+	if (verifyWalkStep(64, 11, 108, false) != Result::kContinue || _room->key != 6 ||
 	    verifyWalkStep(64, 22, 105, false) != Result::kContinue || verifyWalkStep(64, 23, 106, false) != Result::kContinue ||
 	    verifyDisguiseDrop(2) != Result::kContinue || _node != 206 || !_state.flag(226))
 		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis artifact entry, node %d, action %u", _node, _unsupported));
@@ -3974,6 +4127,10 @@ Common::Error GogRuntime::verifyWalkAcrossRooms() {
 	    verifyWalkStep(61, 4, 32, false) != Result::kContinue || _room->key != 4)
 		return Common::Error(Common::kReadingFailed, "El Dorado second walk into room 4");
 	debug("Journeyman 3 room walk check: original El Dorado routes to 22/4/25 and 22/4/32");
+	if (enter(23, 1, 1) != Result::kContinue || _room->key != 1 || _node != 2 ||
+	    enter(23, 3, 1) != Result::kContinue || _room->key != 3 || _node != 4)
+		return Common::Error(Common::kReadingFailed, "Shangri-La room entry aliases");
+	debug("Journeyman 3 room entry check: original Shangri-La aliases reached 23/1/2 and 23/3/4");
 	if (enter(23, 3, 7) != Result::kContinue ||
 	    verifyWalkStep(61, 8, 33, false) != Result::kContinue || _room->key != 8)
 		return Common::Error(Common::kReadingFailed, "Shangri-La walk into room 8");

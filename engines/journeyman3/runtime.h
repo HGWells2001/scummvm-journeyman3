@@ -47,6 +47,7 @@ public:
 	Common::Error verifyShangriLaWheels(bool approach);
 	Common::Error verifyShangriLaTunnelGate(bool fromArrival);
 	Common::Error verifyAtlantisArtifactReturn();
+	Common::Error verifyAtlantisIslandArtifact();
 	Common::Error verifyWalkStops();
 	Common::Error verifyAtlantisFerry();
 	Common::Error verifyAtlantisReturnTrip();
@@ -224,6 +225,7 @@ private:
 	Common::Error runAtlantisReturnTrip();
 	Common::Error runAtlantisIdentityJourney();
 	Common::Error runAtlantisIdentityExchange();
+	Common::Error runAtlantisArtifactReturn();
 	Common::Error verifyShangriLaWheelApproach();
 	Common::Error verifyShangriLaTunnelEntry();
 	Common::Error verifyShangriLaTunnelSolution();
@@ -233,6 +235,8 @@ private:
 	bool pointAtSceneRect(const int16 *rect, Common::Point &point);
 	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
 	bool scenePoint(Common::Point screen, Common::Point &position) const;
+	Result dragPanoramaLine(Common::Point anchor, int16 target, int16 minPitch, int16 maxPitch);
+	void queuePanoramaLineTestMove();
 	const Interaction *hitTest(const Node &node, int16 disguise = -1, bool portraitDrag = true);
 	Common::Error runMenu();
 	void trackInput(const Common::Event &event);
@@ -320,6 +324,13 @@ private:
 	int _stingerYaw = 0;
 	int _stingerPan = 0;
 	Common::Point _mouse;
+	struct PanoramaLine {
+		Common::Point anchor;
+		Common::Point tip;
+		bool onTarget;
+	};
+	const PanoramaLine *_panoramaLine = nullptr;
+	Common::Point _verifyPanoramaLineTarget{-1, -1};
 	Audio::SoundHandle _effectSound;
 	Audio::SoundHandle _speechSound;
 	int16 _speechKey = 0;

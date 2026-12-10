@@ -120,6 +120,7 @@ $roomWalk = Invoke-ScummVM -TimeoutMs 120000 -Arguments @(
 )
 foreach ($roomWalkReport in @(
     'Journeyman 3 room walk check: original El Dorado routes to 22/4/25 and 22/4/32',
+    'Journeyman 3 room entry check: original Shangri-La aliases reached 23/1/2 and 23/3/4',
     'Journeyman 3 room walk check: original Shangri-La route to 23/8/33',
     'Journeyman 3 room ambience check: restored cues 1047 and 1046 at 22/1/1'
 )) {
@@ -251,11 +252,13 @@ foreach ($shangriArtifactReport in @(
     }
     Write-Output $shangriArtifactReport
 }
-$atlantisArtifact = Invoke-ScummVM -TimeoutMs 180000 -Arguments @(
+$atlantisArtifact = Invoke-ScummVM -TimeoutMs 600000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
-    '--gfx-mode=surfacesdl', '--boot-param=20', '-d1', $target.Groups[1].Value
+    '--gfx-mode=surfacesdl', '--boot-param=28', '-d1', $target.Groups[1].Value
 )
 foreach ($atlantisArtifactReport in @(
+    'Journeyman 3 Atlantis rope check: attached the rope by dragging across the panorama',
+    'Journeyman 3 Atlantis temple check: the original gate opened the artifact route from the island',
     'Journeyman 3 movie ambience: restored full volume at frame 676 over 20 ticks',
     'Journeyman 3 action 94: AUanim.mov, segment 1007, range 613-898, 286/286 frames, skipped=0',
     'Journeyman 3 Atlantis artifact check: delivered the artifact and stored return scene 21/6/106'
