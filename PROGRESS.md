@@ -12,6 +12,7 @@
 - La modalità 31 parte al molo di Atlantide con le due visite preliminari già registrate. Da lì il giocatore ottiene l’identità 4, attiva Arthur, parla alla guardia, prende il traghetto e apre il passaggio tra le rocce. Il percorso ha superato la prova in Debug e Release.
 - La modalità 33 verifica in Debug e Release le ultime quattro porte di Shangri-La. Usa le identità preparate 36, 39, 38 e 40, prosegue fino all’identità 41 e consegna l’artefatto.
 - Le modalità 36 e 38 sono passate in Debug e Release. La prima verifica il dialogo che assegna l’identità 35 e il suo scambio con la 36. La seconda acquisisce la 19 ad Atlantide, viaggia a Shangri-La e la scambia con la 40. Lo scambio raggiunge la fine di SPanim.mov anche quando l’intervallo richiesto supera la durata del filmato GOG.
+- La modalità 37 parte da 23/8/33 con l’identità 17 disponibile. Verifica lo scambio che apre il percorso, la cattura della 37 e il suo scambio con la 38. La prova è passata in Debug e Release.
 - Verificata in sola lettura l'installazione GOG inglese 1207659009. Contiene 942 file per 4.157.994.167 byte.
 - Letti e convalidati 25 indici ARC, con 873 membri JPEG e 377 membri BMP. Un controllo separato ha decodificato tutte le immagini in memoria con Pillow 11.3.0.
 - Rilevate 801 risorse AIFF e 95 file MOV. FFprobe ha aperto 94 MOV e 801 AIFF. `data/TD/TDwalk.mov` ha il solo atomo visibile `mdat` e FFprobe segnala l'assenza di `moov`.

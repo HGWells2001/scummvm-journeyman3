@@ -3714,6 +3714,38 @@ Common::Error GogRuntime::verifyShangriLaIdentity36() {
 	return Common::kNoError;
 }
 
+Common::Error GogRuntime::verifyShangriLaIdentity38() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	_state.setFlag(290, 1);
+	if (!loadInterfacePanels() || enter(23, 8, 33) != Result::kContinue ||
+	    grantIdentity(17) != Result::kContinue || verifyDisguiseDrop(17) != Result::kContinue ||
+	    !_state.flag(292) || _state.flag(69) || !_state.flag(63) ||
+	    verifyWalkStep(65, 1013, 8, false) != Result::kContinue || _room->key != 3 ||
+	    verifyWalkStep(71, 15, 7, true) != Result::kContinue ||
+	    verifyWalkStep(71, 15, 6, true) != Result::kContinue ||
+	    verifyWalkStep(71, 15, 5, true) != Result::kContinue ||
+	    verifyWalkStep(71, 15, 16, true) != Result::kContinue ||
+	    verifyWalkStep(71, 15, 15, true) != Result::kContinue ||
+	    verifyWalkStep(66, 290, 17, false) != Result::kContinue ||
+	    verifyIdentityCapture(37, 288) != Result::kContinue || !_state.flag(291))
+		return Common::Error(Common::kReadingFailed, Common::String::format(
+		    "Shangri-La tunnel exchange and identity 37, room %d, node %d, action %u", _room->key, _node, _unsupported));
+	if (verifyWalkStep(64, 1003, 15, false) != Result::kContinue ||
+	    verifyWalkStep(71, 15, 14, true) != Result::kContinue ||
+	    verifyWalkStep(71, 15, 13, true) != Result::kContinue ||
+	    verifyWalkStep(71, 15, 12, true) != Result::kContinue ||
+	    verifyWalkStep(71, 15, 11, true) != Result::kContinue ||
+	    verifyDisguiseDrop(37) != Result::kContinue || _state.flag(89) ||
+	    verifyIdentityCapture(38, 273) != Result::kContinue || !_state.flag(90))
+		return Common::Error(Common::kReadingFailed, Common::String::format(
+		    "Shangri-La exchange of identities 37 and 38, node %d, action %u", _node, _unsupported));
+	debug("Journeyman 3 Shangri-La identity check: the tunnel exchange unlocked identity 37 and its exchange for 38");
+	return Common::kNoError;
+}
+
 Common::Error GogRuntime::verifyShangriLaIdentity40() {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();

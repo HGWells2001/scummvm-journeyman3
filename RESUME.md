@@ -1,6 +1,6 @@
 # Ripresa
 
-Le modalità 36 e 38 verificano in Debug e Release le acquisizioni di 36 e 40. La prima parte con gli indizi del dialogo già registrati. La seconda parte da Atlantide con la liberazione della guardia registrata e la destinazione di Shangri-La disponibile. Resta da collegare gli indizi, acquisire la 38 e riunire i tratti.
+Le modalità 36–38 verificano in Debug e Release le acquisizioni di 36, 38 e 40. I punti di partenza preparano rispettivamente gli indizi del dialogo, l’identità 17 all’accesso dei tunnel e la liberazione della guardia ad Atlantide con Shangri-La già disponibile. Resta da ripercorrere questi prerequisiti in una sola partita e collegare le acquisizioni alle porte.
 
 1. Aprire `D:\scummvm-journeyman3`. Verificare `git status --short --branch`, `git log -1 --oneline` e `git ls-remote origin refs/heads/main`.
 2. Rieseguire i tre comandi in `TESTING.md`. Attesi 873 JPEG, 377 BMP, due firme di riferimento corrispondenti, 25 flussi di nodo e 4.832 intestazioni di azione.

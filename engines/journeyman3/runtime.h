@@ -46,6 +46,9 @@ public:
 	Common::Error verifyShangriLaArtifactReturn(bool fromDoors);
 	Common::Error verifyShangriLaWheels(bool approach, bool visitBalcony);
 	Common::Error verifyShangriLaTunnelGate(bool fromArrival);
+	Common::Error verifyShangriLaIdentity36();
+	Common::Error verifyShangriLaIdentity38();
+	Common::Error verifyShangriLaIdentity40();
 	Common::Error verifyAtlantisArtifactReturn();
 	Common::Error verifyAtlantisIslandArtifact();
 	Common::Error verifyAtlantisArthurClue(bool openRocks);
@@ -236,8 +239,6 @@ private:
 	Common::Error verifyShangriLaWheelApproach(bool visitBalcony);
 	Common::Error verifyShangriLaBalcony();
 	Common::Error verifyShangriLaFirstDoors();
-	Common::Error verifyShangriLaIdentity36();
-	Common::Error verifyShangriLaIdentity40();
 	Common::Error verifyShangriLaRemainingDoors();
 	Common::Error runShangriLaArtifactReturn();
 	Common::Error verifyShangriLaTunnelEntry();

@@ -260,6 +260,9 @@ $shangriIdentityCases = @(
     @{ Mode = 36; Reports = @(
         'Journeyman 3 Shangri-La identity check: received identity 35 in conversation and exchanged it for 36'
     )}
+    @{ Mode = 37; Reports = @(
+        'Journeyman 3 Shangri-La identity check: the tunnel exchange unlocked identity 37 and its exchange for 38'
+    )}
     @{ Mode = 38; Reports = @(
         'Journeyman 3 movie segment: SPanim.mov ends before scripted frame 240; final visual frame 222',
         'Journeyman 3 Shangri-La identity check: captured identity 19 in Atlantis and exchanged it for 40'

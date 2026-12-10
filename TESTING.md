@@ -2,6 +2,8 @@
 
 Le modalità 36 e 38 verificano in Debug e Release le acquisizioni di 36 e 40. La modalità 36 raccoglie l’oggetto 18, usa il dialogo del palazzo con gli indizi già ottenuti e scambia la 35 con la 36. La modalità 38 acquisisce la 19 a 21/2/11 con la liberazione della guardia già registrata, viaggia con il pannello a 23/2/5 e la scambia con la 40. Il filmato finisce al fotogramma 222 e lo script prosegue fino all’acquisizione.
 
+La modalità 37 parte da 23/8/33 con l’identità 17 disponibile. La usa nel tunnel, percorre gli hotspot fino alla cattura della 37 a 23/3/17 e torna a 23/3/11 per scambiarla con la 38. Debug e Release hanno completato il percorso.
+
 Da PowerShell, nella directory del repository, con Python 3.11 o successivo:
 
 ```powershell
