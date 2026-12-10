@@ -8,6 +8,7 @@
 - Arthur legge le regole contestuali dall’eseguibile GOG. In Debug e Release, dopo il dialogo al molo di Atlantide, la modalità 29 riproduce la voce 1234 una sola volta e attiva il flag 196 richiesto dal dialogo che apre il passaggio tra le rocce.
 - Verificato il passaggio in traghetto ai canali di Atlantide in Debug e Release. La conversazione con la guida abilita il viaggio da 21/4/1 a 21/6/2 e il motore usa la destinazione registrata nell’ultimo spezzone.
 - La modalità 30 parte dalla guida con il passaggio tra le rocce già aperto. In Debug e Release prende il traghetto per i canali, usa l’identità 2 sul dispositivo, torna all’isola e consegna l’artefatto senza reinizializzare la partita.
+- Corretto l’indice delle rotazioni del rompicapo finale. In Debug e Release, la modalità 16 allinea tutte e tre le forme con i comandi originali, colloca l’ultima e raggiunge i titoli di coda partendo dalla terza consegna preparata.
 - Verificata in sola lettura l'installazione GOG inglese 1207659009. Contiene 942 file per 4.157.994.167 byte.
 - Letti e convalidati 25 indici ARC, con 873 membri JPEG e 377 membri BMP. Un controllo separato ha decodificato tutte le immagini in memoria con Pillow 11.3.0.
 - Rilevate 801 risorse AIFF e 95 file MOV. FFprobe ha aperto 94 MOV e 801 AIFF. `data/TD/TDwalk.mov` ha il solo atomo visibile `mdat` e FFprobe segnala l'assenza di `moov`.

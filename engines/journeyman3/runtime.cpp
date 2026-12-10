@@ -733,6 +733,12 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		_artifactXor = a != 0;
 		return Result::kContinue;
 	case 164:
+		if (action.arity())
+			return Result::kInvalid;
+		_artifactMasks.clear();
+		_artifactTexture.free();
+		_artifactCondition = 0;
+		return Result::kContinue;
 	case 165:
 	case 166:
 	case 167:
@@ -743,7 +749,7 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		const int shape = state.flag(flag);
 		if (shape < 0 || shape > kArtifactShapeCount)
 			return Result::kInvalid;
-		state.setFlag(flag, _artifacts.rotations[shape][code - 164]);
+		state.setFlag(flag, _artifacts.rotations[shape][code - 165]);
 		if (state.flag(137) < 50)
 			state.setFlag(137, state.flag(137) + 1);
 		return Result::kContinue;
@@ -3414,20 +3420,13 @@ Common::Error GogRuntime::verifyClosingCinematics() {
 	debug("Journeyman 3 closing overlays: six reversible and three indexed strips");
 	const Node *approach = findNode(*_room, 9);
 	_state.setFlag(119, 3);
+	_state.setFlag(120, 4);
+	_state.setFlag(121, 7);
+	_state.setFlag(122, 10);
 	if (!approach || !loadInterfacePanels() || enter(2, 1, 110) != Result::kContinue ||
 	    _room->group != 3 || _room->key != 1 || _node != 9 ||
 	    hover(*approach) != Result::kContinue || _node != 10 || _inputLocks)
 		return Common::Error(Common::kReadingFailed, "Artifact puzzle entry");
-	const auto rotation = Common::find_if(puzzle->interactions.begin(), puzzle->interactions.end(), [](const Interaction &input) {
-		return input.spatialWords.size() == 5 && !input.actions.empty() && input.actions.front().code() == 165;
-	});
-	Common::Event click;
-	click.type = Common::EVENT_LBUTTONDOWN;
-	_state.setFlag(123, 1);
-	if (rotation == puzzle->interactions.end() || !pointAtSceneRect(rotation->spatialWords.data(), click.mouse) ||
-	    handleInput(*puzzle, click) != Result::kContinue || _state.flag(123) != _artifacts.rotations[1][1] ||
-	    _state.flag(120) || _state.flag(137) != 1)
-		return Common::Error(Common::kReadingFailed, "Artifact puzzle rotation through hotspot");
 	const Node *comparison = findNode(*_room, 1010);
 	if (!comparison || comparison->rules.empty())
 		return Common::Error(Common::kReadingFailed, "Artifact puzzle comparison script");
@@ -3437,6 +3436,8 @@ Common::Error GogRuntime::verifyClosingCinematics() {
 	});
 	if (compare == actions.end())
 		return Common::Error(Common::kReadingFailed, "Artifact puzzle comparison action");
+	const int initialShapes[] = {_state.flag(120), _state.flag(121), _state.flag(122)};
+	const int initialComparison = _state.flag(compare->words[0]);
 	uint matches = 0;
 	int solution[3] = {0, 0, 0};
 	for (int a = 1; a <= kArtifactShapeCount; ++a) {
@@ -3458,22 +3459,61 @@ Common::Error GogRuntime::verifyClosingCinematics() {
 	}
 	if (matches != 6)
 		return Common::Error(Common::kReadingFailed, "Artifact puzzle match count");
+	for (uint slot = 0; slot < ARRAYSIZE(initialShapes); ++slot)
+		_state.setFlag(120 + slot, initialShapes[slot]);
+	_state.setFlag(compare->words[0], initialComparison);
+
+	// Park the third shape while rotating the others so that the final click triggers the solution.
+	if (verifyWalkStep(22, 122, 10, false, 1) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Artifact puzzle placement setup");
+	for (uint slot = 0; slot < ARRAYSIZE(solution); ++slot)
+		if (verifyArtifactRotations(120 + slot, slot == 2 ? 125 : 120 + slot, solution[slot]) != Result::kContinue)
+			return Common::Error(Common::kReadingFailed, "Artifact puzzle rotation through hotspots");
 	debug("Journeyman 3 closing masks: hotspot rotation and 6 matching combinations out of 1728");
-	_state.setFlag(120, solution[0]);
-	_state.setFlag(121, solution[1]);
-	_state.setFlag(122, 0);
-	_state.setFlag(125, solution[2]);
-	const auto place = Common::find_if(puzzle->interactions.begin(), puzzle->interactions.end(), [](const Interaction &input) {
-		return input.selector == -122 && input.spatialWords.size() == 5;
-	});
-	if (place == puzzle->interactions.end() || !pointAtSceneRect(place->spatialWords.data(), click.mouse) ||
-	    handleInput(*puzzle, click) != Result::kContinue || _room->group != 2 || _room->key != 1 ||
+	debug("Journeyman 3 closing rotations: aligned all three shapes through their original hotspots");
+	if (verifyWalkStep(22, 125, 310, false) != Result::kContinue || _room->group != 2 || _room->key != 1 ||
 	    _node != 310 || _backgroundKey != 310 || _state.flag(24) || !_pictureEnabled || _inputLocks ||
 	    _transitionThumbnail.w != 163 || _transitionThumbnail.h != 73)
 		return Common::Error(Common::kReadingFailed, Common::String::format("Closing sequence, node %d, opcode %u", _node, _unsupported));
 	debug("Journeyman 3 closing solution: placement hotspot triggered the final scene and credits");
 	debug("Journeyman 3 closing check: returned to original scene 2/1/310 after the credits");
 	return Common::kNoError;
+}
+
+GogRuntime::Result GogRuntime::verifyArtifactRotations(int16 target, int16 orientation, int goal) {
+	const uint actions[] = {165, 167, 168};
+	const int start = _state.flag(orientation);
+	if (start <= 0 || start > kArtifactShapeCount || goal <= 0 || goal > kArtifactShapeCount)
+		return Result::kInvalid;
+	uint previousAction[kArtifactShapeCount + 1] = {};
+	int previousShape[kArtifactShapeCount + 1] = {};
+	Common::Array<int> visited;
+	visited.push_back(start);
+	previousShape[start] = start;
+	for (uint index = 0; index < visited.size() && !previousShape[goal]; ++index) {
+		const int shape = visited[index];
+		for (uint action : actions) {
+			const int next = _artifacts.rotations[shape][action - 165];
+			if (next > 0 && next <= kArtifactShapeCount && !previousShape[next]) {
+				previousShape[next] = shape;
+				previousAction[next] = action;
+				visited.push_back(next);
+			}
+		}
+	}
+	if (!previousShape[goal])
+		return Result::kInvalid;
+	Common::Array<int> steps;
+	for (int shape = goal; shape != start; shape = previousShape[shape])
+		steps.push_back(shape);
+	while (!steps.empty()) {
+		const int expected = steps.back();
+		steps.pop_back();
+		if (verifyWalkStep(previousAction[expected], target, 10, false) != Result::kContinue ||
+		    _state.flag(orientation) != expected)
+			return Result::kInvalid;
+	}
+	return Result::kContinue;
 }
 
 Common::Error GogRuntime::verifyElDoradoArtifactReturn() {

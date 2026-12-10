@@ -194,6 +194,7 @@ private:
 	Result dispatchRules(const Node &node);
 	Result dispatchInteraction(const Interaction &interaction);
 	Result hover(const Node &node);
+	Result verifyArtifactRotations(int16 target, int16 orientation, int goal);
 	Result runArthurRules(int16 key);
 	Result updateArthur();
 	Result tickPanorama(const Node &node, uint32 second);
