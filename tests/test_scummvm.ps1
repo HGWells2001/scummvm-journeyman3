@@ -227,14 +227,16 @@ if ($wheelTracks -ne '7,2,1,4,5,3' -or !$shangriWheels.Contains($tunnelReport) -
 }
 Write-Output $tunnelReport
 Write-Output $wheelReport
-$shangriGate = Invoke-ScummVM -TimeoutMs 220000 -Arguments @(
+$shangriGate = Invoke-ScummVM -TimeoutMs 880000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
-    '--gfx-mode=surfacesdl', '--boot-param=24', '-d1', $target.Groups[1].Value
+    '--gfx-mode=surfacesdl', '--boot-param=26', '-d1', $target.Groups[1].Value
 )
+$tunnelSolutionReport = 'Journeyman 3 Shangri-La tunnel solution: opened the gate from the initial orientations'
 $gateReport = 'Journeyman 3 Shangri-La gate check: tunnel rotation unlocked identity 39'
-if (!$shangriGate.Contains($gateReport)) {
+if (!$shangriGate.Contains($tunnelSolutionReport) -or !$shangriGate.Contains($gateReport)) {
     throw "ScummVM did not pass the Shangri-La tunnel gate checkpoint. Log directory: $scratch`n$shangriGate"
 }
+Write-Output $tunnelSolutionReport
 Write-Output $gateReport
 $shangriArtifact = Invoke-ScummVM -TimeoutMs 360000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",

@@ -3498,7 +3498,7 @@ Common::Error GogRuntime::verifyShangriLaWheels(bool approach) {
 	return Common::kNoError;
 }
 
-Common::Error GogRuntime::verifyShangriLaWheelApproach() {
+Common::Error GogRuntime::verifyShangriLaTunnelEntry() {
 	if (verifyWalkStep(68, 3, 3, true) != Result::kContinue ||
 	    verifyWalkStep(68, 12, 10, false) != Result::kContinue ||
 	    verifyWalkStep(68, 21, 11, true) != Result::kContinue ||
@@ -3525,8 +3525,17 @@ Common::Error GogRuntime::verifyShangriLaWheelApproach() {
 	    verifyWalkStep(62, 6101, 6101, false) != Result::kContinue ||
 	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 101 ||
 	    verifyWalkStep(62, 102, 1815, false) != Result::kContinue ||
-	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 815 ||
-	    verifyWalkStep(62, 8716, 8716, false) != Result::kContinue ||
+	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 815)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Shangri-La tunnel junction, node %d, action %u",
+		                                                                    _node, _unsupported));
+	return Common::kNoError;
+}
+
+Common::Error GogRuntime::verifyShangriLaWheelApproach() {
+	const Common::Error entry = verifyShangriLaTunnelEntry();
+	if (entry.getCode() != Common::kNoError)
+		return entry;
+	if (verifyWalkStep(62, 8716, 8716, false) != Result::kContinue ||
 	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 715 ||
 	    verifyWalkStep(62, 7315, 7315, false) != Result::kContinue ||
 	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 315 ||
@@ -3553,15 +3562,29 @@ Common::Error GogRuntime::verifyShangriLaWheelApproach() {
 	return Common::kNoError;
 }
 
-Common::Error GogRuntime::verifyShangriLaTunnelGate() {
+Common::Error GogRuntime::verifyShangriLaTunnelGate(bool fromArrival) {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
 	_state.setFlag(1, 1);
 	_state.setFlag(44, -1);
-	_state.setFlag(312, 1);
-	_state.setFlag(315, 1);
-	if (!loadInterfacePanels() || enter(23, 8, 815) != Result::kContinue)
+	if (fromArrival) {
+		for (const int16 flag : {308, 309, 310, 313, 314, 315})
+			_state.setFlag(flag, 1);
+	} else {
+		_state.setFlag(312, 1);
+		_state.setFlag(315, 1);
+	}
+	if (!loadInterfacePanels() || enter(23, fromArrival ? 5 : 8, fromArrival ? 2 : 815) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Shangri-La tunnel gate setup");
+	if (fromArrival) {
+		const Common::Error entry = verifyShangriLaTunnelEntry();
+		if (entry.getCode() != Common::kNoError)
+			return entry;
+		const Common::Error solved = verifyShangriLaTunnelSolution();
+		if (solved.getCode() != Common::kNoError)
+			return solved;
+		return verifyShangriLaGateReward();
+	}
 	const uint entered = _entered;
 	if (verifyWalkStep(90, 45, 815, false) != Result::kContinue || _entered != entered + 1 ||
 	    _state.flag(315) || _state.flag(301) != 2 || !_state.flag(302) || !_state.flag(272))
@@ -3576,8 +3599,45 @@ Common::Error GogRuntime::verifyShangriLaTunnelGate() {
 	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 315 ||
 	    verifyWalkStep(62, 3419, 3419, false) != Result::kContinue ||
 	    hover(*findNode(*_room, _node)) != Result::kContinue || _node != 415 ||
-	    verifyWalkStep(62, 441, 441, false) != Result::kContinue ||
-	    hover(*findNode(*_room, _node)) != Result::kContinue || _room->key != 7 || _node != 2 ||
+	    verifyWalkStep(62, 441, 441, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, Common::String::format("Shangri-La tunnel gate approach, node %d, action %u",
+		                                                                    _node, _unsupported));
+	return verifyShangriLaGateReward();
+}
+
+Common::Error GogRuntime::verifyShangriLaTunnelSolution() {
+	struct Step {
+		uint opcode;
+		int16 operand;
+		int16 node;
+	};
+	// An opcode of zero advances the scene's automatic walking script.
+	const Step route[] = {
+		{62, 8105, 8105}, {0, 0, 105}, {62, 104, 1615}, {0, 0, 615},
+		{90, 45, 615}, {62, 6101, 6101}, {0, 0, 101}, {62, 102, 1815}, {0, 0, 815},
+		{62, 8716, 8716}, {0, 0, 715}, {90, 45, 715}, {62, 7619, 7619}, {0, 0, 615},
+		{62, 6101, 6101}, {0, 0, 101}, {62, 102, 1815}, {0, 0, 815}, {90, 45, 815},
+		{62, 8191, 8191}, {0, 0, 1}, {62, 2, 5515}, {0, 0, 515}, {90, 46, 515},
+		{62, 5155, 5155}, {0, 0, 5}, {62, 4, 1819}, {0, 0, 815},
+		{62, 8105, 8105}, {0, 0, 105}, {62, 104, 1615}, {0, 0, 615},
+		{62, 6719, 6719}, {0, 0, 715}, {62, 7315, 7315}, {0, 0, 315}, {90, 45, 315},
+		{62, 3419, 3419}, {0, 0, 415}, {62, 441, 441}
+	};
+	for (const Step &step : route) {
+		const int16 from = _node;
+		const Result result = step.opcode ? verifyWalkStep(step.opcode, step.operand, step.node, false) : hover(*findNode(*_room, _node));
+		if (result != Result::kContinue || _room->key != 8 || _node != step.node)
+			return Common::Error(Common::kReadingFailed, Common::String::format("Shangri-La tunnel route from %d to %d, reached %d, action %u",
+			                                                                    from, step.node, _node, _unsupported));
+	}
+	if (_state.flag(301) != 2 || !_state.flag(302) || !_state.flag(272))
+		return Common::Error(Common::kReadingFailed, "Shangri-La tunnel solution from initial orientations");
+	debug("Journeyman 3 Shangri-La tunnel solution: opened the gate from the initial orientations");
+	return Common::kNoError;
+}
+
+Common::Error GogRuntime::verifyShangriLaGateReward() {
+	if (hover(*findNode(*_room, _node)) != Result::kContinue || _room->key != 7 || _node != 2 ||
 	    verifyWalkStep(66, 302, 3, false) != Result::kContinue ||
 	    verifyWalkStep(86, 1003, 4, false) != Result::kContinue ||
 	    verifyIdentityCapture(39, 3) != Result::kContinue || _state.flag(272))

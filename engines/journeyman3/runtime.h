@@ -45,7 +45,7 @@ public:
 	Common::Error verifyElDoradoArtifactReturn();
 	Common::Error verifyShangriLaArtifactReturn();
 	Common::Error verifyShangriLaWheels(bool approach);
-	Common::Error verifyShangriLaTunnelGate();
+	Common::Error verifyShangriLaTunnelGate(bool fromArrival);
 	Common::Error verifyAtlantisArtifactReturn();
 	Common::Error verifyWalkStops();
 	Common::Error verifyAtlantisFerry();
@@ -225,6 +225,9 @@ private:
 	Common::Error runAtlantisIdentityJourney();
 	Common::Error runAtlantisIdentityExchange();
 	Common::Error verifyShangriLaWheelApproach();
+	Common::Error verifyShangriLaTunnelEntry();
+	Common::Error verifyShangriLaTunnelSolution();
+	Common::Error verifyShangriLaGateReward();
 	Common::Error runElDoradoArtifactJourney();
 	bool pointAtSceneRect(const int16 *rect, Common::Point &point);
 	Result verifyWalkStep(uint opcode, int16 segment, int16 destination, bool releaseAtWaypoint);
