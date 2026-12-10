@@ -3726,8 +3726,14 @@ Common::Error GogRuntime::verifyShangriLaIdentity38() {
 	_state.setFlag(44, -1);
 	_state.setFlag(290, 1);
 	if (!loadInterfacePanels() || enter(23, 8, 33) != Result::kContinue ||
-	    grantIdentity(17) != Result::kContinue || verifyDisguiseDrop(17) != Result::kContinue ||
-	    !_state.flag(292) || _state.flag(69) || !_state.flag(63) ||
+	    grantIdentity(17) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Shangri-La tunnel identity setup");
+	return runShangriLaTunnelDisguise(17, 11);
+}
+
+Common::Error GogRuntime::runShangriLaTunnelDisguise(int16 variant, int16 restored) {
+	if (verifyDisguiseDrop(variant) != Result::kContinue || !_state.flag(292) ||
+	    _state.flag(52 + variant) || !_state.flag(52 + restored) ||
 	    verifyWalkStep(65, 1013, 8, false) != Result::kContinue || _room->key != 3 ||
 	    verifyWalkStep(71, 15, 7, true) != Result::kContinue ||
 	    verifyWalkStep(71, 15, 6, true) != Result::kContinue ||
@@ -4245,6 +4251,7 @@ Common::Error GogRuntime::runAtlantisIslandArtifact() {
 Common::Error GogRuntime::runAtlantisArtifactReturn() {
 	const int delivered = _state.flag(119);
 	if (verifyWalkStep(64, 11, 108, false) != Result::kContinue || _room->key != 6 ||
+	    (_state.flag(64) && exchangeAtlantisCanalDisguise() != Result::kContinue) ||
 	    verifyWalkStep(64, 22, 105, false) != Result::kContinue || verifyWalkStep(64, 23, 106, false) != Result::kContinue ||
 	    verifyDisguiseDrop(2) != Result::kContinue || _node != 206 || !_state.flag(226))
 		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis artifact entry, node %d, action %u", _node, _unsupported));
@@ -4271,6 +4278,47 @@ Common::Error GogRuntime::runAtlantisArtifactReturn() {
 		return Common::Error(Common::kReadingFailed, "Atlantis artifact return destination");
 	debug("Journeyman 3 Atlantis artifact check: delivered the artifact and stored return scene 21/6/106");
 	return Common::kNoError;
+}
+
+Common::Error GogRuntime::verifyAtlantisCanalDisguise(bool continueToShangriLa) {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	_state.setFlag(226, 1);
+	if (continueToShangriLa) {
+		_state.setFlag(31, 21);
+		_state.setFlag(33, 23);
+		_state.setFlag(35, 1);
+		_state.setFlag(290, 1);
+		for (TimePosition &position : _timePositions)
+			if (position.group == 23)
+				position = TimePosition{23, 3, 17, 0, 0, 0};
+	}
+	if (!loadInterfacePanels() || enter(21, 6, 106) != Result::kContinue ||
+	    grantIdentity(12) != Result::kContinue || grantIdentity(13) != Result::kContinue ||
+	    verifyWalkStep(64, 24, 105, false) != Result::kContinue || verifyWalkStep(64, 25, 108, false) != Result::kContinue ||
+	    exchangeAtlantisCanalDisguise() != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Atlantis return to the canal disguise exchange");
+	if (!continueToShangriLa)
+		return Common::kNoError;
+	if (grantIdentity(31) != Result::kContinue || verifyTimePanelSelection(2) != Result::kContinue ||
+	    _room->group != 23 || _room->key != 3 || _node != 17 ||
+	    verifyWalkStep(64, 1003, 15, false) != Result::kContinue || verifyWalkStep(71, 3, 16, true) != Result::kContinue ||
+	    verifyWalkStep(71, 3, 5, true) != Result::kContinue || verifyWalkStep(71, 3, 6, true) != Result::kContinue ||
+	    verifyWalkStep(71, 3, 7, true) != Result::kContinue || verifyWalkStep(61, 8, 33, false) != Result::kContinue || _room->key != 8)
+		return Common::Error(Common::kReadingFailed, Common::String::format(
+		    "Shangri-La canal disguise approach, room %d, node %d, action %u", _room->key, _node, _unsupported));
+	debug("Journeyman 3 Shangri-La canal disguise: reached the tunnel using the return saved at 23/3/17");
+	return runShangriLaTunnelDisguise(18, 12);
+}
+
+GogRuntime::Result GogRuntime::exchangeAtlantisCanalDisguise() {
+	if (verifyDisguiseDrop(12) != Result::kContinue || _state.flag(64) ||
+	    !_state.flag(65) || !_state.flag(70) || _state.flag(44) != 18)
+		return Result::kInvalid;
+	debug("Journeyman 3 Atlantis canal disguise: exchanged identity 12 for 18 and kept identity 13");
+	return Result::kContinue;
 }
 
 bool GogRuntime::verifiedArtifactDelivery(int previousCount) const {

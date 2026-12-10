@@ -263,6 +263,11 @@ $shangriIdentityCases = @(
     @{ Mode = 37; Reports = @(
         'Journeyman 3 Shangri-La identity check: the tunnel exchange unlocked identity 37 and its exchange for 38'
     )}
+    @{ Mode = 42; Reports = @(
+        'Journeyman 3 Atlantis canal disguise: exchanged identity 12 for 18 and kept identity 13',
+        'Journeyman 3 Shangri-La canal disguise: reached the tunnel using the return saved at 23/3/17',
+        'Journeyman 3 Shangri-La identity check: the tunnel exchange unlocked identity 37 and its exchange for 38'
+    )}
     @{ Mode = 38; Reports = @(
         'Journeyman 3 movie segment: SPanim.mov ends before scripted frame 240; final visual frame 222',
         'Journeyman 3 Shangri-La identity check: captured identity 19 in Atlantis and exchanged it for 40'

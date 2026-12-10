@@ -54,6 +54,7 @@ public:
 	Common::Error verifyAtlantisIslandArtifact();
 	Common::Error verifyAtlantisArthurClue(bool openRocks);
 	Common::Error verifyAtlantisWaterways();
+	Common::Error verifyAtlantisCanalDisguise(bool continueToShangriLa);
 	Common::Error verifyWalkStops();
 	Common::Error verifyAtlantisFerry();
 	Common::Error verifyAtlantisReturnTrip();
@@ -237,6 +238,8 @@ private:
 	Common::Error runAtlantisIdentityJourney();
 	Common::Error runAtlantisIdentityExchange();
 	Common::Error runAtlantisArtifactReturn();
+	Result exchangeAtlantisCanalDisguise();
+	Common::Error runShangriLaTunnelDisguise(int16 variant, int16 restored);
 	Common::Error runAtlantisIslandArtifact();
 	Common::Error verifyAtlantisRockGate();
 	Common::Error verifyShangriLaWheelApproach(bool visitBalcony);
