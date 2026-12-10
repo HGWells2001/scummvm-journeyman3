@@ -202,6 +202,8 @@ L’azione 95 chiama `0x40cc60`. Il primo operando indica lo spezzone da usare p
 
 L’azione 7 a `0x40a723` registra una sovrapposizione animata tramite `0x411f60`, con il parametro a +0x1a del record impostato a uno. Quando il fotogramma avanza oltre l’ultimo, `0x404833` azzera la variabile di attivazione tramite `0x4092b0`. Le immagini `EPnodes.arc` 1504–6504 della scena 504 hanno 18 fotogrammi a 15 Hz. Gli hotspot delle ruote attivano una di queste animazioni e attendono l’azzeramento della variabile mediante l’azione 85. A `0x40bc9e` Esc interrompe l’attesa e ferma la voce quando l’operando è 27.
 
+A Shangri-La l’azione 108 in `0x40b599` allinea la vista a 8,1° di inclinazione e 263,25° di azimut, poi apre `STwheels.mov`. `0x40f250` riceve quattro coordinate e l’ordinale della traccia audio da abilitare. Il ramo nativo divide per due le coordinate verticali prima di impostare il rettangolo QuickTime. ScummVM usa le coordinate del riquadro a risoluzione piena. Il filmato contiene 73 fotogrammi da 640 × 280 e nove tracce audio inizialmente disabilitate. Il sottoscript 2023 verifica l’ordine delle sei rotazioni e imposta 332. La serie di porte tra 23/6/113 e 23/6/118 richiede le identità 33, 34, 36, 39, 38 e 40, in quest’ordine. Le catture successive alla 33 sono in 23/4/3, 23/5/9, 23/7/4, 23/3/11 e 23/2/5.
+
 L’azione 128 a `0x40b839` risolve il suono con `0x40a3d0` e chiama `0x4169a0` sul canale 6 a volume pieno. L’azione 127 a `0x40b80a` usa anche volume, angolo e intensità del bilanciamento stereo. `0x4169a0` ignora un riferimento mancante. Gli hotspot delle ruote di El Dorado riproducono il suono 1531 con l’azione 128. Lo script che apre la porta usa `127(1530,100,235,100)`.
 
 ## Finale e titoli

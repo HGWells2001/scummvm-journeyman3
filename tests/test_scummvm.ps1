@@ -212,6 +212,17 @@ if (!$artifact.Contains($artifactReport)) {
     throw "ScummVM did not pass the El Dorado artifact return checkpoint. Log directory: $scratch`n$artifact"
 }
 Write-Output $artifactReport
+$shangriWheels = Invoke-ScummVM -TimeoutMs 150000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=22', '-d1', $target.Groups[1].Value
+)
+$wheelMovies = [regex]::Matches($shangriWheels, 'Journeyman 3 wheel movie: STwheels\.mov, audio track (\d+), 73/73 frames')
+$wheelTracks = ($wheelMovies | ForEach-Object { $_.Groups[1].Value }) -join ','
+$wheelReport = 'Journeyman 3 Shangri-La wheels check: six turns unlocked identity 33'
+if ($wheelTracks -ne '7,2,1,4,5,3' -or !$shangriWheels.Contains($wheelReport)) {
+    throw "ScummVM did not pass the Shangri-La wheels checkpoint. Log directory: $scratch`n$shangriWheels"
+}
+Write-Output $wheelReport
 $shangriArtifact = Invoke-ScummVM -TimeoutMs 360000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=19', '-d1', $target.Groups[1].Value

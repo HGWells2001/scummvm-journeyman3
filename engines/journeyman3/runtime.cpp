@@ -495,6 +495,34 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		return action.arity() == 1 && _room ? runRoomScript(_room->group, _room->key, a) : Result::kInvalid;
 	case 87:
 		return action.arity() == 1 ? runRoomScript(1, 1, a) : Result::kInvalid;
+	case 108: {
+		if (!_room || !hasViewport() || action.arity() != 5)
+			return Result::kInvalid;
+		const int16 bottom = action.words[3], track = action.words[4];
+		if (a < 0 || b < 0 || c <= a || c > kViewport.width() || bottom <= b || bottom > kViewport.height() || track <= 0)
+			return Result::kInvalid;
+		const Result alignment = alignView(8.1, 263.25);
+		if (alignment != Result::kContinue)
+			return alignment;
+		MoviePresentation presentation;
+		presentation.sourceRect = Common::Rect(a, b, c, bottom);
+		presentation.left = a;
+		presentation.top = kViewportTop + b;
+		presentation.preserveScreen = true;
+		presentation.alternateAudioTrack = track;
+		const Common::Functor0Mem<void, GogRuntime> ambience(this, &GogRuntime::updateAmbience);
+		presentation.onTick = &ambience;
+		const auto directory = _root.getChild("data").getChild(_room->archiveTag);
+		const Common::String movie = Common::String::format("%swheels.mov", _room->archiveTag);
+		MoviePlayback playback;
+		if (playMovie(directory.getChild(movie), _system, playback, presentation).getCode() != Common::kNoError)
+			return Result::kInvalid;
+		if (playback.canceled)
+			return Result::kHalt;
+		debug("Journeyman 3 wheel movie: %s, audio track %d, %u/%u frames", movie.c_str(), track,
+		      playback.shownFrames, playback.totalFrames);
+		return Result::kContinue;
+	}
 	case 109:
 		return action.arity() == 2 ? captureIdentity(a, b) : Result::kInvalid;
 	case 110: {
@@ -3405,6 +3433,45 @@ Common::Error GogRuntime::verifyShangriLaArtifactReturn() {
 	if (position == _timePositions.end() || position->room != 5 || position->node != 5)
 		return Common::Error(Common::kReadingFailed, "Shangri-La artifact return destination");
 	debug("Journeyman 3 Shangri-La artifact check: recovered identity 41, completed option 621 and delivered the artifact");
+	return Common::kNoError;
+}
+
+Common::Error GogRuntime::verifyShangriLaWheels() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	_state.setFlag(331, 1);
+	if (!loadInterfacePanels() || enter(23, 6, 23) != Result::kContinue || grantIdentity(13) != Result::kContinue ||
+	    verifyDisguiseDrop(13) != Result::kContinue || _state.flag(331))
+		return Common::Error(Common::kReadingFailed, "Shangri-La wheel setup");
+	const Node &scene = *findNode(*_room, _node);
+	const int16 wheels[] = {309, 179, 62, 424, 85, 306};
+	for (int16 wheel : wheels) {
+		const auto hotspot = Common::find_if(scene.interactions.begin(), scene.interactions.end(), [wheel](const Interaction &input) {
+			return !input.actions.empty() && input.actions.front().code() == 108 && input.actions.front().words[0] == wheel;
+		});
+		if (hotspot == scene.interactions.end() || hotspot->spatialWords.size() != 5)
+			return Common::Error(Common::kReadingFailed, "Shangri-La wheel hotspot");
+		// Each wheel overlaps a smaller hotspot that plays its description.
+		const auto &bounds = hotspot->spatialWords;
+		const int16 rect[] = {bounds[0], bounds[1], bounds[2], int16(bounds[1] + 12)};
+		Common::Event press;
+		press.type = Common::EVENT_LBUTTONDOWN;
+		if (!pointAtSceneRect(rect, press.mouse))
+			return Common::Error(Common::kReadingFailed, "Shangri-La wheel projection");
+		_mouse = press.mouse;
+		const Interaction *hit = hitTest(scene);
+		if (!hit || hit->actions.empty() || hit->actions.front().code() != 108 || hit->actions.front().words[0] != wheel ||
+		    handleInput(scene, press) != Result::kContinue || _node != 23)
+			return Common::Error(Common::kReadingFailed, Common::String::format("Shangri-La wheel at x %d", wheel));
+		press.type = Common::EVENT_LBUTTONUP;
+		trackInput(press);
+	}
+	if (!_state.flag(332) || hover(*findNode(*_room, _node)) != Result::kContinue || !_state.flag(269) ||
+	    verifyIdentityCapture(33, 3) != Result::kContinue || !_state.flag(268))
+		return Common::Error(Common::kReadingFailed, "Shangri-La wheel reward");
+	debug("Journeyman 3 Shangri-La wheels check: six turns unlocked identity 33");
 	return Common::kNoError;
 }
 

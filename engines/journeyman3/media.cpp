@@ -23,16 +23,17 @@ namespace {
 
 class GogMovieDecoder : public Video::QuickTimeDecoder {
 public:
-	void selectAudio(bool enableAlternate) {
+	bool selectAudio(uint alternateTrack) {
+		uint disabledTracks = 0;
 		for (uint i = 0; i < _audioTracks.size(); ++i) {
 			const bool originallyEnabled = _audioTracks[i]->getParent()->enabled;
+			const bool enableAlternate = !originallyEnabled && ++disabledTracks == alternateTrack;
 			auto *track = static_cast<Video::VideoDecoder::AudioTrack *>(getTrack(i));
 			track->setMute(!originallyEnabled && !enableAlternate);
-			if (!originallyEnabled && enableAlternate) {
+			if (enableAlternate)
 				debug("Journeyman 3 movie alternate audio: track %u", i);
-				enableAlternate = false;
-			}
 		}
+		return alternateTrack <= disabledTracks;
 	}
 };
 
@@ -204,7 +205,10 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 		return invalidMedia(node);
 	if (!movie.getFrameCount())
 		return presentation.allowAudioOnly && movie.getAudioTrackCount() ? Common::kNoError : invalidMedia(node);
-	movie.selectAudio(presentation.enableAlternateAudio);
+	const uint alternateAudioTrack = presentation.alternateAudioTrack;
+	const bool selectedAudio = movie.selectAudio(alternateAudioTrack ? alternateAudioTrack : uint(presentation.enableAlternateAudio));
+	if (alternateAudioTrack && !selectedAudio)
+		return invalidMedia(node);
 
 	playback = MoviePlayback();
 	const uint32 frameCount = movie.getFrameCount();
