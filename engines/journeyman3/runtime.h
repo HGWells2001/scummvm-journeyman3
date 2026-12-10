@@ -49,6 +49,7 @@ public:
 	Common::Error verifyShangriLaTunnelGate(bool fromArrival);
 	Common::Error verifyShangriLaIdentity36(bool findClues);
 	Common::Error verifyShangriLaGateConversation();
+	Common::Error verifyShangriLaGateToWheels();
 	Common::Error verifyShangriLaIdentity38();
 	Common::Error verifyShangriLaIdentity40();
 	Common::Error verifyAtlantisArtifactReturn();
@@ -259,6 +260,9 @@ private:
 	Result walkAtlantisGuardToFerry();
 	Common::Error runAtlantisReleasedGuard();
 	Common::Error verifyShangriLaWheelApproach(bool visitBalcony);
+	Common::Error runShangriLaTunnelToWheels(bool visitBalcony);
+	Common::Error runShangriLaWheels(bool visitBalcony);
+	Common::Error runShangriLaGateToWheels();
 	Common::Error verifyShangriLaBalcony();
 	Common::Error verifyShangriLaFirstDoors();
 	Common::Error verifyShangriLaRemainingDoors();

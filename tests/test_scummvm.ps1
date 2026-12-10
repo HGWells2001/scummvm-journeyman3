@@ -246,6 +246,14 @@ if ($wheelTracks -ne '7,2,1,4,5,3' -or !$shangriWheels.Contains($tunnelReport) -
 Write-Output $tunnelReport
 Write-Output $wheelReport
 Write-Output $doorReport
+$gateToWheels = Invoke-ScummVM -TimeoutMs 1050000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=46', '-d1', $target.Groups[1].Value
+)
+if (!$gateToWheels.Contains($wheelReport) -or !$gateToWheels.Contains($doorReport)) {
+    throw "ScummVM did not pass the route from the solved tunnel gate through the first two doors. Log directory: $scratch`n$gateToWheels"
+}
+Write-Output 'Journeyman 3 Shangri-La gate to wheels checkpoint passed'
 $shangriGate = Invoke-ScummVM -TimeoutMs 880000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=26', '-d1', $target.Groups[1].Value
