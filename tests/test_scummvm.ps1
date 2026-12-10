@@ -202,7 +202,7 @@ foreach ($journeyReport in @(
     }
     Write-Output $journeyReport
 }
-$artifact = Invoke-ScummVM -TimeoutMs 180000 -Arguments @(
+$artifact = Invoke-ScummVM -TimeoutMs 360000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=17', '-d1', $target.Groups[1].Value
 )

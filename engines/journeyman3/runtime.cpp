@@ -3247,12 +3247,28 @@ Common::Error GogRuntime::verifyElDoradoArtifactReturn() {
 	_unpacedNarrative = true;
 	_state.setFlag(1, 1);
 	_state.setFlag(44, -1);
+	_state.setFlag(237, 1);
 	_state.setFlag(244, 1);
 	_state.setFlag(246, 1);
-	if (!loadInterfacePanels() || enter(22, 2, 108) != Result::kContinue ||
-	    verifyWalkStep(64, 44, 103, false) != Result::kContinue ||
-	    verifyWalkStep(64, 19, 101, false) != Result::kContinue ||
-	    verifyWalkStep(64, 1013, 501, false) != Result::kContinue ||
+	if (!loadInterfacePanels() || enter(22, 1, 14) != Result::kContinue ||
+	    verifyIdentityCapture(16, 237) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "El Dorado artifact journey setup");
+	if (verifyWalkStep(68, 10, 11, false) != Result::kContinue ||
+	    verifyWalkStep(68, 13, 4, false) != Result::kContinue ||
+	    verifyWalkStep(68, 22, 25, false) != Result::kContinue ||
+	    verifyWalkStep(64, 50, 26, false) != Result::kContinue ||
+	    verifyWalkStep(86, 1026, 1, false) != Result::kContinue || _room->key != 3 ||
+	    verifyWalkStep(68, 1, 2, true) != Result::kContinue ||
+	    verifyWalkStep(68, 4, 8, false) != Result::kContinue ||
+	    verifyWalkStep(68, 12, 10, false) != Result::kContinue ||
+	    verifyWalkStep(68, 48, 25, false) != Result::kContinue ||
+	    verifyWalkStep(68, 40, 23, false) != Result::kContinue ||
+	    verifyWalkStep(68, 36, 22, true) != Result::kContinue ||
+	    verifyWalkStep(68, 37, 21, true) != Result::kContinue ||
+	    verifyWalkStep(68, 38, 101, true) != Result::kContinue || _room->key != 2)
+		return Common::Error(Common::kReadingFailed, Common::String::format("El Dorado return to temple, room %d, node %d, action %u",
+		                                                                    _room->key, _node, _unsupported));
+	if (verifyWalkStep(64, 1013, 501, false) != Result::kContinue ||
 	    verifyIdentityCapture(27, 244) != Result::kContinue || _node != 201 || _state.flag(246) != 2 ||
 	    verifyWalkStep(64, 91, 203, false) != Result::kContinue ||
 	    verifyWalkStep(68, 4, 219, false) != Result::kContinue ||
