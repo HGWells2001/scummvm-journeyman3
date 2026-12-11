@@ -101,14 +101,14 @@ public:
 			for (;;) {
 				GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts);
 				_runtime = &runtime;
-				const Common::Error result = runtime.start(false, false, *this, saveSlot);
+				const Common::Error result = runtime.start(false, false, *this, saveSlot, false);
 				_runtime = nullptr;
 				if (result.getCode() != Common::kNoError || !runtime.restartRequested())
 					return result;
 				saveSlot = -1;
 			}
 		}
-		if ((mode >= 3 && mode <= 44) || mode == 46 || mode == 47 || mode == 50 || mode == 52 || mode == 53) {
+		if ((mode >= 3 && mode <= 44) || (mode >= 46 && mode <= 50) || mode == 52 || mode == 53) {
 			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts);
 			_runtime = &runtime;
 			Common::Error result;
@@ -172,12 +172,14 @@ public:
 				result = runtime.verifyShangriLaGateToWheels();
 			else if (mode == 47)
 				result = runtime.verifyShangriLaFinalJourney();
+			else if (mode == 49)
+				result = runtime.verifySavedArtifactJourney(*this, ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1);
 			else if (mode == 50)
 				result = runtime.verifyTitleCommands(*this);
 			else if (mode == 53)
 				result = runtime.verifyTimeFlybys();
 			else
-				result = mode == 3 ? runtime.playLogoActions() : runtime.start(true, mode == 4, *this, -1);
+				result = mode == 3 ? runtime.playLogoActions() : runtime.start(true, mode == 4 || mode == 48, *this, -1, mode == 48);
 			_runtime = nullptr;
 			if (result.getCode() != Common::kNoError)
 				warning("Journeyman 3 test mode %d: %s", mode, result.getDesc().c_str());

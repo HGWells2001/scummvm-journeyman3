@@ -70,7 +70,8 @@ public:
 	Common::Error verifyElDoradoDialoguePickup();
 	Common::Error verifyWalkAcrossRooms();
 	Common::Error verifyElDoradoDisguiseJourney(bool continuous, bool revisit = false);
-	Common::Error start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot);
+	Common::Error start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot, bool verifyEnd);
+	Common::Error verifySavedArtifactJourney(Engine &engine, int saveSlot);
 	Common::Error verifyTitleCommands(Engine &engine);
 	Common::Error verifyTimeFlybys();
 	bool restartRequested() const { return _restartRequested; }
@@ -254,6 +255,8 @@ private:
 	Common::Error runShangriLaFromCanalDisguise();
 	Common::Error runShangriLaFromTunnelToPalace();
 	Common::Error runShangriLaFinalJourney();
+	Common::Error runAtlantisAfterFirstArtifact();
+	void saveJourneyCheckpoint(Engine &engine, int slot, const char *description);
 	Result openShangriLaVillageGate();
 	Result exchangeShangriLaGuardDisguise();
 	Common::Error runAtlantisIslandArtifact();

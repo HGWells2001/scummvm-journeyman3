@@ -4,7 +4,8 @@
 
 La revisione `d84a4cd` ha collegato i filmati originali ai viaggi temporali. La revisione `02ee0b4` ha collegato i pulsanti del menu principale.
 
-- La modalità 47 ha raggiunto i titoli di coda partendo dal centro temporale con due consegne già registrate. Ha ottenuto le identità necessarie lungo il percorso, consegnato l’artefatto di Shangri-La e risolto l’enigma conclusivo. Un’altra sessione, partita da Nuova partita, ha consegnato l’artefatto di El Dorado e ha ripreso il viaggio verso Atlantide.
+- La modalità 47 ha raggiunto i titoli di coda in Debug e Release partendo dal centro temporale con due consegne predisposte. Ha ottenuto le identità necessarie lungo il percorso, consegnato l’artefatto di Shangri-La e risolto l’enigma conclusivo.
+- Una partita Release ha consegnato El Dorado e Atlantide partendo da Nuova partita e ha scritto due salvataggi ScummVM. Ripartendo dal salvataggio della seconda consegna, lo stesso stato ha permesso di consegnare l’artefatto di Shangri-La, risolvere l’enigma finale e tornare alla schermata informativa dopo i titoli. Il collaudo continuo senza ricaricamento è ancora in corso.
 
 - Debug e Release decodificano tutti i 167.348 fotogrammi dei 93 MOV con video e 432.249.092 campioni nelle 108 tracce audio MOV del campione GOG. La revisione `5f2575e` verifica i riferimenti a 1.814 intervalli di navigazione e dialogo nei filmati originali.
 

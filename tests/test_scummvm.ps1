@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)][string]$ScummVM,
     [Parameter(Mandatory)][string]$GameData,
-    [string]$DllDirectory
+    [string]$DllDirectory,
+    [switch]$FullPlaythrough
 )
 
 $ErrorActionPreference = 'Stop'
@@ -87,6 +88,31 @@ if (!$runtime.Contains($conversationCatalog)) {
     throw "ScummVM did not load the original actor dialogue tables. Log directory: $scratch"
 }
 Write-Output $conversationCatalog
+if ($FullPlaythrough) {
+    $journey = Invoke-ScummVM -TimeoutMs 7200000 -Arguments @(
+        "--config=$config", "--savepath=$scratch", "--logfile=$log",
+        '--gfx-mode=surfacesdl', '--boot-param=48', '-d1', $target.Groups[1].Value
+    )
+    $offset = 0
+    foreach ($report in @(
+        'Journeyman 3 continuous journey: delivered the El Dorado artifact from New Game',
+        'Journeyman 3 journey checkpoint: saved artifact journey in slot 96',
+        'Journeyman 3 continuous journey: delivered the Atlantis artifact from New Game',
+        'Journeyman 3 journey checkpoint: saved artifact journey in slot 97',
+        'Journeyman 3 Shangri-La artifact check: recovered identity 41, completed option 621 and delivered the artifact',
+        'Journeyman 3 closing check: returned to original scene 2/1/310 after the credits',
+        'Journeyman 3 continuous journey: reached the credits from New Game'
+    )) {
+        $found = $journey.IndexOf($report, $offset, [StringComparison]::Ordinal)
+        if ($found -lt 0) {
+            throw "ScummVM did not pass the continuous playthrough checkpoint '$report'. Log directory: $scratch"
+        }
+        Write-Output $report
+        $offset = $found + $report.Length
+    }
+    Write-Output "Logs: $scratch"
+    return
+}
 $save = Invoke-ScummVM -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=18', '-d1', $target.Groups[1].Value
@@ -437,7 +463,7 @@ foreach ($flybyReport in @(
     }
     Write-Output $flybyReport
 }
-$startup = Invoke-ScummVM -TimeoutMs 3000000 -Arguments @(
+$startup = Invoke-ScummVM -TimeoutMs 3900000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value
 )
@@ -602,7 +628,9 @@ if (!$audioTail.Success -or [int]$audioTail.Groups[1].Value -lt 38500) {
     throw "ScummVM did not play the authored audio after the final video sample. Log directory: $scratch`n$startup"
 }
 
-$panelDepartures = [regex]::Matches($startup, 'Journeyman 3 time departure: effect 1055, panoramic transition, \d+ frames, white departure')
+$ferryStart = $startup.IndexOf('Journeyman 3 continuous journey: reached the Atlantis ferry destination from New Game')
+$openingJourney = $startup.Substring(0, $ferryStart)
+$panelDepartures = [regex]::Matches($openingJourney, 'Journeyman 3 time departure: effect 1055, panoramic transition, \d+ frames, white departure')
 if ($panelDepartures.Count -ne 4) {
     throw "ScummVM did not animate the four scripted and panel time jumps. Log directory: $scratch"
 }

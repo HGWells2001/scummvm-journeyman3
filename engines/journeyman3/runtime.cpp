@@ -4537,12 +4537,17 @@ Common::Error GogRuntime::runAtlantisIslandAndWaterways() {
 	const Common::Error rocks = runAtlantisArthurClue(true);
 	if (rocks.getCode() != Common::kNoError)
 		return rocks;
+	if (walkAtlantisPrisonerToFerry() != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Atlantis return to the ferry after opening the rock gate");
 	const int16 guide[] = {451, 458};
-	if (walkAtlantisPrisonerToFerry() != Result::kContinue ||
-	    verifyConversationChoices(3, guide, ARRAYSIZE(guide)) != Result::kContinue ||
-	    _room->key != 4 || _node != 1)
+	if (_state.flag(199) && !_state.flag(71)) {
+		const Common::Error guardIdentity = runAtlantisReleasedGuard();
+		if (guardIdentity.getCode() != Common::kNoError)
+			return guardIdentity;
+	} else if (verifyConversationChoices(3, guide, ARRAYSIZE(guide)) != Result::kContinue || _room->key != 4 || _node != 1) {
 		return Common::Error(Common::kReadingFailed, Common::String::format(
 		    "Atlantis travel from the open rock gate to the guide, room %d, node %d, action %u", _room->key, _node, _unsupported));
+	}
 	return runAtlantisWaterways();
 }
 
@@ -6244,8 +6249,52 @@ GogRuntime::Result GogRuntime::verifyAtlantisHarbor() {
 	return Result::kContinue;
 }
 
-Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot) {
+Common::Error GogRuntime::verifySavedArtifactJourney(Engine &engine, int saveSlot) {
+	if (saveSlot < 0)
+		return Common::Error(Common::kReadingFailed, "The artifact journey requires a save slot");
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_unpacedNarrative = true;
+	_unpacedRoute = true;
+	const Common::Error restored = engine.loadGameState(saveSlot);
+	if (restored.getCode() != Common::kNoError)
+		return restored;
+	const int delivered = _state.flag(119);
+	if (_room->group != 2 || _room->key != 1 || _node != 101 || !_state.flag(245) ||
+	    (delivered != 1 && (delivered != 2 || !_state.flag(229))))
+		return Common::Error(Common::kReadingFailed, "The save is not at the hub after the first or second delivery");
+	debug("Journeyman 3 continuous journey: restored the hub after %d artifact deliveries", delivered);
+	if (delivered == 1) {
+		const Common::Error atlantis = runAtlantisAfterFirstArtifact();
+		if (atlantis.getCode() != Common::kNoError)
+			return atlantis;
+	}
+	return runShangriLaFinalJourney();
+}
+
+Common::Error GogRuntime::runAtlantisAfterFirstArtifact() {
+	if (verifyTimePanelSelection(0) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Return to Atlantis after the first delivery");
+	const Common::Error cityFerry = runAtlantisCityFerry();
+	if (cityFerry.getCode() != Common::kNoError)
+		return cityFerry;
+	return runAtlantisIslandAndWaterways();
+}
+
+void GogRuntime::saveJourneyCheckpoint(Engine &engine, int slot, const char *description) {
+	present();
+	_atMenuPoll = true;
+	const Common::Error written = engine.saveGameState(slot, description);
+	_atMenuPoll = false;
+	if (written.getCode() != Common::kNoError)
+		warning("Journeyman 3 journey checkpoint %d: %s", slot, written.getDesc().c_str());
+	else
+		debug("Journeyman 3 journey checkpoint: saved artifact journey in slot %d", slot);
+}
+
+Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot, bool verifyEnd) {
 	_unpacedNarrative = unpacedNarrative;
+	_unpacedRoute = verifyEnd;
 	_useConfiguredFlybys = !verifyPrefix;
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
@@ -6396,6 +6445,22 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative, Engine
 				if (returnTrip.getCode() != Common::kNoError)
 					return returnTrip;
 				debug("Journeyman 3 continuous journey: captured identity 8 from New Game");
+				if (!verifyEnd)
+					return Common::kNoError;
+				const Common::Error artifact = runFirstArtifactAfterAtlantisExchange();
+				if (artifact.getCode() != Common::kNoError)
+					return artifact;
+				debug("Journeyman 3 continuous journey: delivered the El Dorado artifact from New Game");
+				saveJourneyCheckpoint(engine, 96, "After the El Dorado artifact");
+				const Common::Error atlantis = runAtlantisAfterFirstArtifact();
+				if (atlantis.getCode() != Common::kNoError)
+					return atlantis;
+				debug("Journeyman 3 continuous journey: delivered the Atlantis artifact from New Game");
+				saveJourneyCheckpoint(engine, 97, "After the Atlantis artifact");
+				const Common::Error finale = runShangriLaFinalJourney();
+				if (finale.getCode() != Common::kNoError)
+					return finale;
+				debug("Journeyman 3 continuous journey: reached the credits from New Game");
 			}
 			return Common::kNoError;
 		}
