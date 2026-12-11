@@ -357,6 +357,11 @@ if (!$media.Contains($mediaReport) -or $media.Contains('Unknown Cinepak chunk ID
 $media"
 }
 Write-Output $mediaReport
+$movieRanges = 'Journeyman 3 movie ranges: 1798 with video, 16 audio only, 29 visual ends at file boundary'
+if (!$media.Contains($movieRanges)) {
+    throw "ScummVM did not reconcile the movie ranges with the original files. Log directory: $scratch`n$media"
+}
+Write-Output $movieRanges
 $combinedArtifacts = Invoke-ScummVM -TimeoutMs 1320000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=35', '-d1', $target.Groups[1].Value

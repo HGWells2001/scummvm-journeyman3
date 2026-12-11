@@ -1,5 +1,7 @@
 # Verifica
 
+La modalità 2 controlla anche gli intervalli dei filmati nei record di stanza e nelle conversazioni. Per il campione GOG sono attesi 1.798 intervalli video e 16 di solo audio. In 29 intervalli il fotogramma finale coincide con il limite del file o lo supera. Il controllo verifica che l’inizio di ogni intervallo ricada nel file e ammette per le camminate lo scarto di un fotogramma previsto dal lettore. Restano da verificare la riproduzione integrale di tutti i MOV e il comportamento durante tutti i dialoghi.
+
 La modalità 50 avvia il menu originale, verifica il comando selezionato dai tre hotspot per caricare, configurare e uscire, e conclude attraverso la richiesta di uscita di ScummVM. Dalla schermata informativa 2/1/310, la prova salva e ricarica lo stato in memoria, esegue il comando originale dello script 9304 e invia i tasti di annullamento e conferma alle finestre di ScummVM. La prova è passata in Debug e Release. Il caricamento di una partita panoramica è verificato separatamente dalla modalità 18.
 
 La modalità 40 parte da 23/5/2. Usa gli hotspot che impostano gli indizi 1667, 1671 e 276, raccoglie e seleziona il loto prima della scena con inventario bloccato, apre il passaggio del villaggio e ottiene la 36 tramite uno scambio dopo la visita al palazzo. La modalità 43 parte dal prigioniero con la liberazione della guardia già registrata e usa i traghetti originali per ottenerne l’identità 19 e raggiungere la guida. Entrambe le prove sono passate in Release.

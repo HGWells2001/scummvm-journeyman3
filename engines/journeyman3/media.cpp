@@ -8,6 +8,7 @@
 #include "common/events.h"
 #include "common/file.h"
 #include "common/fs.h"
+#include "common/hash-str.h"
 #include "common/memstream.h"
 #include "common/ptr.h"
 #include "common/system.h"
@@ -145,6 +146,69 @@ Common::Error verifyDirectory(const Common::FSNode &directory, bool tdWalkDirect
 			result = verifyAiff(node, summary);
 		else if (name.hasSuffixIgnoreCase(".mov"))
 			result = verifyMovie(node, tdWalkDirectory && name.equalsIgnoreCase("TDwalk.mov"), summary);
+		if (result.getCode() != Common::kNoError)
+			return result;
+	}
+	return Common::kNoError;
+}
+
+struct MovieRange {
+	int first;
+	int last;
+};
+
+Common::Error verifyMovieRanges(const Common::FSNode &node, const Common::Array<MovieRange> &ranges,
+                                bool walk, MediaSummary &summary) {
+	Common::ScopedPtr<Common::SeekableReadStream> file(node.createReadStream());
+	if (!file)
+		return invalidMedia(node);
+	Video::QuickTimeDecoder movie;
+	if (!movie.loadStream(file.release()))
+		return invalidMedia(node);
+	const int frames = movie.getFrameCount();
+	if (!frames && (walk || !movie.getAudioTrackCount()))
+		return invalidMedia(node);
+
+	for (const MovieRange &range : ranges) {
+		if (range.first < 0 || range.last < range.first)
+			return invalidMedia(node);
+		if (frames) {
+			// A walk may end one frame beyond its last visual sample.
+			if (range.first >= frames || (walk && range.last > frames))
+				return invalidMedia(node);
+			++summary.visualRanges;
+			if (range.last >= frames)
+				++summary.rangesWithClippedEnd;
+		} else {
+			if (Audio::Timestamp(0, range.first, 15) >= movie.getDuration())
+				return invalidMedia(node);
+			++summary.audioRanges;
+		}
+	}
+	return Common::kNoError;
+}
+
+Common::Error verifyAuthoredMovieRanges(const Common::FSNode &data, const Common::Array<Room> &rooms, MediaSummary &summary) {
+	Common::HashMap<Common::String, Common::Array<MovieRange>> ranges;
+	for (const Room &room : rooms) {
+		for (const MovieSegment &segment : room.movieSegments) {
+			const char *stem = segment.key < 1000 ? "walk" : "anim";
+			const Common::String path = Common::String::format("%s/%s%s.mov", room.archiveTag, room.archiveTag, stem);
+			ranges[path].push_back({segment.firstFrame, segment.lastFrame});
+		}
+		for (const Conversation &actor : room.conversations) {
+			const Common::String path = Common::String::format("%s/%s%s.mov",
+			                                                  room.archiveTag, room.archiveTag, actor.stem.c_str());
+			for (const ConversationClip &clip : actor.clips)
+				if (clip.key > 0)
+					ranges[path].push_back({clip.firstFrame, clip.lastFrame});
+		}
+	}
+	for (const auto &entry : ranges) {
+		const Common::String &path = entry._key;
+		const Common::FSNode movie = data.getChild(path.substr(0, 2)).getChild(path.substr(3));
+		const Common::Error result = verifyMovieRanges(
+		    movie, entry._value, path.hasSuffix("walk.mov"), summary);
 		if (result.getCode() != Common::kNoError)
 			return result;
 	}
@@ -361,13 +425,16 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 	return Common::kNoError;
 }
 
-Common::Error verifyGogMedia(const Common::FSNode &root, MediaSummary &summary) {
+Common::Error verifyGogMedia(const Common::FSNode &root, const Common::Array<Room> &rooms, MediaSummary &summary) {
 	if (!testCinepakTrailer())
 		return Common::Error(Common::kReadingFailed, "Cinepak trailer self-test");
 	const Common::Error result = verifyDirectory(root.getChild("data"), false, summary);
 	if (result.getCode() != Common::kNoError)
 		return result;
-	return verifyDirectory(root.getChild("J3data"), false, summary);
+	const Common::Error archived = verifyDirectory(root.getChild("J3data"), false, summary);
+	if (archived.getCode() != Common::kNoError)
+		return archived;
+	return verifyAuthoredMovieRanges(root.getChild("data"), rooms, summary);
 }
 
 } // namespace Journeyman3

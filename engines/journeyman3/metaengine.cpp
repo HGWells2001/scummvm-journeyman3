@@ -179,11 +179,13 @@ public:
 		}
 		if (mode == 2) {
 			MediaSummary summary;
-			const Common::Error result = verifyGogMedia(root, summary);
+			const Common::Error result = verifyGogMedia(root, rooms, summary);
 			if (result.getCode() != Common::kNoError)
 				return result;
 			debug("Journeyman 3 media check: %u AIFF, %u PCM samples, %u MOV first frames, %u MOV without video, %u MOV missing header",
 			      summary.aiff, summary.aiffSamples, summary.moviesWithVideo, summary.moviesWithoutVideo, summary.moviesMissingHeader);
+			debug("Journeyman 3 movie ranges: %u with video, %u audio only, %u visual ends at file boundary",
+			      summary.visualRanges, summary.audioRanges, summary.rangesWithClippedEnd);
 			return Common::kNoError;
 		}
 		if (mode != 1)
