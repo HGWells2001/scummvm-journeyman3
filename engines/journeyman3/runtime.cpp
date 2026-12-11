@@ -145,11 +145,6 @@ int movieSegmentIndex(const Room &room, int16 key) {
 	return -1;
 }
 
-void initGameScreen() {
-	const Graphics::PixelFormat format(2, 5, 6, 5, 0, 11, 5, 0, 0);
-	initGraphics(kScreenWidth, kScreenHeight, &format);
-}
-
 } // namespace
 
 GogRuntime::GogRuntime(const Common::FSNode &root, OSystem &system, const Common::Array<Room> &rooms,
@@ -163,6 +158,10 @@ GogRuntime::GogRuntime(const Common::FSNode &root, OSystem &system, const Common
 GogRuntime::~GogRuntime() {
 	if (_draggedIdentity >= 0)
 		CursorMan.popCursor();
+	if (_cursorInstalled) {
+		CursorMan.popCursor();
+		CursorMan.popCursorPalette();
+	}
 	for (const AmbientTrack &track : _ambientTracks)
 		if (track.key)
 			_system.getMixer()->stopHandle(track.handle);
@@ -171,6 +170,16 @@ GogRuntime::~GogRuntime() {
 	_system.getMixer()->stopHandle(_arthurCueSound);
 	_system.getMixer()->stopHandle(_stingerSound);
 	CursorMan.showMouse(_previousCursorVisible);
+}
+
+void GogRuntime::initGameScreen() {
+	const Graphics::PixelFormat format(2, 5, 6, 5, 0, 11, 5, 0, 0);
+	initGraphics(kScreenWidth, kScreenHeight, &format);
+	if (!_cursorInstalled) {
+		CursorMan.setDefaultArrowCursor(true);
+		_cursorInstalled = true;
+	}
+	CursorMan.showMouse(_inputLocks <= 0);
 }
 
 GogRuntime::Result GogRuntime::enter(int16 group, int16 room, int16 node) {
@@ -785,6 +794,12 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			return Result::kInvalid;
 		state.setFlag(a, artifactsMatch());
 		return Result::kContinue;
+	case 171:
+	case 172:
+	case 173:
+		// The GOG data is already available in one directory. The original
+		// disc check and drive bookkeeping require no drive changes here.
+		return action.arity() == 0 ? Result::kContinue : Result::kInvalid;
 	case 174:
 		// The GOG action's callback at 0x415d60 returns immediately.
 		return action.arity() == 1 ? Result::kContinue : Result::kInvalid;
@@ -2761,14 +2776,19 @@ Common::Error GogRuntime::runMenu(Engine &engine) {
 	return Common::kNoError;
 }
 
-Common::Error GogRuntime::verifyTitleCommands(Engine &engine) {
+Common::Error GogRuntime::verifyTitleCommands(Engine &engine, bool playIntro) {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
 	_unpacedNarrative = true;
 	_state.setFlag(1, 1);
+	_state.setFlag(29, playIntro);
 	_state.setFlag(44, -1);
 	if (enter(1, 1, 1) != Result::kContinue || _room->group != 2 || _room->key != 1 || _node != 50)
 		return Common::Error(Common::kReadingFailed, "Title menu command test setup");
+	if (!_cursorInstalled || !CursorMan.isVisible())
+		return Common::Error(Common::kReadingFailed, "Title menu cursor");
+	if (playIntro)
+		debug("Journeyman 3 introduction check: authored startup reached the title with the cursor visible");
 	const Node &menu = *findNode(*_room, _node);
 	const struct {uint opcode; MenuCommand command;} cases[] = {
 		{153, MenuCommand::kLoad}, {154, MenuCommand::kOptions}, {150, MenuCommand::kQuit}
@@ -6406,7 +6426,7 @@ void GogRuntime::saveJourneyCheckpoint(Engine &engine, int slot, const char *des
 		debug("Journeyman 3 journey checkpoint: saved artifact journey in slot %d", slot);
 }
 
-Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot, bool verifyEnd) {
+Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot, bool verifyEnd, bool playIntro) {
 	_unpacedNarrative = unpacedNarrative;
 	_unpacedRoute = verifyEnd;
 	_useConfiguredOptions = !verifyPrefix;
@@ -6418,6 +6438,7 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative, Engine
 		return restored.getCode() == Common::kNoError ? runMenu(engine) : restored;
 	}
 	_state.setFlag(1, 1);
+	_state.setFlag(29, playIntro);
 	_state.setFlag(44, -1);
 
 	const Result result = enter(1, 1, 1);

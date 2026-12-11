@@ -72,9 +72,9 @@ public:
 	Common::Error verifyElDoradoDialoguePickup();
 	Common::Error verifyWalkAcrossRooms();
 	Common::Error verifyElDoradoDisguiseJourney(bool continuous, bool revisit = false);
-	Common::Error start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot, bool verifyEnd);
+	Common::Error start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot, bool verifyEnd, bool playIntro = false);
 	Common::Error verifySavedArtifactJourney(Engine &engine, int saveSlot);
-	Common::Error verifyTitleCommands(Engine &engine);
+	Common::Error verifyTitleCommands(Engine &engine, bool playIntro = false);
 	Common::Error verifyTimeFlybys();
 	Common::Error verifyArthurOptions(Engine &engine);
 	bool restartRequested() const { return _restartRequested; }
@@ -85,6 +85,7 @@ public:
 	Common::Error verifySaveRestore(Engine &engine);
 
 private:
+	void initGameScreen();
 	struct Overlay {
 		Graphics::ManagedSurface image;
 		Common::Point position;
@@ -332,6 +333,7 @@ private:
 	MenuCommand _menuCommand = MenuCommand::kNone;
 	bool _restartRequested = false;
 	bool _previousCursorVisible;
+	bool _cursorInstalled = false;
 	int16 _backgroundKey = 0;
 	uint32 _timeOrigin = 0;
 	uint32 _lastScriptSecond = 0;

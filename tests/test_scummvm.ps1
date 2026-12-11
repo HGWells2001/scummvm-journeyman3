@@ -435,9 +435,9 @@ foreach ($closingReport in @(
     }
     Write-Output $closingReport
 }
-$titleCommands = Invoke-ScummVM -TimeoutMs 120000 -Arguments @(
+$titleCommands = Invoke-ScummVM -TimeoutMs 180000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
-    '--gfx-mode=surfacesdl', '--boot-param=50', '-d1', $target.Groups[1].Value
+    '--gfx-mode=surfacesdl', '--boot-param=55', '-d1', $target.Groups[1].Value
 )
 $titleReport = 'Journeyman 3 title menu: original hotspots selected load, options and quit'
 if (!$titleCommands.Contains($titleReport)) {
@@ -449,6 +449,17 @@ if (!$titleCommands.Contains($informationReport)) {
     throw "ScummVM did not pass the information menu checkpoint. Log directory: $scratch`n$titleCommands"
 }
 Write-Output $informationReport
+foreach ($introReport in @(
+    'Journeyman 3 action 160: RedOrb.mov, 281/281 frames',
+    'Journeyman 3 action 161: Presto.mov, 240/240 frames',
+    'Journeyman 3 NIS 1: TDNIS_01.mov, 3133/3133 frames',
+    'Journeyman 3 introduction check: authored startup reached the title with the cursor visible'
+)) {
+    if (!$titleCommands.Contains($introReport)) {
+        throw "ScummVM did not pass the opening checkpoint '$introReport'. Log directory: $scratch"
+    }
+    Write-Output $introReport
+}
 $flybys = Invoke-ScummVM -TimeoutMs 120000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=53', '-d1', $target.Groups[1].Value

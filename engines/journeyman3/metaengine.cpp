@@ -102,17 +102,19 @@ public:
 		const int mode = ConfMan.getInt("boot_param");
 		if (mode == 0) {
 			int saveSlot = ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1;
+			bool playIntro = saveSlot < 0;
 			for (;;) {
 				GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts);
 				_runtime = &runtime;
-				const Common::Error result = runtime.start(false, false, *this, saveSlot, false);
+				const Common::Error result = runtime.start(false, false, *this, saveSlot, false, playIntro);
 				_runtime = nullptr;
 				if (result.getCode() != Common::kNoError || !runtime.restartRequested())
 					return result;
 				saveSlot = -1;
+				playIntro = false;
 			}
 		}
-		if ((mode >= 3 && mode <= 44) || (mode >= 46 && mode <= 50) || (mode >= 52 && mode <= 54)) {
+		if ((mode >= 3 && mode <= 44) || (mode >= 46 && mode <= 50) || (mode >= 52 && mode <= 55)) {
 			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts);
 			_runtime = &runtime;
 			Common::Error result;
@@ -178,8 +180,8 @@ public:
 				result = runtime.verifyShangriLaFinalJourney();
 			else if (mode == 49)
 				result = runtime.verifySavedArtifactJourney(*this, ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1);
-			else if (mode == 50)
-				result = runtime.verifyTitleCommands(*this);
+			else if (mode == 50 || mode == 55)
+				result = runtime.verifyTitleCommands(*this, mode == 55);
 			else if (mode == 53)
 				result = runtime.verifyTimeFlybys();
 			else if (mode == 54)
