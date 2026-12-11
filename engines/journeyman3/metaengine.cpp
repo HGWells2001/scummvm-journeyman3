@@ -8,6 +8,7 @@
 #include "common/fs.h"
 #include "common/ptr.h"
 #include "common/textconsole.h"
+#include "common/translation.h"
 #include "engines/advancedDetector.h"
 #include "engines/engine.h"
 #include "graphics/managed_surface.h"
@@ -60,7 +61,8 @@ class JourneymanEngine final : public Engine {
 public:
 	explicit JourneymanEngine(OSystem *system) : Engine(system) {}
 	bool hasFeature(EngineFeature feature) const override {
-		return feature == kSupportsSavingDuringRuntime || feature == kSupportsLoadingDuringRuntime || Engine::hasFeature(feature);
+		return feature == kSupportsSavingDuringRuntime || feature == kSupportsLoadingDuringRuntime ||
+		       feature == kSupportsChangingOptionsDuringRuntime || Engine::hasFeature(feature);
 	}
 	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override {
 		return _runtime && _runtime->canSaveFromMenu();
@@ -106,7 +108,7 @@ public:
 				saveSlot = -1;
 			}
 		}
-		if ((mode >= 3 && mode <= 44) || mode == 46 || mode == 50 || mode == 52) {
+		if ((mode >= 3 && mode <= 44) || mode == 46 || mode == 50 || mode == 52 || mode == 53) {
 			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts);
 			_runtime = &runtime;
 			Common::Error result;
@@ -170,6 +172,8 @@ public:
 				result = runtime.verifyShangriLaGateToWheels();
 			else if (mode == 50)
 				result = runtime.verifyTitleCommands(*this);
+			else if (mode == 53)
+				result = runtime.verifyTimeFlybys();
 			else
 				result = mode == 3 ? runtime.playLogoActions() : runtime.start(true, mode == 4, *this, -1);
 			_runtime = nullptr;
@@ -249,6 +253,15 @@ private:
 
 class JourneyMetaEngine final : public AdvancedMetaEngine<ADGameDescription> {
 public:
+	const ADExtraGuiOptionsMap *getAdvancedExtraGuiOptions() const override {
+		static const ADExtraGuiOptionsMap options[] = {
+			{ GUIO_GAMEOPTIONS1, { _s("Play time-jump fly-through movies"),
+			                      _s("Show the original fly-through when you select a time destination."),
+			                      "time_flybys", true, 0, 0 } },
+			AD_EXTRA_GUI_OPTIONS_TERMINATOR
+		};
+		return options;
+	}
 	const char *getName() const override { return "journeyman3"; }
 
 	void getSavegameThumbnail(Graphics::Surface &thumb) override {

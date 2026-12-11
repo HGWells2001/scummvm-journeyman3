@@ -8,6 +8,8 @@ La modalità 50 avvia il menu originale, verifica il comando selezionato dai tre
 
 La modalità 52 prepara la consegna di Shangri-La con il loto già in inventario. Lo stesso punto della scena passa dalla raccolta al dialogo quando il flag 113 è attivo. La prova usa il dialogo originale, verifica la selezione del loto e della mano vuota e consegna l’artefatto. Debug e Release hanno superato la prova.
 
+La modalità 53 usa il pannello temporale con l’opzione dei filmati attiva. In Debug e Release decodifica 151 fotogrammi di `ED_flyby.mov` prima di arrivare a 12/1/28 e 151 fotogrammi di `EI_flyby.mov` prima di arrivare a 22/1/4. I due filmati sono riprodotti in tempo reale con il backend SDL di test.
+
 La modalità 40 parte da 23/5/2. Usa gli hotspot che impostano gli indizi 1667, 1671 e 276, raccoglie e seleziona il loto prima della scena con inventario bloccato, apre il passaggio del villaggio e ottiene la 36 tramite uno scambio dopo la visita al palazzo. La modalità 43 parte dal prigioniero con la liberazione della guardia già registrata e usa i traghetti originali per ottenerne l’identità 19 e raggiungere la guida. Entrambe le prove sono passate in Release.
 
 Le modalità 36 e 38 verificano in Debug e Release le acquisizioni di 36 e 40. La modalità 36 raccoglie l’oggetto 18, usa il dialogo del palazzo con gli indizi già ottenuti e scambia la 35 con la 36. La modalità 38 acquisisce la 19 a 21/2/11 con la liberazione della guardia già registrata, viaggia con il pannello a 23/2/5 e la scambia con la 40. Il filmato finisce al fotogramma 222 e lo script prosegue fino all’acquisizione.

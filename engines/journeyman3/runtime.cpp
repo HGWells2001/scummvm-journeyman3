@@ -3,6 +3,7 @@
  */
 
 #include "journeyman3/runtime.h"
+#include "common/config-manager.h"
 #include "audio/audiostream.h"
 #include "audio/decoders/aiff.h"
 #include "audio/decoders/quicktime.h"
@@ -1979,9 +1980,25 @@ GogRuntime::Result GogRuntime::jumpToTimeZone(int16 slot) {
 
 	*source = TimePosition{source->group, _room->key, _node, float(_pitch), float(_yaw), _state.flag(45)};
 	_timeBanner.free();
-	const Result result = playTimeDeparture(true);
+	const bool showFlyby = _useConfiguredFlybys && ConfMan.getBool("time_flybys");
+	const Result result = playTimeDeparture(!showFlyby);
 	if (result != Result::kContinue)
 		return result;
+	if (showFlyby) {
+		const Common::String movie = Common::String::format("%c%c_flyby.mov", room->archiveTag[0], _state.flag(34) ? 'I' : 'D');
+		const auto directory = _root.getChild("data").getChild(room->dialogueDirectory);
+		MoviePresentation presentation;
+		presentation.top = kViewportTop;
+		presentation.preserveScreen = true;
+		MoviePlayback playback;
+		const Common::Error error = playMovie(directory.getChild(movie), _system, playback, presentation);
+		if (error.getCode() != Common::kNoError)
+			return Result::kInvalid;
+		if (playback.canceled)
+			return Result::kHalt;
+		debug("Journeyman 3 time fly-through: %s, %u/%u frames, skipped=%d",
+		      movie.c_str(), playback.shownFrames, playback.totalFrames, playback.skipped);
+	}
 
 	_state.setFlag(45, destination->selectedItem);
 	_pictureEnabled = false;
@@ -5818,6 +5835,27 @@ GogRuntime::Result GogRuntime::verifyTimePanelSelection(int chosenSlot) {
 	return Result::kContinue;
 }
 
+Common::Error GogRuntime::verifyTimeFlybys() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_useConfiguredFlybys = true;
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	if (!loadInterfacePanels() || !ConfMan.getBool("time_flybys"))
+		return Common::Error(Common::kReadingFailed, "Time fly-through test setup");
+	for (const int16 group : {12, 22}) {
+		if (enter(2, 1, 101) != Result::kContinue)
+			return Common::Error(Common::kReadingFailed, "Time fly-through test hub");
+		const bool intact = group == 22;
+		_state.setFlag(32, group);
+		_state.setFlag(34, intact);
+		if (verifyTimePanelSelection(1) != Result::kContinue || _room->group != group || _room->key != 1)
+			return Common::Error(Common::kReadingFailed, "Time fly-through destination");
+	}
+	debug("Journeyman 3 time fly-through check: original destroyed and intact films played from the time panel");
+	return Common::kNoError;
+}
+
 GogRuntime::Result GogRuntime::verifyNextTimeDestination() {
 	if (verifyTimePanelSelection(1) != Result::kContinue ||
 	    _room->group != 12 || _room->key != 1 || _node != 28 || _pitch != 0 || _yaw != 0 ||
@@ -6108,6 +6146,7 @@ GogRuntime::Result GogRuntime::verifyAtlantisHarbor() {
 
 Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot) {
 	_unpacedNarrative = unpacedNarrative;
+	_useConfiguredFlybys = !verifyPrefix;
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
 	_randomSeed = _timeOrigin;

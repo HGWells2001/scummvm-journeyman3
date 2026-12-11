@@ -71,6 +71,7 @@ public:
 	Common::Error verifyElDoradoDisguiseJourney(bool continuous, bool revisit = false);
 	Common::Error start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot);
 	Common::Error verifyTitleCommands(Engine &engine);
+	Common::Error verifyTimeFlybys();
 	bool restartRequested() const { return _restartRequested; }
 	bool canLoadFromMenu() const;
 	bool canSaveFromMenu() const;
@@ -395,6 +396,7 @@ private:
 	bool _pictureEnabled = true;
 	bool _selectingAmbience = false;
 	bool _unpacedNarrative = false;
+	bool _useConfiguredFlybys = false;
 	struct DialogueInput {
 		int16 label;
 		int16 item;

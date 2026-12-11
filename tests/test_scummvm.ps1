@@ -419,6 +419,20 @@ if (!$titleCommands.Contains($informationReport)) {
     throw "ScummVM did not pass the information menu checkpoint. Log directory: $scratch`n$titleCommands"
 }
 Write-Output $informationReport
+$flybys = Invoke-ScummVM -TimeoutMs 120000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=53', '-d1', $target.Groups[1].Value
+)
+foreach ($flybyReport in @(
+    'Journeyman 3 time fly-through: ED_flyby.mov, 151/151 frames, skipped=0',
+    'Journeyman 3 time fly-through: EI_flyby.mov, 151/151 frames, skipped=0',
+    'Journeyman 3 time fly-through check: original destroyed and intact films played from the time panel'
+)) {
+    if (!$flybys.Contains($flybyReport)) {
+        throw "ScummVM did not pass the time fly-through checkpoint. Log directory: $scratch`n$flybys"
+    }
+    Write-Output $flybyReport
+}
 $startup = Invoke-ScummVM -TimeoutMs 3000000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value
