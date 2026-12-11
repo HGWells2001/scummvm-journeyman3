@@ -192,9 +192,12 @@ public:
 			      summary.aiff, summary.aiffSamples, summary.moviesWithVideo, summary.moviesWithoutVideo, summary.moviesMissingHeader);
 			debug("Journeyman 3 movie ranges: %u with video, %u audio only, %u visual ends at file boundary",
 			      summary.visualRanges, summary.audioRanges, summary.rangesWithClippedEnd);
-			if (mode == 51)
+			if (mode == 51) {
 				debug("Journeyman 3 full video check: %u frames decoded in %u MOV files",
 				      summary.decodedVideoFrames, summary.moviesWithVideo);
+				debug("Journeyman 3 full movie audio check: %u tracks, %llu PCM samples",
+				      summary.decodedMovieAudioTracks, (unsigned long long)summary.decodedMovieAudioSamples);
+			}
 			return Common::kNoError;
 		}
 		if (mode != 1)

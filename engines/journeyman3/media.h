@@ -25,6 +25,8 @@ struct MediaSummary {
 	uint moviesWithoutVideo = 0;
 	uint moviesMissingHeader = 0;
 	uint32 decodedVideoFrames = 0;
+	uint decodedMovieAudioTracks = 0;
+	uint64 decodedMovieAudioSamples = 0;
 	uint visualRanges = 0;
 	uint audioRanges = 0;
 	uint rangesWithClippedEnd = 0;

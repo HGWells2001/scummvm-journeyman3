@@ -24,6 +24,28 @@ namespace {
 
 class GogMovieDecoder : public Video::QuickTimeDecoder {
 public:
+	bool verifyAudioTracks(MediaSummary &summary) {
+		int16 buffer[4096];
+		for (auto *track : _audioTracks) {
+			if (track->getRate() <= 0 || !track->seek(Audio::Timestamp()))
+				return false;
+			uint64 samples = 0;
+			while (!track->endOfData()) {
+				if (!track->hasDataInQueue())
+					track->queueAudio();
+				const int count = track->readBuffer(buffer, ARRAYSIZE(buffer));
+				if (count < 0 || (count == 0 && !track->endOfData()))
+					return false;
+				samples += count;
+			}
+			if (!samples)
+				return false;
+			summary.decodedMovieAudioSamples += samples;
+			++summary.decodedMovieAudioTracks;
+		}
+		return true;
+	}
+
 	bool selectAudio(uint alternateTrack) {
 		uint disabledTracks = 0;
 		for (uint i = 0; i < _audioTracks.size(); ++i) {
@@ -119,9 +141,11 @@ Common::Error verifyMovie(const Common::FSNode &node, bool expectedMissingHeader
 	if (!file->seek(0))
 		return invalidMedia(node);
 
-	Video::QuickTimeDecoder movie;
+	GogMovieDecoder movie;
 	if (!movie.loadStream(file.release()))
 		return invalidMedia(node);
+	if (decodeAllFrames && !movie.verifyAudioTracks(summary))
+		return Common::Error(Common::kReadingFailed, Common::String::format("%s, movie audio track", node.getName().c_str()));
 	const uint32 frames = movie.getFrameCount();
 	if (!frames) {
 		++summary.moviesWithoutVideo;
