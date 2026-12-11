@@ -4,6 +4,8 @@
 
 Ultima revisione pubblicata con un nuovo percorso verificato `70d3bb6`. La revisione `02ee0b4` ha collegato i pulsanti del menu principale.
 
+- Debug e Release decodificano tutti i 167.348 fotogrammi dei 93 MOV con video del campione GOG. La revisione `5f2575e` verifica i riferimenti a 1.814 intervalli di navigazione e dialogo nei filmati originali.
+
 - Lo script originale di ritorno al titolo apre la conferma di ScummVM. Il flag 30 abilita il salvataggio anche dalle schermate informative. La scelta di tornare al titolo riavvia l’interprete con uno stato nuovo.
 
 - La modalità 25 è passata in Debug e Release. Il viaggio da Shangri-La rientra a El Dorado in 22/3/12, torna al mercato e raggiunge la consegna dell’artefatto. Lo script registra 22/2/219 per la visita successiva.

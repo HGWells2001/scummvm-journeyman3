@@ -104,7 +104,7 @@ Common::Error verifyAiff(const Common::FSNode &node, MediaSummary &summary) {
 	return Common::kNoError;
 }
 
-Common::Error verifyMovie(const Common::FSNode &node, bool expectedMissingHeader, MediaSummary &summary) {
+Common::Error verifyMovie(const Common::FSNode &node, bool expectedMissingHeader, MediaSummary &summary, bool decodeAllFrames) {
 	Common::ScopedPtr<Common::SeekableReadStream> file(node.createReadStream());
 	if (!file)
 		return invalidMedia(node);
@@ -122,17 +122,26 @@ Common::Error verifyMovie(const Common::FSNode &node, bool expectedMissingHeader
 	Video::QuickTimeDecoder movie;
 	if (!movie.loadStream(file.release()))
 		return invalidMedia(node);
-	if (!movie.getFrameCount()) {
+	const uint32 frames = movie.getFrameCount();
+	if (!frames) {
 		++summary.moviesWithoutVideo;
 		return Common::kNoError;
 	}
-	if (!movie.decodeNextFrame())
-		return invalidMedia(node);
+	const uint32 frameLimit = decodeAllFrames ? frames : 1;
+	for (uint32 frame = 0; frame < frameLimit; ++frame) {
+		if (!movie.decodeNextFrame() || movie.getCurFrame() != int32(frame)) {
+			return Common::Error(Common::kReadingFailed,
+			                     Common::String::format("%s, video frame %u of %u", node.getName().c_str(), frame, frames));
+		}
+	}
+	summary.decodedVideoFrames += frameLimit;
+	if (decodeAllFrames)
+		debug("Journeyman 3 decoded all video frames: %s (%u)", node.getName().c_str(), frames);
 	++summary.moviesWithVideo;
 	return Common::kNoError;
 }
 
-Common::Error verifyDirectory(const Common::FSNode &directory, bool tdWalkDirectory, MediaSummary &summary) {
+Common::Error verifyDirectory(const Common::FSNode &directory, bool tdWalkDirectory, MediaSummary &summary, bool decodeAllFrames) {
 	Common::FSList entries;
 	if (!directory.getChildren(entries, Common::FSNode::kListAll, false))
 		return invalidMedia(directory);
@@ -141,11 +150,11 @@ Common::Error verifyDirectory(const Common::FSNode &directory, bool tdWalkDirect
 		const Common::String name = node.getName();
 		Common::Error result = Common::kNoError;
 		if (node.isDirectory())
-			result = verifyDirectory(node, name.equalsIgnoreCase("TD"), summary);
+			result = verifyDirectory(node, name.equalsIgnoreCase("TD"), summary, decodeAllFrames);
 		else if (name.hasSuffixIgnoreCase(".aif"))
 			result = verifyAiff(node, summary);
 		else if (name.hasSuffixIgnoreCase(".mov"))
-			result = verifyMovie(node, tdWalkDirectory && name.equalsIgnoreCase("TDwalk.mov"), summary);
+			result = verifyMovie(node, tdWalkDirectory && name.equalsIgnoreCase("TDwalk.mov"), summary, decodeAllFrames);
 		if (result.getCode() != Common::kNoError)
 			return result;
 	}
@@ -425,13 +434,14 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 	return Common::kNoError;
 }
 
-Common::Error verifyGogMedia(const Common::FSNode &root, const Common::Array<Room> &rooms, MediaSummary &summary) {
+Common::Error verifyGogMedia(const Common::FSNode &root, const Common::Array<Room> &rooms,
+                            MediaSummary &summary, bool decodeAllFrames) {
 	if (!testCinepakTrailer())
 		return Common::Error(Common::kReadingFailed, "Cinepak trailer self-test");
-	const Common::Error result = verifyDirectory(root.getChild("data"), false, summary);
+	const Common::Error result = verifyDirectory(root.getChild("data"), false, summary, decodeAllFrames);
 	if (result.getCode() != Common::kNoError)
 		return result;
-	const Common::Error archived = verifyDirectory(root.getChild("J3data"), false, summary);
+	const Common::Error archived = verifyDirectory(root.getChild("J3data"), false, summary, decodeAllFrames);
 	if (archived.getCode() != Common::kNoError)
 		return archived;
 	return verifyAuthoredMovieRanges(root.getChild("data"), rooms, summary);

@@ -177,15 +177,18 @@ public:
 				warning("Journeyman 3 test mode %d: %s", mode, result.getDesc().c_str());
 			return result;
 		}
-		if (mode == 2) {
+		if (mode == 2 || mode == 51) {
 			MediaSummary summary;
-			const Common::Error result = verifyGogMedia(root, rooms, summary);
+			const Common::Error result = verifyGogMedia(root, rooms, summary, mode == 51);
 			if (result.getCode() != Common::kNoError)
 				return result;
 			debug("Journeyman 3 media check: %u AIFF, %u PCM samples, %u MOV first frames, %u MOV without video, %u MOV missing header",
 			      summary.aiff, summary.aiffSamples, summary.moviesWithVideo, summary.moviesWithoutVideo, summary.moviesMissingHeader);
 			debug("Journeyman 3 movie ranges: %u with video, %u audio only, %u visual ends at file boundary",
 			      summary.visualRanges, summary.audioRanges, summary.rangesWithClippedEnd);
+			if (mode == 51)
+				debug("Journeyman 3 full video check: %u frames decoded in %u MOV files",
+				      summary.decodedVideoFrames, summary.moviesWithVideo);
 			return Common::kNoError;
 		}
 		if (mode != 1)

@@ -24,6 +24,7 @@ struct MediaSummary {
 	uint moviesWithVideo = 0;
 	uint moviesWithoutVideo = 0;
 	uint moviesMissingHeader = 0;
+	uint32 decodedVideoFrames = 0;
 	uint visualRanges = 0;
 	uint audioRanges = 0;
 	uint rangesWithClippedEnd = 0;
@@ -77,7 +78,8 @@ struct MoviePresentation {
 
 Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayback &playback,
                         const MoviePresentation &presentation = MoviePresentation());
-Common::Error verifyGogMedia(const Common::FSNode &root, const Common::Array<Room> &rooms, MediaSummary &summary);
+Common::Error verifyGogMedia(const Common::FSNode &root, const Common::Array<Room> &rooms,
+                            MediaSummary &summary, bool decodeAllFrames);
 
 } // namespace Journeyman3
 

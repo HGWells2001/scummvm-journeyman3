@@ -1,6 +1,8 @@
 # Verifica
 
-La modalità 2 controlla anche gli intervalli dei filmati nei record di stanza e nelle conversazioni. Per il campione GOG sono attesi 1.798 intervalli video e 16 di solo audio. In 29 intervalli il fotogramma finale coincide con il limite del file o lo supera. Il controllo verifica che l’inizio di ogni intervallo ricada nel file e ammette per le camminate lo scarto di un fotogramma previsto dal lettore. Restano da verificare la riproduzione integrale di tutti i MOV e il comportamento durante tutti i dialoghi.
+La modalità 2 controlla anche gli intervalli dei filmati nei record di stanza e nelle conversazioni. Per il campione GOG sono attesi 1.798 intervalli video e 16 di solo audio. In 29 intervalli il fotogramma finale coincide con il limite del file o lo supera. Il controllo verifica che l’inizio di ogni intervallo ricada nel file e ammette per le camminate lo scarto di un fotogramma previsto dal lettore.
+
+Su un target GOG aggiunto a ScummVM, aggiungere `--boot-param=51 -d1` al comando di avvio per decodificare per intero le tracce video. Debug e Release hanno decodificato 167.348 fotogrammi nei 93 MOV con video, con gli stessi totali ricavati dalle intestazioni tramite FFprobe. Il collaudo legge e controlla i fotogrammi senza riprodurli in tempo reale. La sincronizzazione percepibile di tutte le tracce audio resta da verificare.
 
 La modalità 50 avvia il menu originale, verifica il comando selezionato dai tre hotspot per caricare, configurare e uscire, e conclude attraverso la richiesta di uscita di ScummVM. Dalla schermata informativa 2/1/310, la prova salva e ricarica lo stato in memoria, esegue il comando originale dello script 9304 e invia i tasti di annullamento e conferma alle finestre di ScummVM. La prova è passata in Debug e Release. Il caricamento di una partita panoramica è verificato separatamente dalla modalità 18.
 
