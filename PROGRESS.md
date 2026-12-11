@@ -6,6 +6,7 @@ La revisione `d84a4cd` ha collegato i filmati originali ai viaggi temporali. La 
 
 - Il primo avvio GOG riproduce i loghi Red Orb e Presto e il filmato introduttivo. Al menu compare il puntatore a forma di mano caricato da `graph.arc`, con il punto di clic originale. Il caricamento diretto e il ritorno al titolo rientrano nel gioco senza ripetere l’introduzione.
 - Gli hotspot usano le forme originali per marcia, ispezione, raccolta, dialogo e rotazioni. Le varianti della mano seguono l’oggetto selezionato. Il motore mostra le quattro frecce nell’area libera del panorama e durante il trascinamento.
+- La barra dei salti mostra il nome dell’epoca corrente. L’elenco si apre premendo la barra e accetta sia un secondo clic sia il rilascio dopo il trascinamento sulla destinazione.
 
 - La modalità 47 ha raggiunto i titoli di coda in Debug e Release partendo dal centro temporale con due consegne predisposte. Ha ottenuto le identità necessarie lungo il percorso, consegnato l’artefatto di Shangri-La e risolto l’enigma conclusivo.
 - Una partita Release ha consegnato El Dorado e Atlantide partendo da Nuova partita e ha scritto due salvataggi ScummVM. Ripartendo da ciascuno dei due salvataggi è stato possibile arrivare ai titoli. Il collaudo continuo e le suite di regressione sono stati fermati su richiesta. Il collaudo continuo era arrivato ai tunnel di Shangri-La dopo le prime due consegne.

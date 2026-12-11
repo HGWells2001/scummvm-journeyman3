@@ -381,6 +381,7 @@ private:
 	Graphics::ManagedSurface _identityPortrait;
 	Graphics::ManagedSurface _identityGrid;
 	Graphics::ManagedSurface _timeBanner;
+	Graphics::ManagedSurface _timeBannerLabels[4];
 	Graphics::ManagedSurface _timeDestinations;
 	Common::Array<AmbientCue> _ambientPlan;
 	AmbientTrack _ambientTracks[2];

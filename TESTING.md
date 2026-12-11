@@ -1,5 +1,7 @@
 # Verifica
 
+La modalità 56 controlla i pixel dell’etichetta dell’epoca e dell’elenco nel centro temporale 2/1/101. Aprendo il menu e rilasciando sopra una destinazione completata, l’elenco si chiude senza effettuare un salto. I collaudi dei viaggi usano il rilascio su una destinazione disponibile e mantengono una prova della selezione con due clic su una riga disabilitata.
+
 La modalità 55 esegue il ramo originale d’avvio, legge RedOrb.mov, Presto.mov e TDNIS_01.mov dalla cartella GOG e verifica che al menu sia visibile la mano caricata da `graph.arc`. Anche la modalità 50 verifica il puntatore. I loghi sono riprodotti a velocità normale e il collaudo accelera la decodifica dell’introduzione. Nel normale avvio tutti e tre i filmati usano il clock multimediale.
 
 La modalità 56 verifica le 28 bitmap, il percorso bloccato e poi disponibile in 22/4/34, le due varianti della mano in base all’oggetto selezionato, il puntatore di panoramica e il ripristino al rilascio. Nel puzzle 3/1/10 sposta il mouse sugli hotspot originali delle cinque rotazioni e controlla la forma mostrata.

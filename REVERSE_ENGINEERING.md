@@ -58,6 +58,8 @@ Le azioni 160 e 161 aprono i rispettivi MOV direttamente dal disco e visualizzan
 
 ### Musica del menu e selezione delle aree
 
+La barra temporale si trova a (128, 40) e usa i membri 104, 106, 108 e 110 di `graph.arc` secondo l’epoca. Il programma originale richiama `0x418c50` al cambio dell’indicatore di passaggio sul pannello. ScummVM lascia visibile l’etichetta quando il comando è abilitato. Una volta aperto l’elenco, la riga si può scegliere rilasciando il pulsante dopo il trascinamento oppure con un secondo clic.
+
 I pulsanti del nodo 2/1/50 indicano il cursore 6. La routine `0x410bf0` passa gli indici a base zero delle bitmap del cursore a `0x401620`, che legge il membro corrispondente di `graph.arc`. Per l’indice 6, le tabelle a `0x453c88` e `0x453cc0` danno il punto di clic (9, 4). ScummVM carica questa bitmap di 32 × 32 come puntatore di base e usa il bianco come chiave di trasparenza.
 
 Le stesse tabelle danno i punti di clic di tutte le 28 bitmap. La parola finale dell’hotspot seleziona la forma, dopo il controllo della condizione e delle coordinate. Gli indici 1 e 2 indicano le frecce di marcia, 3 l’ispezione, 4 la raccolta, 5 il dialogo e 23–27 le rotazioni. La routine `0x409900` aggiunge cinque volte il valore della tabella a `0x4458a0` agli indici 6–10, secondo l’oggetto selezionato. Il trascinamento del panorama sceglie 0 a `0x411765` e `0x41ca77`.

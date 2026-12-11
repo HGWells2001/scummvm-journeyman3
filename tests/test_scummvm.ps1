@@ -444,6 +444,11 @@ if (!$contextCursors.Contains($cursorReport)) {
     throw "ScummVM did not pass the contextual cursor checkpoint. Log directory: $scratch"
 }
 Write-Output $cursorReport
+$timeMenuReport = 'Journeyman 3 time menu check: era label and destination list drawn, drag to unavailable destination handled'
+if (!$contextCursors.Contains($timeMenuReport)) {
+    throw "ScummVM did not pass the time menu visibility checkpoint. Log directory: $scratch"
+}
+Write-Output $timeMenuReport
 $titleCommands = Invoke-ScummVM -TimeoutMs 180000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=55', '-d1', $target.Groups[1].Value
