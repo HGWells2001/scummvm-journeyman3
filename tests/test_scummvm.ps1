@@ -453,7 +453,7 @@ foreach ($introReport in @(
     'Journeyman 3 action 160: RedOrb.mov, 281/281 frames',
     'Journeyman 3 action 161: Presto.mov, 240/240 frames',
     'Journeyman 3 NIS 1: TDNIS_01.mov, 3133/3133 frames',
-    'Journeyman 3 introduction check: authored startup reached the title with the cursor visible'
+    'Journeyman 3 introduction check: authored startup reached the title with the original cursor visible'
 )) {
     if (!$titleCommands.Contains($introReport)) {
         throw "ScummVM did not pass the opening checkpoint '$introReport'. Log directory: $scratch"

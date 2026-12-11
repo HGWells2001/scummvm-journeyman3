@@ -334,6 +334,7 @@ private:
 	bool _restartRequested = false;
 	bool _previousCursorVisible;
 	bool _cursorInstalled = false;
+	bool _originalCursorLoaded = false;
 	int16 _backgroundKey = 0;
 	uint32 _timeOrigin = 0;
 	uint32 _lastScriptSecond = 0;

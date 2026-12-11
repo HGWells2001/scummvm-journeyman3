@@ -58,6 +58,8 @@ Le azioni 160 e 161 aprono i rispettivi MOV direttamente dal disco e visualizzan
 
 ### Musica del menu e selezione delle aree
 
+I pulsanti del nodo 2/1/50 indicano il cursore 6. La routine `0x410bf0` passa gli indici a base zero delle bitmap del cursore a `0x401620`, che legge il membro corrispondente di `graph.arc`. Per l’indice 6, le tabelle a `0x453c88` e `0x453cc0` danno il punto di clic (9, 4). ScummVM carica questa bitmap di 32 × 32 come puntatore di base e usa il bianco come chiave di trasparenza.
+
 Nel gruppo 2, stanza 1, nodo 50, le aree Carica partita, Opzioni ed Esci eseguono 153, 154 e 150. La tabella a `0x40bcd4` porta ai rami `0x40ba4e`, `0x40ba55` e `0x40ba39`. I primi due richiamano i dialoghi Windows 126 e 132 tramite `0x4151d0` e `0x415200`. Il terzo imposta la richiesta di uscita a `0x456cec` tramite `0x413f40`. Il motore invoca i dialoghi ScummVM dopo la conclusione dello script dell’hotspot. L’azione 174 consulta la tabella a `0x44e4e8`, ma il callback `0x415d60` del campione GOG ritorna subito. Lettura REA della tabella `ev_66e0e8625362062b6b77acc06046fca5fedc67116b68618da33c0a17ad6ade45`.
 
 Nelle schermate informative, il sottoscript 9304 esegue l’azione 155 se il flag 30 abilita il salvataggio. Il ramo del dispatcher `0x40ba5c` richiama `0x416290`, che mostra il dialogo 136. Dopo la conferma il codice azzera lo stato, chiama `0x408ca0` ed entra in 1/1/1 tramite `0x408e70`. Con il flag 30 disattivato, lo script 9304 usa invece il nodo 49 per tornare al titolo.

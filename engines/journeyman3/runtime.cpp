@@ -37,6 +37,8 @@ namespace {
 
 const int kScreenWidth = 640;
 const int kScreenHeight = 480;
+const uint kDefaultCursorBitmap = 6;
+const Common::Point kDefaultCursorHotspot(9, 4);
 const int kViewportTop = 64;
 const int kViewportHeight = 280;
 const int kViewportBottom = kViewportTop + kViewportHeight;
@@ -160,7 +162,8 @@ GogRuntime::~GogRuntime() {
 		CursorMan.popCursor();
 	if (_cursorInstalled) {
 		CursorMan.popCursor();
-		CursorMan.popCursorPalette();
+		if (!_originalCursorLoaded)
+			CursorMan.popCursorPalette();
 	}
 	for (const AmbientTrack &track : _ambientTracks)
 		if (track.key)
@@ -176,7 +179,18 @@ void GogRuntime::initGameScreen() {
 	const Graphics::PixelFormat format(2, 5, 6, 5, 0, 11, 5, 0, 0);
 	initGraphics(kScreenWidth, kScreenHeight, &format);
 	if (!_cursorInstalled) {
-		CursorMan.setDefaultArrowCursor(true);
+		Common::File file;
+		ImageArchive archive;
+		Graphics::ManagedSurface cursor;
+		_originalCursorLoaded = file.open(_root.getChild("graph.arc")) &&
+		    archive.readIndex(file, ImageKind::kBitmap) &&
+		    loadGraphBitmap(archive, file, kDefaultCursorBitmap, format, cursor) &&
+		    cursor.w == 32 && cursor.h == 32;
+		if (_originalCursorLoaded)
+			CursorMan.pushCursor(cursor.rawSurface(), kDefaultCursorHotspot.x, kDefaultCursorHotspot.y,
+			                     format.RGBToColor(255, 255, 255));
+		else
+			CursorMan.setDefaultArrowCursor(true);
 		_cursorInstalled = true;
 	}
 	CursorMan.showMouse(_inputLocks <= 0);
@@ -2785,10 +2799,10 @@ Common::Error GogRuntime::verifyTitleCommands(Engine &engine, bool playIntro) {
 	_state.setFlag(44, -1);
 	if (enter(1, 1, 1) != Result::kContinue || _room->group != 2 || _room->key != 1 || _node != 50)
 		return Common::Error(Common::kReadingFailed, "Title menu command test setup");
-	if (!_cursorInstalled || !CursorMan.isVisible())
-		return Common::Error(Common::kReadingFailed, "Title menu cursor");
+	if (!_originalCursorLoaded || !CursorMan.isVisible())
+		return Common::Error(Common::kReadingFailed, "Original title menu cursor");
 	if (playIntro)
-		debug("Journeyman 3 introduction check: authored startup reached the title with the cursor visible");
+		debug("Journeyman 3 introduction check: authored startup reached the title with the original cursor visible");
 	const Node &menu = *findNode(*_room, _node);
 	const struct {uint opcode; MenuCommand command;} cases[] = {
 		{153, MenuCommand::kLoad}, {154, MenuCommand::kOptions}, {150, MenuCommand::kQuit}

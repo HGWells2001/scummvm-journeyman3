@@ -1,6 +1,6 @@
 # Verifica
 
-La modalità 55 esegue il ramo originale d’avvio, legge RedOrb.mov, Presto.mov e TDNIS_01.mov dalla cartella GOG e verifica il ritorno del puntatore al menu. I loghi sono riprodotti a velocità normale e il collaudo accelera la decodifica dell’introduzione. Nel normale avvio tutti e tre i filmati usano il clock multimediale.
+La modalità 55 esegue il ramo originale d’avvio, legge RedOrb.mov, Presto.mov e TDNIS_01.mov dalla cartella GOG e verifica che al menu sia visibile la mano caricata da `graph.arc`. Anche la modalità 50 verifica il puntatore. I loghi sono riprodotti a velocità normale e il collaudo accelera la decodifica dell’introduzione. Nel normale avvio tutti e tre i filmati usano il clock multimediale.
 
 La modalità 2 controlla anche gli intervalli dei filmati nei record di stanza e nelle conversazioni. Per il campione GOG sono attesi 1.798 intervalli video e 16 di solo audio. In 29 intervalli il fotogramma finale coincide con il limite del file o lo supera. Il controllo verifica che l’inizio di ogni intervallo ricada nel file e ammette per le camminate lo scarto di un fotogramma previsto dal lettore.
 
