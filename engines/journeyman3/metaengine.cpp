@@ -94,7 +94,19 @@ public:
 			return Common::Error(Common::kReadingFailed, "Legacy.exe script data");
 
 		const int mode = ConfMan.getInt("boot_param");
-		if (mode == 0 || (mode >= 3 && mode <= 44) || mode == 46 || mode == 50) {
+		if (mode == 0) {
+			int saveSlot = ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1;
+			for (;;) {
+				GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts);
+				_runtime = &runtime;
+				const Common::Error result = runtime.start(false, false, *this, saveSlot);
+				_runtime = nullptr;
+				if (result.getCode() != Common::kNoError || !runtime.restartRequested())
+					return result;
+				saveSlot = -1;
+			}
+		}
+		if ((mode >= 3 && mode <= 44) || mode == 46 || mode == 50) {
 			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts);
 			_runtime = &runtime;
 			Common::Error result;
@@ -159,10 +171,9 @@ public:
 			else if (mode == 50)
 				result = runtime.verifyTitleCommands(*this);
 			else
-				result = mode == 3 ? runtime.playLogoActions() : runtime.start(mode != 0, mode == 4, *this,
-				    mode == 0 && ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1);
+				result = mode == 3 ? runtime.playLogoActions() : runtime.start(true, mode == 4, *this, -1);
 			_runtime = nullptr;
-			if (mode != 0 && result.getCode() != Common::kNoError)
+			if (result.getCode() != Common::kNoError)
 				warning("Journeyman 3 test mode %d: %s", mode, result.getDesc().c_str());
 			return result;
 		}

@@ -405,6 +405,11 @@ if (!$titleCommands.Contains($titleReport)) {
     throw "ScummVM did not pass the title commands checkpoint. Log directory: $scratch`n$titleCommands"
 }
 Write-Output $titleReport
+$informationReport = 'Journeyman 3 information menu: saved state and tested cancel and return to title'
+if (!$titleCommands.Contains($informationReport)) {
+    throw "ScummVM did not pass the information menu checkpoint. Log directory: $scratch`n$titleCommands"
+}
+Write-Output $informationReport
 $startup = Invoke-ScummVM -TimeoutMs 3000000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value

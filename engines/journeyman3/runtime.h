@@ -71,6 +71,7 @@ public:
 	Common::Error verifyElDoradoDisguiseJourney(bool continuous, bool revisit = false);
 	Common::Error start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot);
 	Common::Error verifyTitleCommands(Engine &engine);
+	bool restartRequested() const { return _restartRequested; }
 	bool canLoadFromMenu() const;
 	bool canSaveFromMenu() const;
 	Common::Error writeSave(Common::WriteStream &stream) const;
@@ -279,7 +280,7 @@ private:
 	Result dragPanoramaLine(Common::Point anchor, int16 target, int16 minPitch, int16 maxPitch);
 	void queuePanoramaLineTestMove();
 	const Interaction *hitTest(const Node &node, int16 disguise = -1, bool portraitDrag = true);
-	enum class MenuCommand { kNone, kQuit, kLoad, kOptions };
+	enum class MenuCommand { kNone, kQuit, kLoad, kOptions, kTitle };
 	Result runMenuCommand(Engine &engine);
 	Common::Error runMenu(Engine &engine);
 	void trackInput(const Common::Event &event);
@@ -316,6 +317,7 @@ private:
 	int _inputLocks = 0;
 	bool _atMenuPoll = false;
 	MenuCommand _menuCommand = MenuCommand::kNone;
+	bool _restartRequested = false;
 	bool _previousCursorVisible;
 	int16 _backgroundKey = 0;
 	uint32 _timeOrigin = 0;

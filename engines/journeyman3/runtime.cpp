@@ -704,10 +704,17 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 	case 150:
 	case 153:
 	case 154:
+	case 155: {
 		if (action.arity())
 			return Result::kInvalid;
-		_menuCommand = code == 150 ? MenuCommand::kQuit : code == 153 ? MenuCommand::kLoad : MenuCommand::kOptions;
+		switch (code) {
+		case 150: _menuCommand = MenuCommand::kQuit; break;
+		case 153: _menuCommand = MenuCommand::kLoad; break;
+		case 154: _menuCommand = MenuCommand::kOptions; break;
+		case 155: _menuCommand = MenuCommand::kTitle; break;
+		}
 		return Result::kContinue;
+	}
 	case 151:
 	case 152:
 		if (action.arity())
@@ -2605,6 +2612,35 @@ GogRuntime::Result GogRuntime::runMenuCommand(Engine &engine) {
 	release.mouse = _mouse;
 	trackInput(release);
 	const PauseToken pause = engine.pauseEngine();
+	if (command == MenuCommand::kTitle) {
+		_atMenuPoll = true;
+		const bool canSave = canSaveFromMenu();
+		_atMenuPoll = false;
+
+		if (canSave) {
+			Common::U32StringArray alternatives;
+			alternatives.push_back(_("Return without saving"));
+			alternatives.push_back(_("Cancel"));
+			GUI::MessageDialog confirm(_("Save your game before returning to the main menu?"),
+			                           _("Save and return"), alternatives);
+			const int choice = confirm.runModal();
+			if (choice == GUI::kMessageOK) {
+				_atMenuPoll = true;
+				const bool saved = engine.saveGameDialog();
+				_atMenuPoll = false;
+				if (!saved)
+					return Result::kContinue;
+			} else if (choice != GUI::kMessageAlt) {
+				return Result::kContinue;
+			}
+		} else {
+			GUI::MessageDialog confirm(_("Return to the main menu?"), _("Return"), _("Cancel"));
+			if (confirm.runModal() != GUI::kMessageOK)
+				return Result::kContinue;
+		}
+		_restartRequested = true;
+		return Result::kHalt;
+	}
 	if (command == MenuCommand::kOptions) {
 		GUI::ConfigDialog options;
 		options.runModal();
@@ -2694,9 +2730,39 @@ Common::Error GogRuntime::verifyTitleCommands(Engine &engine) {
 		if (handleInput(menu, event) != Result::kContinue || _menuCommand != test.command || _node != 50)
 			return Common::Error(Common::kReadingFailed, Common::String::format("Title menu command %u", test.opcode));
 	}
+	if (enter(2, 1, 310) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Information menu");
+	_state.setFlag(30, 1);
+	_atMenuPoll = true;
+	Common::MemoryWriteStreamDynamic save(DisposeAfterUse::YES);
+	const Common::Error written = writeSave(save);
+	_atMenuPoll = false;
+	if (written.getCode() != Common::kNoError)
+		return Common::Error(Common::kWritingFailed, "Information menu save");
+	Common::MemoryReadStream savedState(save.getData(), save.size());
+	if (readSave(savedState).getCode() != Common::kNoError || _node != 310)
+		return Common::Error(Common::kReadingFailed, "Restore information menu save");
+
+	const auto confirmReturn = [this, &engine](Common::KeyCode key, uint16 ascii) {
+		if (runRoomScript(2, 1, 9304) != Result::kContinue || _menuCommand != MenuCommand::kTitle)
+			return Result::kInvalid;
+		Common::Event event;
+		event.type = Common::EVENT_KEYDOWN;
+		event.kbd = Common::KeyState(key, ascii);
+		_system.getEventManager()->pushEvent(event);
+		return runMenuCommand(engine);
+	};
+	if (confirmReturn(Common::KEYCODE_ESCAPE, Common::ASCII_ESCAPE) != Result::kContinue || restartRequested())
+		return Common::Error(Common::kReadingFailed, "Cancel return to title");
+	// With the ScummVM save menu unavailable, the primary choice returns directly.
+	_inputLocks = 1;
+	if (confirmReturn(Common::KEYCODE_RETURN, Common::ASCII_RETURN) != Result::kHalt || !restartRequested())
+		return Common::Error(Common::kReadingFailed, "Confirm return to title");
+	_menuCommand = MenuCommand::kQuit;
 	if (runMenuCommand(engine) != Result::kHalt)
 		return Common::Error(Common::kReadingFailed, "Title menu quit");
 	debug("Journeyman 3 title menu: original hotspots selected load, options and quit");
+	debug("Journeyman 3 information menu: saved state and tested cancel and return to title");
 	return Common::kNoError;
 }
 
@@ -2706,7 +2772,13 @@ bool GogRuntime::canLoadFromMenu() const {
 }
 
 bool GogRuntime::canSaveFromMenu() const {
-	return canLoadFromMenu() && _room && hasViewport() && _pictureEnabled && _state.flag(30);
+	if (!canLoadFromMenu() || !_room || !_pictureEnabled || !_state.flag(30))
+		return false;
+	if (hasViewport())
+		return true;
+	// The original information screens can also offer saving after the credits.
+	return _room->group == 2 && _room->key == 1 &&
+	       (_node == 300 || _node == 310 || _node == 311 || _node == 320 || _node == 321 || _node == 330 || _node == 331);
 }
 
 bool GogRuntime::copyTransitionThumbnail(Graphics::Surface &target) const {
