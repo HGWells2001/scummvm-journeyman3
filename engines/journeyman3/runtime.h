@@ -44,7 +44,7 @@ public:
 	Common::Error verifyThreeArtifactsAndCredits();
 	bool copyTransitionThumbnail(Graphics::Surface &target) const;
 	Common::Error verifyElDoradoArtifactReturn();
-	Common::Error verifyShangriLaArtifactReturn(bool fromDoors);
+	Common::Error verifyShangriLaArtifactReturn(bool fromDoors, bool withLotus = false);
 	Common::Error verifyShangriLaWheels(bool approach, bool visitBalcony);
 	Common::Error verifyShangriLaTunnelGate(bool fromArrival);
 	Common::Error verifyShangriLaIdentity36(bool findClues);

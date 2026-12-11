@@ -106,7 +106,7 @@ public:
 				saveSlot = -1;
 			}
 		}
-		if ((mode >= 3 && mode <= 44) || mode == 46 || mode == 50) {
+		if ((mode >= 3 && mode <= 44) || mode == 46 || mode == 50 || mode == 52) {
 			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts);
 			_runtime = &runtime;
 			Common::Error result;
@@ -134,8 +134,8 @@ public:
 				result = runtime.verifyElDoradoArtifactReturn();
 			else if (mode == 18)
 				result = runtime.verifySaveRestore(*this);
-			else if (mode == 19 || mode == 33)
-				result = runtime.verifyShangriLaArtifactReturn(mode == 33);
+			else if (mode == 19 || mode == 33 || mode == 52)
+				result = runtime.verifyShangriLaArtifactReturn(mode == 33, mode == 52);
 			else if (mode == 20)
 				result = runtime.verifyAtlantisArtifactReturn();
 			else if (mode == 21)

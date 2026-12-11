@@ -3737,7 +3737,7 @@ Common::Error GogRuntime::runElDoradoArtifactJourney() {
 	return Common::kNoError;
 }
 
-Common::Error GogRuntime::verifyShangriLaArtifactReturn(bool fromDoors) {
+Common::Error GogRuntime::verifyShangriLaArtifactReturn(bool fromDoors, bool withLotus) {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
 	_unpacedNarrative = true;
@@ -3746,6 +3746,8 @@ Common::Error GogRuntime::verifyShangriLaArtifactReturn(bool fromDoors) {
 	_state.setFlag(342, 1);
 	if (!loadInterfacePanels() || enter(23, 6, fromDoors ? 14 : 20) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Shangri-La artifact setup");
+	if (withLotus && collectItem(16, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Shangri-La artifact setup with lotus already collected");
 	if (fromDoors) {
 		_state.setFlag(336, 1);
 		_state.setFlag(337, 1);
@@ -3804,7 +3806,7 @@ Common::Error GogRuntime::runShangriLaArtifactReturn() {
 			    "Shangri-La walk from %d/%d using segment %d, reached %d/%d, action %u",
 			    fromRoom, fromNode, step.segment, _room->key, _node, _unsupported));
 	}
-	if (verifyWalkStep(43, 16, 5, false) != Result::kContinue || !_state.flag(113))
+	if ((!_state.flag(113) && verifyWalkStep(43, 16, 5, false) != Result::kContinue) || !_state.flag(113))
 		return Common::Error(Common::kReadingFailed, "Shangri-La lotus pickup");
 	_verifyDialogueChoices.push_back(DialogueInput{621, -1});
 	_verifyDialogueChoices.push_back(DialogueInput{616, 0});
