@@ -155,13 +155,19 @@ struct ArtifactTables {
 	byte rotations[13][4];
 };
 
+struct CursorTables {
+	enum { kCount = 28, kItemCount = 21 };
+	byte hotspotX[kCount], hotspotY[kCount];
+	byte itemStyle[kItemCount];
+};
+
 const Room *findRoom(const Common::Array<Room> &rooms, int16 group, int16 room);
 const Node *findNode(const Room &room, int16 node);
 bool testScriptInterpreter();
 bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
                     Common::Array<SoundResource> &sounds, Common::Array<NarrativeCue> &narrativeCues,
                     Common::Array<TimePosition> &timePositions, Common::Array<SoundPanPoint> &soundPan,
-                    ArtifactTables &artifacts);
+                    ArtifactTables &artifacts, CursorTables &cursors);
 
 class ScriptState {
 public:

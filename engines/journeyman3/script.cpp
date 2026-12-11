@@ -433,7 +433,7 @@ bool readNodes(WordStream &stream, Room &room) {
 bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
                     Common::Array<SoundResource> &sounds, Common::Array<NarrativeCue> &narrativeCues,
                     Common::Array<TimePosition> &timePositions, Common::Array<SoundPanPoint> &soundPan,
-                    ArtifactTables &artifacts) {
+                    ArtifactTables &artifacts, CursorTables &cursors) {
 	if (exe.size() != 443904 || !exe.seek(0) ||
 	    Common::computeStreamMD5AsString(exe) != "0a16615d63426eaa3efc31743259e293" || !exe.seek(0))
 		return false;
@@ -464,6 +464,25 @@ bool loadGogScripts(Common::SeekableReadStream &exe, Common::Array<Room> &rooms,
 	memcpy(artifacts.first, first, sizeof(artifacts.first));
 	memcpy(artifacts.last, last, sizeof(artifacts.last));
 	memcpy(artifacts.rotations, rotations, sizeof(artifacts.rotations));
+
+	const byte *hotspotX = data.at(0x453c88, 2 * CursorTables::kCount);
+	const byte *hotspotY = data.at(0x453cc0, 2 * CursorTables::kCount);
+	const byte *itemStyle = data.at(0x4458a0, CursorTables::kItemCount);
+	if (!hotspotX || !hotspotY || !itemStyle)
+		return false;
+	for (uint i = 0; i < CursorTables::kCount; ++i) {
+		const uint x = READ_LE_UINT16(hotspotX + 2 * i);
+		const uint y = READ_LE_UINT16(hotspotY + 2 * i);
+		if (x >= 32 || y >= 32)
+			return false;
+		cursors.hotspotX[i] = x;
+		cursors.hotspotY[i] = y;
+	}
+	for (uint i = 0; i < CursorTables::kItemCount; ++i) {
+		if (itemStyle[i] > 2)
+			return false;
+		cursors.itemStyle[i] = itemStyle[i];
+	}
 
 	Common::Array<SoundPanPoint> loadedPan;
 	for (uint i = 0; i < 5; ++i) {

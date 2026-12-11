@@ -435,6 +435,15 @@ foreach ($closingReport in @(
     }
     Write-Output $closingReport
 }
+$contextCursors = Invoke-ScummVM -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=56', '-d1', $target.Groups[1].Value
+)
+$cursorReport = 'Journeyman 3 cursor check: loaded 28 images and tested walking, item styles, panning and puzzle rotation'
+if (!$contextCursors.Contains($cursorReport)) {
+    throw "ScummVM did not pass the contextual cursor checkpoint. Log directory: $scratch"
+}
+Write-Output $cursorReport
 $titleCommands = Invoke-ScummVM -TimeoutMs 180000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=55', '-d1', $target.Groups[1].Value

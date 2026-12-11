@@ -38,11 +38,12 @@ public:
 	GogRuntime(const Common::FSNode &root, OSystem &system, const Common::Array<Room> &rooms,
 	           const Common::Array<SoundResource> &sounds, const Common::Array<NarrativeCue> &narrativeCues,
 	           const Common::Array<TimePosition> &timePositions, const Common::Array<SoundPanPoint> &soundPan,
-	           const ArtifactTables &artifacts);
+	           const ArtifactTables &artifacts, const CursorTables &cursors);
 	~GogRuntime() override;
 
 	Common::Error playLogoActions();
 	Common::Error verifyClosingCinematics();
+	Common::Error verifyContextCursors();
 	Common::Error verifyThreeArtifactsAndCredits();
 	bool copyTransitionThumbnail(Graphics::Surface &target) const;
 	Common::Error verifyElDoradoArtifactReturn();
@@ -86,6 +87,9 @@ public:
 
 private:
 	void initGameScreen();
+	void setCursorShape(int16 shape);
+	void updateSceneCursor();
+	int16 interactionCursor(const Interaction &interaction);
 	struct Overlay {
 		Graphics::ManagedSurface image;
 		Common::Point position;
@@ -316,6 +320,7 @@ private:
 	Common::Array<TimePosition> _timePositions;
 	const Common::Array<SoundPanPoint> &_soundPan;
 	const ArtifactTables &_artifacts;
+	const CursorTables &_cursorTables;
 	Common::Array<Common::Array<byte>> _artifactMasks;
 	Graphics::ManagedSurface _artifactTexture;
 	Graphics::ManagedSurface _transitionThumbnail;
@@ -335,6 +340,9 @@ private:
 	bool _previousCursorVisible;
 	bool _cursorInstalled = false;
 	bool _originalCursorLoaded = false;
+	bool _captureCursorActive = false;
+	int16 _cursorShape = -1;
+	Graphics::ManagedSurface _cursorImages[CursorTables::kCount];
 	int16 _backgroundKey = 0;
 	uint32 _timeOrigin = 0;
 	uint32 _lastScriptSecond = 0;

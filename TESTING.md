@@ -2,6 +2,8 @@
 
 La modalità 55 esegue il ramo originale d’avvio, legge RedOrb.mov, Presto.mov e TDNIS_01.mov dalla cartella GOG e verifica che al menu sia visibile la mano caricata da `graph.arc`. Anche la modalità 50 verifica il puntatore. I loghi sono riprodotti a velocità normale e il collaudo accelera la decodifica dell’introduzione. Nel normale avvio tutti e tre i filmati usano il clock multimediale.
 
+La modalità 56 verifica le 28 bitmap, il percorso bloccato e poi disponibile in 22/4/34, le due varianti della mano in base all’oggetto selezionato, il puntatore di panoramica e il ripristino al rilascio. Nel puzzle 3/1/10 sposta il mouse sugli hotspot originali delle cinque rotazioni e controlla la forma mostrata.
+
 La modalità 2 controlla anche gli intervalli dei filmati nei record di stanza e nelle conversazioni. Per il campione GOG sono attesi 1.798 intervalli video e 16 di solo audio. In 29 intervalli il fotogramma finale coincide con il limite del file o lo supera. Il controllo verifica che l’inizio di ogni intervallo ricada nel file e ammette per le camminate lo scarto di un fotogramma previsto dal lettore.
 
 Su un target GOG aggiunto a ScummVM, aggiungere `--boot-param=51 -d1` al comando di avvio per decodificare per intero le tracce video e audio dei MOV. Debug e Release hanno decodificato 167.348 fotogrammi nei 93 MOV con video e 432.249.092 campioni PCM in 108 tracce audio, comprese quelle che il gioco seleziona in alternativa. Il conteggio di fotogrammi, file e tracce coincide con le intestazioni lette tramite FFprobe. La prova verifica la decodifica integrale. La sincronizzazione percepibile di tutte le tracce audio resta da verificare.

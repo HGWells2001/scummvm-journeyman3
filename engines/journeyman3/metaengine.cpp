@@ -96,7 +96,8 @@ public:
 		Common::Array<TimePosition> timePositions;
 		Common::Array<SoundPanPoint> soundPan;
 		ArtifactTables artifacts;
-		if (!loadGogScripts(pe, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts))
+		CursorTables cursors;
+		if (!loadGogScripts(pe, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts, cursors))
 			return Common::Error(Common::kReadingFailed, "Legacy.exe script data");
 
 		const int mode = ConfMan.getInt("boot_param");
@@ -104,7 +105,7 @@ public:
 			int saveSlot = ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1;
 			bool playIntro = saveSlot < 0;
 			for (;;) {
-				GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts);
+				GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts, cursors);
 				_runtime = &runtime;
 				const Common::Error result = runtime.start(false, false, *this, saveSlot, false, playIntro);
 				_runtime = nullptr;
@@ -114,8 +115,8 @@ public:
 				playIntro = false;
 			}
 		}
-		if ((mode >= 3 && mode <= 44) || (mode >= 46 && mode <= 50) || (mode >= 52 && mode <= 55)) {
-			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts);
+		if ((mode >= 3 && mode <= 44) || (mode >= 46 && mode <= 50) || (mode >= 52 && mode <= 56)) {
+			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts, cursors);
 			_runtime = &runtime;
 			Common::Error result;
 			if (mode == 6)
@@ -186,6 +187,8 @@ public:
 				result = runtime.verifyTimeFlybys();
 			else if (mode == 54)
 				result = runtime.verifyArthurOptions(*this);
+			else if (mode == 56)
+				result = runtime.verifyContextCursors();
 			else
 				result = mode == 3 ? runtime.playLogoActions() : runtime.start(true, mode == 4 || mode == 48, *this, -1, mode == 48);
 			_runtime = nullptr;

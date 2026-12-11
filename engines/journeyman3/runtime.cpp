@@ -37,8 +37,17 @@ namespace {
 
 const int kScreenWidth = 640;
 const int kScreenHeight = 480;
-const uint kDefaultCursorBitmap = 6;
-const Common::Point kDefaultCursorHotspot(9, 4);
+enum CursorShape {
+	kCursorPan = 0,
+	kCursorWalk = 1,
+	kCursorWalkFar = 2,
+	kCursorPickup = 4,
+	kCursorDialogue = 5,
+	kCursorPoint = 6,
+	kCursorOpenHand = 7,
+	kCursorGrip = 8,
+	kCursorWalkBlocked = 21
+};
 const int kViewportTop = 64;
 const int kViewportHeight = 280;
 const int kViewportBottom = kViewportTop + kViewportHeight;
@@ -152,9 +161,9 @@ int movieSegmentIndex(const Room &room, int16 key) {
 GogRuntime::GogRuntime(const Common::FSNode &root, OSystem &system, const Common::Array<Room> &rooms,
                        const Common::Array<SoundResource> &sounds, const Common::Array<NarrativeCue> &narrativeCues,
                        const Common::Array<TimePosition> &timePositions, const Common::Array<SoundPanPoint> &soundPan,
-                       const ArtifactTables &artifacts)
+                       const ArtifactTables &artifacts, const CursorTables &cursors)
 	: _root(root), _system(system), _rooms(rooms), _sounds(sounds), _narrativeCues(narrativeCues),
-	  _timePositions(timePositions), _soundPan(soundPan), _artifacts(artifacts),
+	  _timePositions(timePositions), _soundPan(soundPan), _artifacts(artifacts), _cursorTables(cursors),
 	  _previousCursorVisible(CursorMan.isVisible()) {}
 
 GogRuntime::~GogRuntime() {
@@ -181,19 +190,86 @@ void GogRuntime::initGameScreen() {
 	if (!_cursorInstalled) {
 		Common::File file;
 		ImageArchive archive;
-		Graphics::ManagedSurface cursor;
-		_originalCursorLoaded = file.open(_root.getChild("graph.arc")) &&
-		    archive.readIndex(file, ImageKind::kBitmap) &&
-		    loadGraphBitmap(archive, file, kDefaultCursorBitmap, format, cursor) &&
-		    cursor.w == 32 && cursor.h == 32;
-		if (_originalCursorLoaded)
-			CursorMan.pushCursor(cursor.rawSurface(), kDefaultCursorHotspot.x, kDefaultCursorHotspot.y,
-			                     format.RGBToColor(255, 255, 255));
-		else
+		if (file.open(_root.getChild("graph.arc")) && archive.readIndex(file, ImageKind::kBitmap)) {
+			for (uint i = 0; i < CursorTables::kCount; ++i) {
+				Graphics::ManagedSurface &cursor = _cursorImages[i];
+				if (!loadGraphBitmap(archive, file, i, format, cursor) || cursor.w != 32 || cursor.h != 32)
+					cursor.free();
+			}
+		}
+		const Graphics::ManagedSurface &cursor = _cursorImages[kCursorPoint];
+		_originalCursorLoaded = cursor.getPixels() != nullptr;
+		if (_originalCursorLoaded) {
+			CursorMan.pushCursor(cursor.rawSurface(), _cursorTables.hotspotX[kCursorPoint],
+			                     _cursorTables.hotspotY[kCursorPoint], format.RGBToColor(255, 255, 255));
+			_cursorShape = kCursorPoint;
+		} else {
 			CursorMan.setDefaultArrowCursor(true);
+		}
 		_cursorInstalled = true;
 	}
 	CursorMan.showMouse(_inputLocks <= 0);
+}
+
+void GogRuntime::setCursorShape(int16 shape) {
+	if (!_originalCursorLoaded || _captureCursorActive || _draggedIdentity >= 0)
+		return;
+	if (shape >= kCursorPoint && shape <= kCursorPoint + 4) {
+		const int16 item = _state.flag(45);
+		if (item >= 0 && item < CursorTables::kItemCount)
+			shape += 5 * _cursorTables.itemStyle[item];
+	}
+	if (shape < 0 || shape >= CursorTables::kCount || !_cursorImages[shape].getPixels())
+		shape = kCursorPoint;
+	if (shape == _cursorShape)
+		return;
+	const Graphics::ManagedSurface &cursor = _cursorImages[shape];
+	CursorMan.replaceCursor(cursor.rawSurface(), _cursorTables.hotspotX[shape], _cursorTables.hotspotY[shape],
+	                        cursor.format.RGBToColor(255, 255, 255));
+	_cursorShape = shape;
+}
+
+int16 GogRuntime::interactionCursor(const Interaction &interaction) {
+	const int16 cursor = interaction.spatialWords.back();
+	if (cursor >= 0)
+		return cursor;
+	// A negative walking cursor encodes both a segment and the ordinary arrow to display.
+	const int16 limits[] = {-4000, -3000, -2000, -1000};
+	for (uint i = 0; i < ARRAYSIZE(limits); ++i) {
+		if (cursor >= limits[i])
+			continue;
+		const int index = movieSegmentIndex(*_room, limits[i] - cursor);
+		if (index >= 0 && mustStopWalking(_room->movieSegments[index]))
+			return kCursorWalkBlocked;
+		return i < 2 ? kCursorWalkFar : kCursorWalk;
+	}
+	return kCursorPoint;
+}
+
+void GogRuntime::updateSceneCursor() {
+	if (!_originalCursorLoaded || _inputLocks > 0 || _captureCursorActive || _draggedIdentity >= 0 || !_room)
+		return;
+	int16 shape = kCursorPoint;
+	if (_panning)
+		shape = kCursorPan;
+	else if (_panoramaLine)
+		shape = kCursorGrip;
+	else if (!_inventoryGrid.getPixels() && !_identityGrid.getPixels() && !_timeDestinations.getPixels()) {
+		if (hasViewport() && !_identities.empty() && kIdentityDropArea.contains(_mouse))
+			shape = kCursorOpenHand;
+		else if (hasViewport() && !_state.flag(46) && kInventoryPanel.contains(_mouse))
+			shape = kCursorPickup;
+		else if (hasViewport() && ((_arthurHint && kArthurHint.contains(_mouse)) ||
+		         (_arthurComment && kArthurComment.contains(_mouse))))
+			shape = kCursorDialogue;
+		else if (const Node *node = findNode(*_room, _node)) {
+			if (const Interaction *hit = hitTest(*node))
+				shape = interactionCursor(*hit);
+			else if (_panorama.getPixels() && kViewport.contains(_mouse))
+				shape = kCursorPan;
+		}
+	}
+	setCursorShape(shape);
 }
 
 GogRuntime::Result GogRuntime::enter(int16 group, int16 room, int16 node) {
@@ -1376,6 +1452,13 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 			trackInput(event);
 			if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE)
 				return nullptr;
+			Common::Point point;
+			const bool overPickup = pickup && scenePoint(_mouse, point) && pickupLabel->pickupBounds.contains(point);
+			const bool overInventory = inventory && !_state.flag(46) && kInventoryPanel.contains(_mouse);
+			const int16 previousCursor = _cursorShape;
+			setCursorShape(draggingPickup || overPickup || overInventory ? kCursorPickup : kCursorPoint);
+			if (previousCursor != _cursorShape)
+				_system.updateScreen();
 			if (draggingPickup) {
 				if (event.type == Common::EVENT_LBUTTONUP) {
 					draggingPickup = false;
@@ -1384,12 +1467,9 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 				}
 				continue;
 			}
-			if (pickup && event.type == Common::EVENT_LBUTTONDOWN) {
-				Common::Point point;
-				if (scenePoint(_mouse, point) && pickupLabel->pickupBounds.contains(point)) {
-					draggingPickup = true;
-					continue;
-				}
+			if (overPickup && event.type == Common::EVENT_LBUTTONDOWN) {
+				draggingPickup = true;
+				continue;
 			}
 			if (event.type == Common::EVENT_WHEELUP || event.type == Common::EVENT_WHEELDOWN) {
 				first = CLIP(first + (event.type == Common::EVENT_WHEELUP ? -1 : 1), 0, last);
@@ -1752,6 +1832,7 @@ GogRuntime::Result GogRuntime::captureIdentity(int16 identity, int16 guard) {
 
 	_state.setFlag(guard, 0);
 	_panning = false;
+	_captureCursorActive = true;
 	CursorMan.pushCursor(drag.rawSurface(), drag.w / 2, drag.h / 2, format.RGBToColor(255, 255, 255));
 	present();
 	bool canceled = false;
@@ -1788,6 +1869,7 @@ GogRuntime::Result GogRuntime::captureIdentity(int16 identity, int16 guard) {
 		_system.delayMillis(10);
 	}
 	CursorMan.popCursor();
+	_captureCursorActive = false;
 	if (Engine::shouldQuit())
 		return Result::kHalt;
 	if (targeted && !canceled) {
@@ -3102,6 +3184,7 @@ void GogRuntime::present(int black, int white) {
 		}
 		return;
 	}
+	updateSceneCursor();
 	if (_panorama.getPixels()) {
 		presentPanorama(90, white, black);
 		return;
@@ -3632,6 +3715,76 @@ Common::Error GogRuntime::playLogoActions() {
 		}
 	}
 	return movies == 2 ? Common::kNoError : Common::Error(Common::kReadingFailed, "QuickTime logo actions missing");
+}
+
+Common::Error GogRuntime::verifyContextCursors() {
+	initGameScreen();
+	for (const auto &cursor : _cursorImages) {
+		if (!cursor.getPixels())
+			return Common::Error(Common::kReadingFailed, "Cursor bitmap");
+	}
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	if (!loadInterfacePanels() || enter(22, 4, 34) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Walking cursor setup");
+	const Node &walk = *findNode(*_room, _node);
+	const Interaction &path = walk.interactions.front();
+	Common::Event event;
+	event.type = Common::EVENT_MOUSEMOVE;
+	if (!pointAtSceneRect(&path.spatialWords[0], event.mouse) ||
+	    handleInput(walk, event) != Result::kContinue || hitTest(walk) != &path)
+		return Common::Error(Common::kReadingFailed, "Walking cursor hotspot");
+	updateSceneCursor();
+	if (_cursorShape != kCursorWalkBlocked)
+		return Common::Error(Common::kReadingFailed, "Blocked walking cursor");
+	_state.setFlag(45, 1);
+	updateSceneCursor();
+	if (_cursorShape != kCursorWalkFar)
+		return Common::Error(Common::kReadingFailed, "Unblocked walking cursor");
+	// Choose the free panel area to verify the selected object's pointing style.
+	_mouse = Common::Point(0, 0);
+	updateSceneCursor();
+	if (_cursorShape != 11)
+		return Common::Error(Common::kReadingFailed, "Item cursor style");
+	_state.setFlag(45, 10);
+	updateSceneCursor();
+	if (_cursorShape != 16)
+		return Common::Error(Common::kReadingFailed, "Second item cursor style");
+	_state.setFlag(45, 0);
+	event.mouse = Common::Point(kViewport.right - 1, kViewport.top + kViewport.height() / 2);
+	if (handleInput(walk, event) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Free panorama cursor setup");
+	updateSceneCursor();
+	if (_cursorShape != kCursorPan)
+		return Common::Error(Common::kReadingFailed, "Free panorama cursor");
+	event.type = Common::EVENT_LBUTTONDOWN;
+	if (handleInput(walk, event) != Result::kContinue || !_panning)
+		return Common::Error(Common::kReadingFailed, "Panning cursor press");
+	updateSceneCursor();
+	if (_cursorShape != kCursorPan)
+		return Common::Error(Common::kReadingFailed, "Panning cursor");
+	event.type = Common::EVENT_LBUTTONUP;
+	event.mouse = Common::Point(0, 0);
+	if (handleInput(walk, event) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Panning cursor release");
+	updateSceneCursor();
+	if (_cursorShape != kCursorPoint || enter(3, 1, 10) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Puzzle cursor setup");
+	const Node &puzzle = *findNode(*_room, _node);
+	for (int16 shape = 23; shape < CursorTables::kCount; ++shape) {
+		const auto target = Common::find_if(puzzle.interactions.begin(), puzzle.interactions.end(),
+		    [shape](const Interaction &entry) { return !entry.spatialWords.empty() && entry.spatialWords.back() == shape; });
+		event.type = Common::EVENT_MOUSEMOVE;
+		if (target == puzzle.interactions.end() || !pointAtSceneRect(&target->spatialWords[0], event.mouse) ||
+		    handleInput(puzzle, event) != Result::kContinue)
+			return Common::Error(Common::kReadingFailed, "Puzzle rotation hotspot");
+		updateSceneCursor();
+		if (_cursorShape != shape)
+			return Common::Error(Common::kReadingFailed, "Puzzle rotation cursor");
+	}
+	debug("Journeyman 3 cursor check: loaded 28 images and tested walking, item styles, panning and puzzle rotation");
+	return Common::kNoError;
 }
 
 Common::Error GogRuntime::verifyClosingCinematics() {
