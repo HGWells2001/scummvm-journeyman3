@@ -1088,6 +1088,7 @@ GogRuntime::Result GogRuntime::playConversationClip(const Conversation &conversa
 	presentation.segmentFrameRate = 15;
 	presentation.preserveScreen = hasViewport();
 	presentation.allowAudioOnly = true;
+	presentation.unpaced = _unpacedRoute;
 	const Common::Functor0Mem<void, GogRuntime> ambience(this, &GogRuntime::updateAmbience);
 	presentation.onTick = &ambience;
 	MoviePlayback playback;
@@ -3291,6 +3292,7 @@ GogRuntime::Result GogRuntime::playMovieRange(const Room &room, const MovieSegme
 	presentation.segmentFrameRate = 15;
 	presentation.lastFrameImage = lastFrame;
 	presentation.walk = walk;
+	presentation.unpaced = _unpacedRoute;
 	presentation.enableAlternateAudio = _state.flag(25);
 	_state.setFlag(25, 0);
 	const Common::Functor0Mem<void, GogRuntime> ambience(this, &GogRuntime::updateAmbience);
@@ -3904,6 +3906,11 @@ Common::Error GogRuntime::runShangriLaPalaceDisguise(bool findClues) {
 	    verifyWalkStep(69, 24, 10, true) != Result::kContinue ||
 	    verifyWalkStep(69, 20, 4, true) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Shangri-La return from the palace dialogue");
+	if (_state.flag(71) && !_state.flag(92)) {
+		if (verifyWalkStep(64, 3, 5, false) != Result::kContinue || exchangeShangriLaGuardDisguise() != Result::kContinue ||
+		    verifyWalkStep(69, 4, 4, true) != Result::kContinue)
+			return Common::Error(Common::kReadingFailed, "Shangri-La palace detour for identity 40");
+	}
 	if (verifyWalkStep(69, 5, 16, false) != Result::kContinue || _room->key != 1 ||
 	    verifyWalkStep(64, 1002, 116, false) != Result::kContinue ||
 	    verifyWalkStep(68, 25, 5, false) != Result::kContinue ||
@@ -4006,13 +4013,19 @@ Common::Error GogRuntime::verifyShangriLaIdentity40() {
 	*position = TimePosition{23, 2, 5, 0, 0, 0};
 	if (!loadInterfacePanels() || enter(21, 2, 11) != Result::kContinue || verifyIdentityCapture(19, 199) != Result::kContinue ||
 	    verifyTimePanelSelection(2) != Result::kContinue || _room->group != 23 || _room->key != 2 || _node != 5 ||
-	    verifyDisguiseDrop(19) != Result::kContinue || _state.flag(71) ||
-	    verifyIdentityCapture(40, 274) != Result::kContinue || !_state.flag(92))
+	    exchangeShangriLaGuardDisguise() != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, Common::String::format(
 		    "Shangri-La exchange of identities 19 and 40, scene %d/%d/%d, action %u",
 		    _room->group, _room->key, _node, _unsupported));
 	debug("Journeyman 3 Shangri-La identity check: captured identity 19 in Atlantis and exchanged it for 40");
 	return Common::kNoError;
+}
+
+GogRuntime::Result GogRuntime::exchangeShangriLaGuardDisguise() {
+	if (verifyDisguiseDrop(19) != Result::kContinue || _state.flag(71) ||
+	    verifyIdentityCapture(40, 274) != Result::kContinue || !_state.flag(92))
+		return Result::kInvalid;
+	return Result::kContinue;
 }
 
 Common::Error GogRuntime::verifyShangriLaWheels(bool approach, bool visitBalcony) {
@@ -4730,7 +4743,13 @@ Common::Error GogRuntime::verifyAtlantisCanalDisguise(bool continueToShangriLa) 
 		return Common::Error(Common::kReadingFailed, "Atlantis return to the canal disguise exchange");
 	if (!continueToShangriLa)
 		return Common::kNoError;
-	if (grantIdentity(31) != Result::kContinue || verifyTimePanelSelection(2) != Result::kContinue ||
+	if (grantIdentity(31) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Shangri-La canal disguise setup for the saved arrival");
+	return runShangriLaFromCanalDisguise();
+}
+
+Common::Error GogRuntime::runShangriLaFromCanalDisguise() {
+	if (verifyTimePanelSelection(2) != Result::kContinue ||
 	    _room->group != 23 || _room->key != 3 || _node != 17 ||
 	    verifyWalkStep(64, 1003, 15, false) != Result::kContinue || verifyWalkStep(71, 3, 16, true) != Result::kContinue ||
 	    verifyWalkStep(71, 3, 5, true) != Result::kContinue || verifyWalkStep(71, 3, 6, true) != Result::kContinue ||
@@ -4739,6 +4758,87 @@ Common::Error GogRuntime::verifyAtlantisCanalDisguise(bool continueToShangriLa) 
 		    "Shangri-La canal disguise approach, room %d, node %d, action %u", _room->key, _node, _unsupported));
 	debug("Journeyman 3 Shangri-La canal disguise: reached the tunnel using the return saved at 23/3/17");
 	return runShangriLaTunnelDisguise(18, 12);
+}
+
+Common::Error GogRuntime::runShangriLaFromTunnelToPalace() {
+	for (int16 waypoint : {10, 9, 8, 7, 6, 5}) {
+		if (verifyWalkStep(71, 15, waypoint, true) != Result::kContinue)
+			return Common::Error(Common::kReadingFailed, Common::String::format(
+			    "Shangri-La circular walk from the tunnel disguise, expected node %d, reached %d", waypoint, _node));
+	}
+	if (verifyWalkStep(64, 27, 4, false) != Result::kContinue ||
+	    verifyWalkStep(64, 28, 19, false) != Result::kContinue || _room->key != 5 ||
+	    verifyWalkStep(67, 47, 18, false) != Result::kContinue || verifyWalkStep(68, 29, 16, false) != Result::kContinue ||
+	    verifyWalkStep(64, 31, 15, false) != Result::kContinue || verifyWalkStep(68, 32, 9, false) != Result::kContinue ||
+	    verifyWalkStep(68, 20, 10, true) != Result::kContinue || verifyWalkStep(68, 16, 3, false) != Result::kContinue ||
+	    verifyWalkStep(68, 8, 2, true) != Result::kContinue || _room->key != 5)
+		return Common::Error(Common::kReadingFailed, Common::String::format(
+		    "Shangri-La approach from the tunnel disguise to the palace, room %d, node %d, action %u", _room->key, _node, _unsupported));
+	return runShangriLaPalaceDisguise(true);
+}
+
+Common::Error GogRuntime::verifyShangriLaFinalJourney() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_unpacedNarrative = true;
+	_unpacedRoute = true;
+	_state.setFlag(1, 1);
+	_state.setFlag(31, 21);
+	_state.setFlag(32, 22);
+	_state.setFlag(33, 23);
+	_state.setFlag(35, 1);
+	_state.setFlag(44, -1);
+	_state.setFlag(119, 2);
+	_state.setFlag(120, 4);
+	_state.setFlag(121, 7);
+	_state.setFlag(122, 10);
+	for (int16 flag : {229, 245, 290, 295, 303, 308, 309, 310, 313, 314, 315, 331, 342})
+		_state.setFlag(flag, 1);
+	for (TimePosition &position : _timePositions)
+		if (position.group == 23)
+			position = TimePosition{23, 3, 17, 0, 0, 0};
+	if (!loadInterfacePanels() || enter(2, 1, 101) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Shangri-La journey setup after the second delivery");
+	for (int16 identity : {13, 18, 19, 31})
+		if (grantIdentity(identity) != Result::kContinue)
+			return Common::Error(Common::kReadingFailed, "Shangri-La journey starting identities");
+	return runShangriLaFinalJourney();
+}
+
+Common::Error GogRuntime::runShangriLaFinalJourney() {
+	const Common::Error tunnel = runShangriLaFromCanalDisguise();
+	if (tunnel.getCode() != Common::kNoError)
+		return tunnel;
+	const Common::Error palace = runShangriLaFromTunnelToPalace();
+	if (palace.getCode() != Common::kNoError)
+		return palace;
+	if (!_state.flag(88) || !_state.flag(90) || !_state.flag(92))
+		return Common::Error(Common::kReadingFailed, "Shangri-La active identities after visiting the palace");
+	if (verifyWalkStep(68, 20, 10, true) != Result::kContinue || verifyWalkStep(68, 16, 3, false) != Result::kContinue ||
+	    verifyWalkStep(68, 8, 2, true) != Result::kContinue || _room->key != 5)
+		return Common::Error(Common::kReadingFailed, "Shangri-La return from the palace to the tunnel entrance path");
+	const Common::Error entry = verifyShangriLaTunnelEntry();
+	if (entry.getCode() != Common::kNoError)
+		return entry;
+	const Common::Error solution = verifyShangriLaTunnelSolution();
+	if (solution.getCode() != Common::kNoError)
+		return solution;
+	const Common::Error reward = verifyShangriLaGateReward();
+	if (reward.getCode() != Common::kNoError)
+		return reward;
+	const Common::Error wheels = runShangriLaGateToWheels();
+	if (wheels.getCode() != Common::kNoError)
+		return wheels;
+	const Common::Error doors = verifyShangriLaRemainingDoors();
+	if (doors.getCode() != Common::kNoError)
+		return doors;
+	const Common::Error delivery = runShangriLaArtifactReturn();
+	if (delivery.getCode() != Common::kNoError)
+		return delivery;
+	if (!verifiedArtifactDelivery(2) || !_state.flag(229) || !_state.flag(245) || !_state.flag(298))
+		return Common::Error(Common::kReadingFailed, "Shangri-La delivery did not open the final puzzle");
+	debug("Journeyman 3 Shangri-La final journey: reached the final puzzle using the identities earned during the route");
+	return runClosingPuzzle();
 }
 
 GogRuntime::Result GogRuntime::exchangeAtlantisCanalDisguise() {

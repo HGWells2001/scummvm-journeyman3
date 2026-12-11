@@ -2,7 +2,9 @@
 
 **INCOMPLETO.** Il modulo ScummVM riconosce l’edizione GOG, apre il menu principale con il suo audio e interpreta il primo pulsante. Nuova partita esegue i due filmati narrativi e raggiunge il primo nodo panoramico 2/1/1. Il motore mostra il panorama originale con quattro sovrapposizioni e quattro punti luce. Il motore mostra anche i pannelli base dell’interfaccia ed esegue tutte le azioni d’ingresso del nodo. L’azione 89 riproduce le prime animazioni nell’inquadratura panoramica. Lo script decide quando avviarle usando le condizioni e il timer originali. Nel primo panorama è possibile ruotare la visuale con il mouse, raccogliere il primo oggetto e completare il primo viaggio temporale. Il collaudo raggiunge il nodo 11/1/9, con panorama, oscillazione della visuale e audio ambientale. Il primo hotspot avvia la camminata verso il nodo 11/1/7 e lo script prosegue nell’animazione che conduce a 11/1/207. L’interazione successiva esegue il primo dialogo e l’introduzione di Arthur, quindi riporta al panorama 11/1/7.
 
-Ultima revisione pubblicata con un nuovo percorso verificato `70d3bb6`. La revisione `02ee0b4` ha collegato i pulsanti del menu principale.
+La revisione `d84a4cd` ha collegato i filmati originali ai viaggi temporali. La revisione `02ee0b4` ha collegato i pulsanti del menu principale.
+
+- La modalità 47 ha raggiunto i titoli di coda partendo dal centro temporale con due consegne già registrate. Ha ottenuto le identità necessarie lungo il percorso, consegnato l’artefatto di Shangri-La e risolto l’enigma conclusivo. Un’altra sessione, partita da Nuova partita, ha consegnato l’artefatto di El Dorado e ha ripreso il viaggio verso Atlantide.
 
 - Debug e Release decodificano tutti i 167.348 fotogrammi dei 93 MOV con video del campione GOG. La revisione `5f2575e` verifica i riferimenti a 1.814 intervalli di navigazione e dialogo nei filmati originali.
 

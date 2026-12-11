@@ -1,5 +1,7 @@
 # Ripresa
 
+I collaudi interrotti il 10 dicembre si fermano nei log senza chiusura del motore. Le sessioni riavviate l’11 dicembre scrivono in `work/restarted-shangri-final-release.log`, `work/restarted-shangri-final-debug.log` e `work/restarted-new-game-to-credits.log`. La Release con accelerazione delle transizioni e dei dialoghi video nelle sole modalità 47 e 48 scrive rispettivamente in `work/shangri-fast.log` e `work/continuous-fast.log`. I log del motore sono nelle cartelle `journeyman3-smoke-*` in `%TEMP%`. La modalità 48 salva nei due slot di prova dopo le consegne. La 49 riparte da uno di quei salvataggi nel centro temporale.
+
 Le modalità 36–38 verificano in Debug e Release le acquisizioni di 36, 38 e 40. I punti di partenza preparano rispettivamente gli indizi del dialogo, l’identità 17 all’accesso dei tunnel e la liberazione della guardia ad Atlantide con Shangri-La già disponibile. Resta da ripercorrere questi prerequisiti in una sola partita e collegare le acquisizioni alle porte.
 
 La modalità 35 ha collegato le tre consegne al finale con punti di ripresa preparati a 22/1/14, 21/7/9 e 23/6/14. Il passaggio da ognuna delle tre epoche alla successiva e al finale è passato in Debug e Release. Per il percorso da Nuova partita resta da raggiungere queste posizioni con le interazioni originali e con lo stato costruito durante la stessa partita.

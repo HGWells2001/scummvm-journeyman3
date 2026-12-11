@@ -108,7 +108,7 @@ public:
 				saveSlot = -1;
 			}
 		}
-		if ((mode >= 3 && mode <= 44) || mode == 46 || mode == 50 || mode == 52 || mode == 53) {
+		if ((mode >= 3 && mode <= 44) || mode == 46 || mode == 47 || mode == 50 || mode == 52 || mode == 53) {
 			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts);
 			_runtime = &runtime;
 			Common::Error result;
@@ -170,6 +170,8 @@ public:
 				result = runtime.verifyShangriLaGateConversation();
 			else if (mode == 46)
 				result = runtime.verifyShangriLaGateToWheels();
+			else if (mode == 47)
+				result = runtime.verifyShangriLaFinalJourney();
 			else if (mode == 50)
 				result = runtime.verifyTitleCommands(*this);
 			else if (mode == 53)

@@ -50,6 +50,7 @@ public:
 	Common::Error verifyShangriLaIdentity36(bool findClues);
 	Common::Error verifyShangriLaGateConversation();
 	Common::Error verifyShangriLaGateToWheels();
+	Common::Error verifyShangriLaFinalJourney();
 	Common::Error verifyShangriLaIdentity38();
 	Common::Error verifyShangriLaIdentity40();
 	Common::Error verifyAtlantisArtifactReturn();
@@ -250,7 +251,11 @@ private:
 	Result exchangeAtlantisCanalDisguise();
 	Common::Error runShangriLaTunnelDisguise(int16 variant, int16 restored);
 	Common::Error runShangriLaPalaceDisguise(bool findClues);
+	Common::Error runShangriLaFromCanalDisguise();
+	Common::Error runShangriLaFromTunnelToPalace();
+	Common::Error runShangriLaFinalJourney();
 	Result openShangriLaVillageGate();
+	Result exchangeShangriLaGuardDisguise();
 	Common::Error runAtlantisIslandArtifact();
 	Common::Error verifyAtlantisRockGate();
 	Common::Error runAtlantisArthurClue(bool openRocks);
@@ -396,6 +401,7 @@ private:
 	bool _pictureEnabled = true;
 	bool _selectingAmbience = false;
 	bool _unpacedNarrative = false;
+	bool _unpacedRoute = false;
 	bool _useConfiguredFlybys = false;
 	struct DialogueInput {
 		int16 label;

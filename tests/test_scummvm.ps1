@@ -280,6 +280,10 @@ foreach ($shangriArtifactReport in @(
     Write-Output $shangriArtifactReport
 }
 $shangriIdentityCases = @(
+    @{ Mode = 47; Reports = @(
+        'Journeyman 3 Shangri-La final journey: reached the final puzzle using the identities earned during the route',
+        'Journeyman 3 closing check: returned to original scene 2/1/310 after the credits'
+    )}
     @{ Mode = 52; Reports = @(
         'Journeyman 3 dialogue inventory check: selected the lotus and empty hand in the same conversation',
         'Journeyman 3 Shangri-La artifact check: recovered identity 41, completed option 621 and delivered the artifact'
