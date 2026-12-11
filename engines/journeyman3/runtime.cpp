@@ -168,6 +168,7 @@ GogRuntime::~GogRuntime() {
 			_system.getMixer()->stopHandle(track.handle);
 	_system.getMixer()->stopHandle(_effectSound);
 	_system.getMixer()->stopHandle(_speechSound);
+	_system.getMixer()->stopHandle(_arthurCueSound);
 	_system.getMixer()->stopHandle(_stingerSound);
 	CursorMan.showMouse(_previousCursorVisible);
 }
@@ -187,6 +188,8 @@ GogRuntime::Result GogRuntime::enter(int16 group, int16 room, int16 node) {
 	_swayPeriod = 0;
 	_room = destination;
 	_node = node;
+	_arthurHint = _arthurComment = _pendingArthurHint = 0;
+	_arthurAutoHintAvailable = true;
 	_overlays.clear();
 	_artifactCondition = 0;
 	_movieSourceRoom = nullptr;
@@ -626,6 +629,10 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			return Result::kInvalid;
 		if (state.flag(a) || (code == 130 && _system.getMixer()->isSoundHandleActive(_speechSound)))
 			return Result::kContinue;
+		if (arthurMode() == ArthurMode::kQuiet) {
+			_pendingArthurHint = a;
+			return Result::kContinue;
+		}
 		return startSpeech(a);
 	case 132:
 		if (action.arity())
@@ -665,7 +672,7 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 	case 139:
 		if (action.arity() != 1 || a <= 0 || a >= 2048)
 			return Result::kInvalid;
-		if (!state.flag(a)) {
+		if (!state.flag(a) && arthurMode() != ArthurMode::kQuiet) {
 			state.setFlag(a, 1);
 			state.setFlag(25, 1);
 			state.setFlag(26, 1);
@@ -1007,6 +1014,8 @@ GogRuntime::Result GogRuntime::startSpeech(int16 key) {
 	mixer->stopHandle(_speechSound);
 	mixer->playStream(Audio::Mixer::kSpeechSoundType, &_speechSound, sound);
 	_speechKey = key;
+	if (_pendingArthurHint == key)
+		_pendingArthurHint = 0;
 	_state.setFlag(key, 1);
 	refreshSpeechState();
 	debug("Journeyman 3 speech: cue %d, directory %s, clip %s",
@@ -1981,7 +1990,7 @@ GogRuntime::Result GogRuntime::jumpToTimeZone(int16 slot) {
 
 	*source = TimePosition{source->group, _room->key, _node, float(_pitch), float(_yaw), _state.flag(45)};
 	_timeBanner.free();
-	const bool showFlyby = _useConfiguredFlybys && ConfMan.getBool("time_flybys");
+	const bool showFlyby = _useConfiguredOptions && ConfMan.getBool("time_flybys");
 	const Result result = playTimeDeparture(!showFlyby);
 	if (result != Result::kContinue)
 		return result;
@@ -2319,12 +2328,44 @@ GogRuntime::Result GogRuntime::runArthurRules(int16 key) {
 	return result;
 }
 
+ArthurMode GogRuntime::arthurMode() const {
+	if (_useConfiguredOptions) {
+		const int setting = ConfMan.getInt("arthur_comments");
+		if (setting == int(ArthurMode::kChatty) || setting == int(ArthurMode::kQuiet))
+			return ArthurMode(setting);
+	}
+	return ArthurMode::kNormal;
+}
+
 GogRuntime::Result GogRuntime::updateArthur() {
 	if (!_state.flag(47) || (_state.flag(28) && _system.getMixer()->isSoundHandleActive(_speechSound)))
 		return Result::kContinue;
+	const int16 previousHint = _arthurHint;
 	_arthurHint = _arthurComment = 0;
 	const Result global = runArthurRules(-999);
-	return global == Result::kContinue ? runArthurRules(_node) : global;
+	if (global != Result::kContinue)
+		return global;
+	const Result local = runArthurRules(_node);
+	if (local != Result::kContinue || !_useConfiguredOptions)
+		return local;
+	if (_pendingArthurHint && !_state.flag(_pendingArthurHint))
+		_arthurHint = _pendingArthurHint;
+	if (!_arthurHint || _system.getMixer()->isSoundHandleActive(_speechSound))
+		return Result::kContinue;
+
+	const ArthurMode mode = arthurMode();
+	if (mode == ArthurMode::kChatty && _arthurAutoHintAvailable) {
+		_arthurAutoHintAvailable = false;
+		return startSpeech(_arthurHint);
+	}
+	if (mode == ArthurMode::kNormal && !previousHint && ConfMan.getBool("arthur_comment_cue")) {
+		Audio::RewindableAudioStream *cue = openSound(_root.getChild("J3data"), 1008, true);
+		if (cue) {
+			_system.getMixer()->stopHandle(_arthurCueSound);
+			_system.getMixer()->playStream(Audio::Mixer::kSFXSoundType, &_arthurCueSound, cue);
+		}
+	}
+	return Result::kContinue;
 }
 
 GogRuntime::Result GogRuntime::hover(const Node &node) {
@@ -2810,7 +2851,7 @@ Common::Error GogRuntime::writeSave(Common::WriteStream &stream) const {
 	if (!canSaveFromMenu())
 		return Common::kWritingFailed;
 	stream.writeUint32BE(MKTAG('J', 'M', '3', 'S'));
-	stream.writeByte(1);
+	stream.writeByte(2);
 	stream.writeSint16LE(_room->group);
 	stream.writeSint16LE(_room->key);
 	stream.writeSint16LE(_node);
@@ -2818,6 +2859,8 @@ Common::Error GogRuntime::writeSave(Common::WriteStream &stream) const {
 	stream.writeFloatLE(float(_yaw));
 	stream.writeSint16LE(_arthurHint);
 	stream.writeSint16LE(_arthurComment);
+	stream.writeSint16LE(_pendingArthurHint);
+	stream.writeByte(_arthurAutoHintAvailable);
 	stream.writeUint32LE(_randomSeed);
 	stream.writeByte(_timeBanner.getPixels() != nullptr);
 	for (uint index = 0; index < 2048; ++index)
@@ -2838,7 +2881,10 @@ Common::Error GogRuntime::writeSave(Common::WriteStream &stream) const {
 }
 
 Common::Error GogRuntime::readSave(Common::SeekableReadStream &stream) {
-	if (stream.readUint32BE() != MKTAG('J', 'M', '3', 'S') || stream.readByte() != 1)
+	if (stream.readUint32BE() != MKTAG('J', 'M', '3', 'S'))
+		return Common::kReadingFailed;
+	const byte version = stream.readByte();
+	if (version != 1 && version != 2)
 		return Common::kReadingFailed;
 	const int16 group = stream.readSint16LE();
 	const int16 room = stream.readSint16LE();
@@ -2847,11 +2893,14 @@ Common::Error GogRuntime::readSave(Common::SeekableReadStream &stream) {
 	const float yaw = stream.readFloatLE();
 	const int16 hint = stream.readSint16LE();
 	const int16 comment = stream.readSint16LE();
+	const int16 pendingHint = version >= 2 ? stream.readSint16LE() : 0;
+	const byte autoHintAvailable = version >= 2 ? stream.readByte() : 1;
 	const uint32 randomSeed = stream.readUint32LE();
 	const byte banner = stream.readByte();
 	const Room *destination = findRoom(_rooms, group, room);
 	if (!destination || !findNode(*destination, node) || !std::isfinite(pitch) || !std::isfinite(yaw) ||
-	    hint < 0 || hint >= 2048 || comment < 0 || comment >= 2048 || banner > 1)
+	    hint < 0 || hint >= 2048 || comment < 0 || comment >= 2048 ||
+	    pendingHint < 0 || pendingHint >= 2048 || autoHintAvailable > 1 || banner > 1)
 		return Common::kReadingFailed;
 	ScriptState state;
 	for (uint index = 0; index < 2048; ++index)
@@ -2896,6 +2945,7 @@ Common::Error GogRuntime::readSave(Common::SeekableReadStream &stream) {
 
 	auto *mixer = _system.getMixer();
 	mixer->stopHandle(_speechSound);
+	mixer->stopHandle(_arthurCueSound);
 	mixer->stopHandle(_effectSound);
 	_state = state;
 	_timePositions = Common::move(positions);
@@ -2906,8 +2956,6 @@ Common::Error GogRuntime::readSave(Common::SeekableReadStream &stream) {
 	_timeBanner.free();
 	_inventoryPreviewItem = -1;
 	_speechKey = 0;
-	_arthurHint = hint;
-	_arthurComment = comment;
 	_randomSeed = randomSeed;
 	_timeOrigin = _system.getMillis();
 	_lastScriptSecond = 0;
@@ -2920,6 +2968,10 @@ Common::Error GogRuntime::readSave(Common::SeekableReadStream &stream) {
 	_yaw = yaw;
 	if (enter(group, room, node) != Result::kContinue)
 		return Common::kReadingFailed;
+	_arthurHint = hint;
+	_arthurComment = comment;
+	_pendingArthurHint = pendingHint;
+	_arthurAutoHintAvailable = autoHintAvailable;
 	_pitch = pitch;
 	_yaw = yaw;
 	if (setAmbience(100, ambientFadeMillis(30)) != Result::kContinue ||
@@ -5940,10 +5992,72 @@ GogRuntime::Result GogRuntime::verifyTimePanelSelection(int chosenSlot) {
 	return Result::kContinue;
 }
 
+Common::Error GogRuntime::verifyArthurOptions(Engine &engine) {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_useConfiguredOptions = true;
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	if (!loadInterfacePanels() || enter(21, 2, 9) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Arthur options test setup");
+	Common::Event cancel;
+	cancel.type = Common::EVENT_KEYDOWN;
+	cancel.kbd = Common::KeyState(Common::KEYCODE_ESCAPE, Common::ASCII_ESCAPE);
+	_system.getEventManager()->pushEvent(cancel);
+	_menuCommand = MenuCommand::kOptions;
+	if (runMenuCommand(engine) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Arthur options dialog");
+	_state.setFlag(47, 1);
+	_state.setFlag(207, 1);
+	_pitch = 22;
+	_yaw = 0;
+	const char *domain = Common::ConfigManager::kTransientDomain;
+	Audio::Mixer *mixer = _system.getMixer();
+	ConfMan.setInt("arthur_comments", int(ArthurMode::kNormal), domain);
+	ConfMan.setBool("arthur_comment_cue", true, domain);
+	if (updateArthur() != Result::kContinue || _arthurHint != 1223 ||
+	    !mixer->isSoundHandleActive(_arthurCueSound) || mixer->isSoundHandleActive(_speechSound))
+		return Common::Error(Common::kReadingFailed, Common::String::format(
+		    "Arthur Normal mode, hint %d, cue %d", _arthurHint, mixer->isSoundHandleActive(_arthurCueSound)));
+
+	ConfMan.setInt("arthur_comments", int(ArthurMode::kChatty), domain);
+	if (updateArthur() != Result::kContinue || !_state.flag(1223) ||
+	    !mixer->isSoundHandleActive(_speechSound) || _arthurAutoHintAvailable)
+		return Common::Error(Common::kReadingFailed, "Arthur Chatty automatic comment");
+	mixer->stopHandle(_speechSound);
+
+	ConfMan.setInt("arthur_comments", int(ArthurMode::kQuiet), domain);
+	_state.setFlag(567, 1);
+	_state.setFlag(30, 1);
+	if (updateArthur() != Result::kContinue || _pendingArthurHint != 1234 ||
+	    _arthurHint != 1234 || !_state.flag(196) || _state.flag(1234) || mixer->isSoundHandleActive(_speechSound))
+		return Common::Error(Common::kReadingFailed, "Arthur Quiet deferral");
+	Common::MemoryWriteStreamDynamic save(DisposeAfterUse::YES);
+	_atMenuPoll = true;
+	const Common::Error written = writeSave(save);
+	_atMenuPoll = false;
+	if (written.getCode() != Common::kNoError)
+		return written;
+	Common::MemoryReadStream savedState(save.getData(), save.size());
+	const Common::Error restored = readSave(savedState);
+	if (restored.getCode() != Common::kNoError)
+		return restored;
+	if (updateArthur() != Result::kContinue || _pendingArthurHint != 1234 || _arthurHint != 1234)
+		return Common::Error(Common::kReadingFailed, "Reloaded Arthur hint");
+	Common::Event event;
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = Common::Point(kArthurHint.left + 5, kArthurHint.top + 5);
+	if (handleInput(*findNode(*_room, _node), event) != Result::kContinue ||
+	    _pendingArthurHint || !_state.flag(1234) || !mixer->isSoundHandleActive(_speechSound))
+		return Common::Error(Common::kReadingFailed, "Arthur Quiet manual comment");
+	debug("Journeyman 3 Arthur options: notification, automatic comment and saved deferred hint verified");
+	return Common::kNoError;
+}
+
 Common::Error GogRuntime::verifyTimeFlybys() {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
-	_useConfiguredFlybys = true;
+	_useConfiguredOptions = true;
 	_state.setFlag(1, 1);
 	_state.setFlag(44, -1);
 	if (!loadInterfacePanels() || !ConfMan.getBool("time_flybys"))
@@ -6295,7 +6409,7 @@ void GogRuntime::saveJourneyCheckpoint(Engine &engine, int slot, const char *des
 Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot, bool verifyEnd) {
 	_unpacedNarrative = unpacedNarrative;
 	_unpacedRoute = verifyEnd;
-	_useConfiguredFlybys = !verifyPrefix;
+	_useConfiguredOptions = !verifyPrefix;
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
 	_randomSeed = _timeOrigin;

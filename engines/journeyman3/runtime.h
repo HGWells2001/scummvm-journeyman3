@@ -31,6 +31,8 @@ class PanoramaProjection;
 struct MoviePlayback;
 struct MovieWalk;
 
+enum class ArthurMode { kNormal, kChatty, kQuiet };
+
 class GogRuntime final : public ScriptState::Host {
 public:
 	GogRuntime(const Common::FSNode &root, OSystem &system, const Common::Array<Room> &rooms,
@@ -74,6 +76,7 @@ public:
 	Common::Error verifySavedArtifactJourney(Engine &engine, int saveSlot);
 	Common::Error verifyTitleCommands(Engine &engine);
 	Common::Error verifyTimeFlybys();
+	Common::Error verifyArthurOptions(Engine &engine);
 	bool restartRequested() const { return _restartRequested; }
 	bool canLoadFromMenu() const;
 	bool canSaveFromMenu() const;
@@ -213,6 +216,7 @@ private:
 	bool verifiedArtifactDelivery(int previousCount) const;
 	Result runArthurRules(int16 key);
 	Result updateArthur();
+	ArthurMode arthurMode() const;
 	Result tickPanorama(const Node &node, uint32 second);
 	Result handleInput(const Node &node, const Common::Event &event);
 	Result verifyPanoramaPickup(const Node &node, const Interaction &hotspot);
@@ -388,10 +392,13 @@ private:
 	Common::Point _verifyPanoramaLineTarget{-1, -1};
 	Audio::SoundHandle _effectSound;
 	Audio::SoundHandle _speechSound;
+	Audio::SoundHandle _arthurCueSound;
 	int16 _speechKey = 0;
 	uint _arthurRuleDepth = 0;
 	int16 _arthurHint = 0;
 	int16 _arthurComment = 0;
+	int16 _pendingArthurHint = 0;
+	bool _arthurAutoHintAvailable = true;
 	int16 _draggedIdentity = -1;
 	const Action *_identityTargetList = nullptr;
 	uint32 _identityPressTime = 0;
@@ -405,7 +412,7 @@ private:
 	bool _selectingAmbience = false;
 	bool _unpacedNarrative = false;
 	bool _unpacedRoute = false;
-	bool _useConfiguredFlybys = false;
+	bool _useConfiguredOptions = false;
 	struct DialogueInput {
 		int16 label;
 		int16 item;

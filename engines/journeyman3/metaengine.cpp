@@ -9,9 +9,13 @@
 #include "common/ptr.h"
 #include "common/textconsole.h"
 #include "common/translation.h"
+#include "common/util.h"
 #include "engines/advancedDetector.h"
 #include "engines/engine.h"
 #include "graphics/managed_surface.h"
+#include "gui/ThemeEval.h"
+#include "gui/widget.h"
+#include "gui/widgets/popup.h"
 #include "image/bmp.h"
 #include "image/jpeg.h"
 #include "journeyman3/archive.h"
@@ -108,7 +112,7 @@ public:
 				saveSlot = -1;
 			}
 		}
-		if ((mode >= 3 && mode <= 44) || (mode >= 46 && mode <= 50) || mode == 52 || mode == 53) {
+		if ((mode >= 3 && mode <= 44) || (mode >= 46 && mode <= 50) || (mode >= 52 && mode <= 54)) {
 			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts);
 			_runtime = &runtime;
 			Common::Error result;
@@ -178,6 +182,8 @@ public:
 				result = runtime.verifyTitleCommands(*this);
 			else if (mode == 53)
 				result = runtime.verifyTimeFlybys();
+			else if (mode == 54)
+				result = runtime.verifyArthurOptions(*this);
 			else
 				result = mode == 3 ? runtime.playLogoActions() : runtime.start(true, mode == 4 || mode == 48, *this, -1, mode == 48);
 			_runtime = nullptr;
@@ -258,6 +264,50 @@ private:
 	GogRuntime *_runtime = nullptr;
 };
 
+class JourneyOptionsWidget final : public GUI::OptionsContainerWidget {
+public:
+	JourneyOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &target)
+		: OptionsContainerWidget(boss, name, "Journeyman3GameOptions", target) {
+		_flybys = new GUI::CheckboxWidget(widgetsBoss(), _dialogLayout + ".Flybys", _("Play time-jump fly-through movies"));
+		_cue = new GUI::CheckboxWidget(widgetsBoss(), _dialogLayout + ".ArthurCue", _("Play a sound when Arthur has a comment"));
+		new GUI::StaticTextWidget(widgetsBoss(), _dialogLayout + ".ArthurLabel", _("Arthur comments"));
+		_comments = new GUI::PopUpWidget(widgetsBoss(), _dialogLayout + ".ArthurMode");
+		_comments->appendEntry(_("Normal"), uint32(ArthurMode::kNormal));
+		_comments->appendEntry(_("Chatty"), uint32(ArthurMode::kChatty));
+		_comments->appendEntry(_("Quiet"), uint32(ArthurMode::kQuiet));
+	}
+
+	void load() override {
+		_flybys->setState(ConfMan.getBool("time_flybys", _domain));
+		_cue->setState(ConfMan.getBool("arthur_comment_cue", _domain));
+		const int setting = ConfMan.getInt("arthur_comments", _domain);
+		_comments->setSelectedTag(CLIP<int>(setting, int(ArthurMode::kNormal), int(ArthurMode::kQuiet)));
+	}
+
+	bool save() override {
+		ConfMan.setBool("time_flybys", _flybys->getState(), _domain);
+		ConfMan.setBool("arthur_comment_cue", _cue->getState(), _domain);
+		ConfMan.setInt("arthur_comments", _comments->getSelectedTag(), _domain);
+		return true;
+	}
+
+private:
+	void defineLayout(GUI::ThemeEval &layouts, const Common::String &layoutName, const Common::String &overlayedLayout) const override {
+		layouts.addDialog(layoutName, overlayedLayout);
+		layouts.addLayout(GUI::ThemeLayout::kLayoutVertical).addPadding(0, 0, 0, 0);
+		layouts.addWidget("Flybys", "Checkbox");
+		layouts.addLayout(GUI::ThemeLayout::kLayoutHorizontal).addPadding(0, 0, 0, 0);
+		layouts.addWidget("ArthurLabel", "OptionsLabel");
+		layouts.addWidget("ArthurMode", "PopUp").closeLayout();
+		layouts.addWidget("ArthurCue", "Checkbox");
+		layouts.closeLayout().closeDialog();
+	}
+
+	GUI::CheckboxWidget *_flybys;
+	GUI::CheckboxWidget *_cue;
+	GUI::PopUpWidget *_comments;
+};
+
 class JourneyMetaEngine final : public AdvancedMetaEngine<ADGameDescription> {
 public:
 	const ADExtraGuiOptionsMap *getAdvancedExtraGuiOptions() const override {
@@ -270,6 +320,17 @@ public:
 		return options;
 	}
 	const char *getName() const override { return "journeyman3"; }
+
+	void registerDefaultSettings(const Common::String &target) const override {
+		MetaEngine::registerDefaultSettings(target);
+		ConfMan.registerDefault("arthur_comments", int(ArthurMode::kNormal));
+		ConfMan.registerDefault("arthur_comment_cue", true);
+	}
+
+	GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name,
+	                                                    const Common::String &target) const override {
+		return new JourneyOptionsWidget(boss, name, target);
+	}
 
 	void getSavegameThumbnail(Graphics::Surface &thumb) override {
 		if (g_engine && g_engine->getMetaEngine() == this &&

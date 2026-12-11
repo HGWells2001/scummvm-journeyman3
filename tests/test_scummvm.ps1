@@ -463,6 +463,15 @@ foreach ($flybyReport in @(
     }
     Write-Output $flybyReport
 }
+$arthurOptions = Invoke-ScummVM -TimeoutMs 120000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=54', '-d1', $target.Groups[1].Value
+)
+$arthurOptionsReport = 'Journeyman 3 Arthur options: notification, automatic comment and saved deferred hint verified'
+if (!$arthurOptions.Contains($arthurOptionsReport)) {
+    throw "ScummVM did not pass the Arthur options checkpoint. Log directory: $scratch`n$arthurOptions"
+}
+Write-Output $arthurOptionsReport
 $startup = Invoke-ScummVM -TimeoutMs 3900000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=4', '-d1', $target.Groups[1].Value
