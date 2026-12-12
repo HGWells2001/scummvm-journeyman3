@@ -956,6 +956,7 @@ GogRuntime::Result GogRuntime::loadImage(const Action &action) {
 		if (surface.w != kScreenWidth || surface.h != (code == 3 ? kViewportHeight : kScreenHeight))
 			return Result::kUnsupported;
 		_panorama.free();
+		_panoramaComposite.free();
 		_panoramaView.free();
 		_backgroundInViewport = code == 3;
 		_background.create(surface.w, surface.h, format);
@@ -3296,8 +3297,10 @@ void GogRuntime::updateLightning() {
 }
 
 void GogRuntime::presentPanorama(double fov, int white, int black) {
-	Graphics::ManagedSurface source;
-	source.copyFrom(_panorama);
+	Graphics::ManagedSurface &source = _panoramaComposite;
+	if (source.w != _panorama.w || source.h != _panorama.h || source.format != _panorama.format)
+		source.create(_panorama.w, _panorama.h, _panorama.format);
+	source.blitFrom(_panorama);
 	const uint32 now = _system.getMillis();
 	for (Overlay &overlay : _overlays) {
 		const int frame = overlayFrame(overlay, now);

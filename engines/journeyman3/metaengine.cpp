@@ -190,7 +190,7 @@ public:
 			else if (mode == 56)
 				result = runtime.verifyContextCursors();
 			else
-				result = mode == 3 ? runtime.playLogoActions() : runtime.start(true, mode == 4 || mode == 48, *this, -1, mode == 48);
+				result = mode == 3 ? runtime.playLogoActions() : runtime.start(true, mode == 4 || mode == 48, *this, -1, mode == 48, mode == 48);
 			_runtime = nullptr;
 			if (result.getCode() != Common::kNoError)
 				warning("Journeyman 3 test mode %d: %s", mode, result.getDesc().c_str());

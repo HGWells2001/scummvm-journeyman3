@@ -95,6 +95,9 @@ if ($FullPlaythrough) {
     )
     $offset = 0
     foreach ($report in @(
+        'Journeyman 3 action 160: RedOrb.mov, 281/281 frames',
+        'Journeyman 3 action 161: Presto.mov, 240/240 frames',
+        'Journeyman 3 NIS 1: TDNIS_01.mov, 3133/3133 frames',
         'Journeyman 3 continuous journey: delivered the El Dorado artifact from New Game',
         'Journeyman 3 journey checkpoint: saved artifact journey in slot 96',
         'Journeyman 3 continuous journey: delivered the Atlantis artifact from New Game',

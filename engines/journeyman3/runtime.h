@@ -371,6 +371,7 @@ private:
 	double _swayAmplitude = 0;
 	double _swayDirection = 0;
 	Graphics::ManagedSurface _panorama;
+	Graphics::ManagedSurface _panoramaComposite;
 	Graphics::ManagedSurface _panoramaView;
 	Graphics::ManagedSurface _topPanel;
 	Graphics::ManagedSurface _bottomPanel;
