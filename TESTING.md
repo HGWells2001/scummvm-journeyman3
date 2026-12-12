@@ -8,7 +8,9 @@ La build Release `f3e93c0` ha completato la stessa prova includendo entrambi i l
 
 La modalità 56 controlla i pixel dell’etichetta dell’epoca e dell’elenco nel centro temporale 2/1/101. Aprendo il menu e rilasciando sopra una destinazione completata, l’elenco si chiude senza effettuare un salto. I collaudi dei viaggi usano il rilascio su una destinazione disponibile e mantengono una prova della selezione con due clic su una riga disabilitata. Nel panorama di rientro 2/1/100 la modalità 56 verifica il trascinamento sull’area priva di azioni e la rotazione orizzontale e verticale tramite le frecce della tastiera. Con dieci etichette sintetiche lunghe, controlla il rendering del pannello di dialogo e seleziona l’ultima opzione scorrendo con la tastiera.
 
-La modalità 56 verifica anche l’apertura con T, il mantenimento del menu durante la ripetizione del tasto, il contorno della riga selezionata e la chiusura con Esc. La modalità 53 seleziona la destinazione alterata con il mouse e quella intatta con T, freccia giù e Invio. Il percorso da tastiera salta la riga completata.
+La modalità 56 verifica anche l’apertura con T, il mantenimento del menu durante la ripetizione del tasto, la cornice originale della riga selezionata e la chiusura con Esc. Cattura la visuale in 21/2/9 e verifica che la miniatura compaia nel centro temporale. La modalità 53 seleziona la destinazione alterata con il mouse e quella intatta con T, freccia giù e Invio. Il percorso da tastiera salta la riga completata.
+
+La modalità 18 confronta tutti i pixel di una miniatura temporale dopo il salvataggio e il caricamento. Carica anche una fixture della versione 2 priva di miniature e verifica il salto verso la destinazione ripristinata.
 
 La modalità 55 esegue il ramo originale d’avvio, legge RedOrb.mov, Presto.mov e TDNIS_01.mov dalla cartella GOG e verifica che al menu sia visibile la mano caricata da `graph.arc`. Anche la modalità 50 verifica il puntatore. I loghi sono riprodotti a velocità normale e il collaudo accelera la decodifica dell’introduzione. Nel normale avvio tutti e tre i filmati usano il clock multimediale.
 

@@ -194,6 +194,7 @@ private:
 	bool timePanelEnabled() const;
 	bool timeDestinationAvailable(int slot) const;
 	int timeDestinationAt(const Common::Point &point) const;
+	void captureTimePreview(int16 group);
 	void drawTimePanel();
 	Result jumpToTimeZone(int16 slot);
 	Result playTimeArrival();
@@ -394,6 +395,8 @@ private:
 	Graphics::ManagedSurface _timeBanner;
 	Graphics::ManagedSurface _timeBannerLabels[4];
 	Graphics::ManagedSurface _timeDestinations;
+	Graphics::ManagedSurface _timeDestinationFrame;
+	Graphics::ManagedSurface _timePreviews[3];
 	Common::Array<AmbientCue> _ambientPlan;
 	AmbientTrack _ambientTracks[2];
 	AmbientCue _ambientStingerPlan{};

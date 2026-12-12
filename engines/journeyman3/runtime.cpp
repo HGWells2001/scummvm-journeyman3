@@ -72,6 +72,8 @@ const int kTimeListLeft = 130;
 const int kTimeListWidth = 379;
 const int kTimeDestinationHeight = 40;
 const int kTimeListFullHeight = 1 + 3 * kTimeDestinationHeight;
+const int kTimePreviewWidth = 84;
+const int kTimePreviewHeight = 38;
 const uint kTimeBannerBitmaps[] = {104, 106, 108, 110};
 const Common::Rect kArthurHint(554, 364, 579, 389);
 const Common::Rect kArthurComment(530, 364, 553, 387);
@@ -632,6 +634,7 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		});
 		if (position == _timePositions.end())
 			return Result::kInvalid;
+		captureTimePreview(room->group);
 		_room = room;
 		_node = node;
 		*position = TimePosition{room->group, room->key, node, float(_pitch), float(_yaw), state.flag(45)};
@@ -2162,6 +2165,7 @@ GogRuntime::Result GogRuntime::openTimeDestinations() {
 	    !loadGraphBitmap(archive, file, 355, format, unavailable) ||
 	    background.w < bounds.width() || background.h < bounds.height())
 		return Result::kInvalid;
+	captureTimePreview(_room->group);
 	_timeDestinations.create(bounds.width(), bounds.height(), format);
 	_timeDestinations.blitFrom(background, bounds, Common::Point());
 	_timeMenuFocus = -1;
@@ -2172,8 +2176,14 @@ GogRuntime::Result GogRuntime::openTimeDestinations() {
 			Graphics::ManagedSurface pixels(_timeDestinations, row);
 			adjustBrightness565(pixels, 62, false);
 		}
-		if (_state.flag(31 + slot) == -1)
+		const int16 group = _state.flag(31 + slot);
+		const int previewIndex = timeBannerIndex(group);
+		if (group == -1) {
 			_timeDestinations.blitFrom(unavailable, Common::Point(2, top + 1));
+		} else if (previewIndex >= 0 && previewIndex < int(ARRAYSIZE(_timePreviews)) &&
+		           _timePreviews[previewIndex].getPixels()) {
+			_timeDestinations.blitFrom(_timePreviews[previewIndex], Common::Point(2, top + 1));
+		}
 	}
 	return Result::kContinue;
 }
@@ -2199,6 +2209,19 @@ GogRuntime::Result GogRuntime::selectTimeDestination(int slot) {
 	_timeDestinations.free();
 	_state.setFlag(37, 1);
 	return timeDestinationAvailable(slot) ? jumpToTimeZone(slot) : Result::kContinue;
+}
+
+void GogRuntime::captureTimePreview(int16 group) {
+	const int index = timeBannerIndex(group);
+	if (index < 0 || index >= int(ARRAYSIZE(_timePreviews)) || !hasViewport())
+		return;
+	const Graphics::Surface *screen = _system.lockScreen();
+	if (!screen)
+		return;
+	Graphics::ManagedSurface &preview = _timePreviews[index];
+	preview.create(kTimePreviewWidth, kTimePreviewHeight, screen->format);
+	preview.blitFrom(*screen, kViewport, preview.getBounds());
+	_system.unlockScreen();
 }
 
 GogRuntime::Result GogRuntime::jumpToTimeZone(int16 slot) {
@@ -3128,7 +3151,7 @@ Common::Error GogRuntime::writeSave(Common::WriteStream &stream) const {
 	if (!canSaveFromMenu())
 		return Common::kWritingFailed;
 	stream.writeUint32BE(MKTAG('J', 'M', '3', 'S'));
-	stream.writeByte(2);
+	stream.writeByte(3);
 	stream.writeSint16LE(_room->group);
 	stream.writeSint16LE(_room->key);
 	stream.writeSint16LE(_node);
@@ -3154,6 +3177,14 @@ Common::Error GogRuntime::writeSave(Common::WriteStream &stream) const {
 		for (int16 id : *list)
 			stream.writeByte(id);
 	}
+	for (const Graphics::ManagedSurface &preview : _timePreviews) {
+		stream.writeByte(preview.getPixels() != nullptr);
+		if (preview.getPixels()) {
+			for (int y = 0; y < kTimePreviewHeight; ++y)
+				for (int x = 0; x < kTimePreviewWidth; ++x)
+					stream.writeUint16LE(preview.getPixel(x, y));
+		}
+	}
 	return stream.err() ? Common::kWritingFailed : Common::kNoError;
 }
 
@@ -3161,7 +3192,7 @@ Common::Error GogRuntime::readSave(Common::SeekableReadStream &stream) {
 	if (stream.readUint32BE() != MKTAG('J', 'M', '3', 'S'))
 		return Common::kReadingFailed;
 	const byte version = stream.readByte();
-	if (version != 1 && version != 2)
+	if (version < 1 || version > 3)
 		return Common::kReadingFailed;
 	const int16 group = stream.readSint16LE();
 	const int16 room = stream.readSint16LE();
@@ -3212,6 +3243,22 @@ Common::Error GogRuntime::readSave(Common::SeekableReadStream &stream) {
 		}
 	}
 	const int16 identity = state.flag(44);
+	Graphics::ManagedSurface previews[ARRAYSIZE(_timePreviews)];
+	if (version >= 3) {
+		for (Graphics::ManagedSurface &preview : previews) {
+			const byte present = stream.readByte();
+			if (present > 1)
+				return Common::kReadingFailed;
+			if (present) {
+				if (stream.size() - stream.pos() < 2 * kTimePreviewWidth * kTimePreviewHeight)
+					return Common::kReadingFailed;
+				preview.create(kTimePreviewWidth, kTimePreviewHeight, _system.getScreenFormat());
+				for (int y = 0; y < kTimePreviewHeight; ++y)
+					for (int x = 0; x < kTimePreviewWidth; ++x)
+						preview.setPixel(x, y, stream.readUint16LE());
+			}
+		}
+	}
 	if (stream.err() || stream.eos() || identity < -1 || identity >= 45 ||
 	    (identity >= 0 && Common::find(identities.begin(), identities.end(), identity) == identities.end()) ||
 	    state.flag(45) < 0 || state.flag(45) > 20)
@@ -3226,6 +3273,8 @@ Common::Error GogRuntime::readSave(Common::SeekableReadStream &stream) {
 	mixer->stopHandle(_effectSound);
 	_state = state;
 	_timePositions = Common::move(positions);
+	for (uint i = 0; i < ARRAYSIZE(previews); ++i)
+		_timePreviews[i] = Common::move(previews[i]);
 	_inventory = Common::move(inventory);
 	_identities = Common::move(identities);
 	_identityGrid.free();
@@ -3280,6 +3329,19 @@ Common::Error GogRuntime::verifySaveRestore(Engine &engine) {
 		return Common::Error(Common::kReadingFailed, "Save test destination");
 	*home = TimePosition{22, 3, 12, 0, 301, 0};
 	present();
+	Common::MemoryWriteStreamDynamic legacyData(DisposeAfterUse::YES);
+	_atMenuPoll = true;
+	const Common::Error legacyWritten = writeSave(legacyData);
+	_atMenuPoll = false;
+	if (legacyWritten.getCode() != Common::kNoError)
+		return legacyWritten;
+	// With no captures yet, v3 appends only the three absent-preview bytes.
+	legacyData.getData()[4] = 2;
+	captureTimePreview(23);
+	if (!_timePreviews[2].getPixels())
+		return Common::Error(Common::kReadingFailed, "Save test time preview");
+	Graphics::ManagedSurface expectedPreview;
+	expectedPreview.copyFrom(_timePreviews[2]);
 	_atMenuPoll = true;
 	const Common::Error written = engine.saveGameState(98, "Journeyman 3 save checkpoint");
 	_atMenuPoll = false;
@@ -3292,6 +3354,7 @@ Common::Error GogRuntime::verifySaveRestore(Engine &engine) {
 	if (removeIdentity(31) != Result::kContinue || enter(22, 1, 4) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Save test scene change");
 	_inventory.clear();
+	_timePreviews[2].free();
 	home->node = 4;
 	const Common::Error restored = engine.loadGameState(98);
 	if (restored.getCode() != Common::kNoError)
@@ -3300,7 +3363,17 @@ Common::Error GogRuntime::verifySaveRestore(Engine &engine) {
 	    _state.flag(44) != 31 || _state.flag(45) != 17 || !_state.flag(289) || !_identityPortrait.getPixels() ||
 	    _inventory.size() != 1 || _inventory[0] != 17 || _identities.size() != 1 || _identities[0] != 31)
 		return Common::Error(Common::kReadingFailed, "Saved scene state differs after loading");
+	if (_timePreviews[2].w != kTimePreviewWidth || _timePreviews[2].h != kTimePreviewHeight)
+		return Common::Error(Common::kReadingFailed, "Saved time preview dimensions");
+	for (int y = 0; y < kTimePreviewHeight; ++y)
+		if (memcmp(_timePreviews[2].getBasePtr(0, y), expectedPreview.getBasePtr(0, y), kTimePreviewWidth * 2))
+			return Common::Error(Common::kReadingFailed, "Saved time preview pixels");
+	debug("Journeyman 3 save check: restored temporal preview pixel for pixel");
 	debug("Journeyman 3 save check: restored camera, identity, inventory and flags at 23/3/15");
+	Common::MemoryReadStream legacySave(legacyData.getData(), legacyData.size() - ARRAYSIZE(_timePreviews));
+	if (readSave(legacySave).getCode() != Common::kNoError || _timePreviews[2].getPixels())
+		return Common::Error(Common::kReadingFailed, "Restore pre-preview save");
+	debug("Journeyman 3 save check: loaded a version 2 save without temporal previews");
 	if (verifyTimePanelSelection(0) != Result::kContinue || _room->group != 22 || _room->key != 3 || _node != 12 || _yaw != 301)
 		return Common::Error(Common::kReadingFailed, "Saved time destination");
 	debug("Journeyman 3 save check: traveled to restored destination 22/3/12");
@@ -3406,6 +3479,9 @@ bool GogRuntime::loadInterfacePanels() {
 		    label.w != kTimePanel.width() || label.h != kTimePanel.height())
 			return false;
 	}
+	if (!loadGraphBitmap(archive, file, 112, format, _timeDestinationFrame) ||
+	    _timeDestinationFrame.w != 374 || _timeDestinationFrame.h != 36)
+		return false;
 	_topPanel = Common::move(top);
 	_bottomPanel = Common::move(bottom);
 	return true;
@@ -3457,14 +3533,20 @@ void GogRuntime::drawTimePanel() {
 		_system.copyRectToScreen(banner->getPixels(), banner->pitch, kTimePanel.left, kTimePanel.top,
 		                         kTimePanel.width() - 1, kTimePanel.height() - 1);
 	const bool open = _timeDestinations.getPixels() != nullptr;
+	int frameSlot = -1;
 	if (open) {
 		_system.copyRectToScreen(_timeDestinations.getPixels(), _timeDestinations.pitch, kTimeListLeft, kViewportTop,
 		                         _timeDestinations.w, _timeDestinations.h);
 		const int slot = _timeMenuFocus >= 0 ? _timeMenuFocus : timeDestinationAt(_mouse);
 		if (timeDestinationAvailable(slot)) {
-			const int top = kViewportTop + 1 + slot * kTimeDestinationHeight;
-			drawPanelSelection(Common::Rect(kTimeListLeft + 1, top, kTimeListLeft + kTimeListWidth - 1,
-			                               top + kTimeDestinationHeight));
+			frameSlot = slot;
+		} else if (slot < 0 && label >= 0 && label < int(ARRAYSIZE(_timePreviews))) {
+			for (int row = 0; row < (_timeDestinations.h - 1) / kTimeDestinationHeight; ++row) {
+				if (_state.flag(31 + row) == _room->group) {
+					frameSlot = row;
+					break;
+				}
+			}
 		}
 	}
 	if (!banner || !timePanelEnabled())
@@ -3472,6 +3554,10 @@ void GogRuntime::drawTimePanel() {
 	Graphics::Surface *screen = _system.lockScreen();
 	if (!screen)
 		return;
+	if (frameSlot >= 0)
+		screen->copyRectToSurfaceWithKey(_timeDestinationFrame.rawSurface(), kTimeListLeft + 3,
+		                                kViewportTop + 3 + frameSlot * kTimeDestinationHeight,
+		                                _timeDestinationFrame.getBounds(), screen->format.RGBToColor(255, 255, 255));
 	const bool active = open || _timePanelHeld || kTimePanel.contains(_mouse);
 	const uint32 color = active ? screen->format.RGBToColor(255, 207, 123) : screen->format.RGBToColor(224, 161, 162);
 	const int x = kTimePanel.right - 13;
@@ -4060,7 +4146,8 @@ Common::Error GogRuntime::verifyContextCursors() {
 	if (!screen)
 		return Common::Error(Common::kReadingFailed, "Focused time destination screen");
 	const uint32 highlight = screen->format.RGBToColor(255, 207, 123);
-	const bool focused = screen->getPixel(kTimeListLeft + 1, kViewportTop + kTimeDestinationHeight + 1) == highlight &&
+	const bool focused = screen->getPixel(kTimeListLeft + 3, kViewportTop + kTimeDestinationHeight + 3) ==
+	                     _timeDestinationFrame.getPixel(0, 0) &&
 	                     screen->getPixel(kTimePanel.right - 13, kTimePanel.top + 8) == highlight;
 	_system.unlockScreen();
 	event.kbd = Common::KeyState(Common::KEYCODE_ESCAPE);
@@ -4154,6 +4241,24 @@ Common::Error GogRuntime::verifyContextCursors() {
 	    _state.flag(44) != 2 || !_identityPortrait.getPixels())
 		return Common::Error(Common::kReadingFailed, "Lower panel disguise selection");
 	debug("Journeyman 3 lower panel check: inventory hover and drag, clearing the hand, and disguise selection");
+
+	_state.setFlag(31, 21);
+	_state.setFlag(35, 1);
+	event.type = Common::EVENT_KEYDOWN;
+	event.kbd = Common::KeyState(Common::KEYCODE_t);
+	present();
+	if (handleInput(shore, event) != Result::kContinue || !_timeDestinations.getPixels() || !_timePreviews[0].getPixels() ||
+	    _timeDestinations.getPixel(42, 18) != _timePreviews[0].getPixel(40, 16))
+		return Common::Error(Common::kReadingFailed, "Time menu live preview");
+	const uint32 previewPixel = _timePreviews[0].getPixel(40, 16);
+	event.kbd = Common::KeyState(Common::KEYCODE_ESCAPE);
+	if (handleInput(shore, event) != Result::kContinue || enter(2, 1, 101) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Return to the time hub with a preview");
+	event.kbd = Common::KeyState(Common::KEYCODE_t);
+	if (handleInput(*findNode(*_room, _node), event) != Result::kContinue ||
+	    !_timeDestinations.getPixels() || _timeDestinations.getPixel(42, 18) != previewPixel)
+		return Common::Error(Common::kReadingFailed, "Time menu previous era preview");
+	debug("Journeyman 3 time menu preview check: captured the current view and displayed it after returning to the hub");
 	return Common::kNoError;
 }
 

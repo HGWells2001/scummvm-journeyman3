@@ -11,6 +11,7 @@ La revisione `d84a4cd` ha collegato i filmati originali ai viaggi temporali. La 
 - Nel panorama di rientro l’area che seleziona solo una forma del puntatore lascia partire il trascinamento. Le frecce della tastiera offrono anche un controllo della visuale nei panorami.
 - La barra dei salti mostra il nome dell’epoca corrente. L’elenco si apre premendo la barra e accetta sia un secondo clic sia il rilascio dopo il trascinamento sulla destinazione.
 - La fascia superiore indica quando l’elenco è aperto e distingue le destinazioni disponibili da quelle completate o bloccate. Premendo T si apre o chiude l’elenco. Le frecce scorrono le destinazioni disponibili e Invio conferma.
+- Le righe del menu temporale mostrano le anteprime delle epoche visitate e usano la cornice gialla letta da `graph.arc`. Le anteprime si aggiornano aprendo il pannello nell’epoca e si conservano nei salvataggi.
 - La modalità 48 comprende ora i filmati d’apertura prima di Nuova partita. Il rendering riusa la superficie di composizione panoramica da un fotogramma al successivo. Debug e Release superano il collaudo di panoramica, puntatori, menu temporale e rotazione degli artefatti. La causa del precedente errore di allocazione intermittente resta da accertare.
 - All’avvio dal launcher il motore verifica gli indici dell’archivio grafico e degli archivi delle stanze. Se un archivio manca o ha un indice illeggibile, ScummVM indica il relativo percorso prima di entrare nel gioco.
 
