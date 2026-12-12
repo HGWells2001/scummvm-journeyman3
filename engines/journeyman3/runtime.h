@@ -45,7 +45,9 @@ public:
 	Common::Error verifyClosingCinematics();
 	Common::Error verifyContextCursors();
 	Common::Error verifyOptionalPuzzlePickups();
-	Common::Error verifyThreeArtifactsAndCredits();
+	Common::Error verifyDialogueCatalog(uint shard);
+	Common::Error verifyOptionalDialogues();
+	Common::Error verifyThreeArtifactsAndCredits(int permutation = 0);
 	bool copyTransitionThumbnail(Graphics::Surface &target) const;
 	Common::Error verifyElDoradoArtifactReturn();
 	Common::Error verifyShangriLaArtifactReturn(bool fromDoors, bool withLotus = false);

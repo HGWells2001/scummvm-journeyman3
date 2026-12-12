@@ -52,8 +52,31 @@ Il 12 dicembre 2026 la modalità 48 sul commit `60885a6` è riuscita in Debug e 
 - **Raccolte fuori dal percorso continuo.** La modalità 57 avvia le scene originali dei quattro oggetti assenti dal log storico della modalità 48 (9, 11, 12 e 17). Per ciascuno controlla il clic, l’aggiunta all’inventario, la selezione sul pannello e il ritorno alla mano libera.
 - **Tempo di collaudo del finale.** La modalità 16 ha completato il finale in 224 secondi in entrambe le configurazioni. Il limite della suite è salito da 180 a 360 secondi.
 
+## Ordini di consegna
+
+Le modalità 58–63 preparano gli accessi agli ultimi tratti delle tre epoche. Ciascuna prova mantiene un’unica partita, usa il pannello temporale fra le consegne e verifica il contatore, il finale e il ritorno dopo i titoli. Le camminate e i filmati supportano la modalità di riproduzione accelerata del collaudo.
+
+| Modalità | Prima consegna | Seconda consegna | Terza consegna |
+|---:|---|---|---|
+| 58 | Atlantide | El Dorado | Shangri-La |
+| 59 | Atlantide | Shangri-La | El Dorado |
+| 60 | El Dorado | Atlantide | Shangri-La |
+| 61 | El Dorado | Shangri-La | Atlantide |
+| 62 | Shangri-La | Atlantide | El Dorado |
+| 63 | Shangri-La | El Dorado | Atlantide |
+
+Tutti e sei gli ordini sono passati in Debug e Release. In ciascuna delle 12 sessioni il log conferma l’ordine delle tre consegne, la soluzione finale, 6.388 fotogrammi dei titoli e il ritorno alla scena 2/1/310.
+
+## Dialoghi facoltativi
+
+Le modalità 64–68 sono passate in Debug e Release. Controllano il catalogo originale di 25 interlocutori, 143 menu e 407 opzioni. Selezionano tutte le 376 voci testuali e riproducono le battute associate nel contesto isolato. Per i 31 comandi speciali controllano i riferimenti e riproducono le eventuali risposte associate. Le azioni che cambiano lo stato narrativo sono escluse dal replay isolato. Il confronto dei collegamenti negli script ha trovato una profondità massima di cinque menu.
+
+La modalità 69 è passata in Debug e Release. Riapre tre conversazioni dai punti interattivi reali con lo stato necessario preparato. Verifica le risposte alternative del molo di Atlantide, un sottomenu di El Dorado con riapertura e risposta a un oggetto diverso, e due sottomenu nella stessa conversazione a Shangri-La.
+
+Sono passate anche la raccolta durante il dialogo di El Dorado e la selezione del loto e della mano libera durante quello di Shangri-La, rispettivamente nelle modalità 11 e 52 in Release. I log di questa verifica sono conservati localmente in `work/audit-ordini-9436177` e `work/audit-dialoghi-9436177`.
+
 ## Limiti
 
 - L’audit riguarda il campione GOG inglese. CD, DVD e altre localizzazioni restano fuori da questa verifica.
-- La partita continua esercita un ordine delle tre consegne. Le altre permutazioni, tutte le battute facoltative e ogni possibile combinazione di stato richiedono prove distinte.
+- La partita continua da Nuova partita esercita un ordine. Le sei permutazioni si verificano partendo dagli accessi preparati. Le combinazioni di stato precedenti agli accessi restano da coprire.
 - I test verificano avanzamento, esiti e checkpoint su SDL simulato. Il confronto visivo e audio con DirectDraw e l’esecuzione manuale restano aperti.

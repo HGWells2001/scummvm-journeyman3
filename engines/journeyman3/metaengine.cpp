@@ -128,7 +128,7 @@ public:
 				playIntro = false;
 			}
 		}
-		if ((mode >= 3 && mode <= 44) || (mode >= 46 && mode <= 50) || (mode >= 52 && mode <= 57)) {
+		if ((mode >= 3 && mode <= 44) || (mode >= 46 && mode <= 50) || (mode >= 52 && mode <= 69)) {
 			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts, cursors);
 			_runtime = &runtime;
 			Common::Error result;
@@ -204,6 +204,12 @@ public:
 				result = runtime.verifyContextCursors();
 			else if (mode == 57)
 				result = runtime.verifyOptionalPuzzlePickups();
+			else if (mode >= 58 && mode <= 63)
+				result = runtime.verifyThreeArtifactsAndCredits(mode - 57);
+			else if (mode >= 64 && mode <= 68)
+				result = runtime.verifyDialogueCatalog(mode - 64);
+			else if (mode == 69)
+				result = runtime.verifyOptionalDialogues();
 			else
 				result = mode == 3 ? runtime.playLogoActions() : runtime.start(true, mode == 4 || mode == 48, *this, -1, mode == 48, mode == 48);
 			_runtime = nullptr;

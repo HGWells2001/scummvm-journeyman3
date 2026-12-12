@@ -4262,6 +4262,63 @@ Common::Error GogRuntime::verifyContextCursors() {
 	return Common::kNoError;
 }
 
+Common::Error GogRuntime::verifyDialogueCatalog(uint shard) {
+	initGameScreen();
+	_unpacedRoute = true;
+	uint menus = 0, textOptions = 0, controls = 0;
+	for (uint index = shard; index < _rooms.size(); index += 5) {
+		_room = &_rooms[index];
+		for (const Conversation &actor : _room->conversations) {
+			for (const ConversationRule &rule : actor.rules) {
+				for (const ConversationMenu &menu : rule.menus) {
+					++menus;
+					for (const ConversationOption &option : menu.options) {
+						const auto label = Common::find_if(actor.labels.begin(), actor.labels.end(),
+						    [&option](const ConversationLabel &entry) { return entry.key == option.label; });
+						const auto target = Common::find_if(rule.menus.begin(), rule.menus.end(),
+						    [&option](const ConversationMenu &entry) { return entry.key == option.nextMenu; });
+						const auto reply = Common::find_if(actor.clips.begin(), actor.clips.end(),
+						    [&option](const ConversationClip &entry) { return entry.key == option.reply; });
+						const auto failure = [&]() {
+							return Common::Error(Common::kReadingFailed, Common::String::format(
+							    "Dialogue audit %d/%d actor %d menu %d label %d reply %d",
+							    _room->group, _room->key, actor.key, menu.key, option.label, option.reply));
+						};
+						if (label == actor.labels.end() || (option.nextMenu > 0 && target == rule.menus.end()) ||
+						    (option.reply > 0 && reply == actor.clips.end()))
+							return failure();
+						if (label->itemDropControl || label->pickupItem >= 0 || !label->dropIdentities.empty()) {
+							if (option.reply > 0 && playConversationClip(actor, option.reply) != Result::kContinue)
+								return failure();
+							++controls;
+							continue;
+						}
+						Common::Array<const ConversationOption *> options;
+						options.push_back(&option);
+						_verifyDialogueChoices.push_back(DialogueInput{option.label, -1});
+						Result result = Result::kContinue;
+						if (chooseConversationOption(actor, options, result) != &option || result != Result::kContinue)
+							return failure();
+						Common::Event release;
+						release.type = Common::EVENT_LBUTTONUP;
+						release.mouse = _mouse;
+						trackInput(release);
+						// A catalogue replay exercises the selection and media without changing the world.
+						ConversationOption replay = option;
+						replay.actions.clear();
+						if (playConversationOption(actor, replay) != Result::kContinue)
+							return failure();
+						++textOptions;
+					}
+				}
+			}
+		}
+	}
+	debug("Journeyman 3 dialogue catalogue audit: shard %u, %u menus, %u text options played, %u controls checked",
+	      shard, menus, textOptions, controls);
+	return Common::kNoError;
+}
+
 Common::Error GogRuntime::verifyOptionalPuzzlePickups() {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
@@ -4290,6 +4347,61 @@ Common::Error GogRuntime::verifyOptionalPuzzlePickups() {
 			return Common::Error(Common::kReadingFailed, Common::String::format("Select optional pickup %d", test.item));
 		debug("Journeyman 3 optional pickup check: item %d collected and selected", test.item);
 	}
+	return Common::kNoError;
+}
+
+Common::Error GogRuntime::verifyOptionalDialogues() {
+	initGameScreen();
+	_unpacedRoute = true;
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	if (!loadInterfacePanels() || collectItem(7, false) != Result::kContinue || collectItem(3, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Optional Atlantis dialogue setup");
+	_state.setFlag(45, 3);
+	if (enter(21, 2, 9) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Optional Atlantis dialogue entry");
+	const int16 dock[] = {559, 560, 562};
+	if (verifyConversationChoices(7, dock, ARRAYSIZE(dock)) != Result::kContinue ||
+	    !_state.flag(569) || !_state.flag(570) || !_state.flag(574) || _state.flag(16))
+		return Common::Error(Common::kReadingFailed, "Optional Atlantis dialogue");
+	Common::Event modifier;
+	modifier.type = Common::EVENT_KEYDOWN;
+	modifier.kbd = Common::KeyState(Common::KEYCODE_e);
+	trackInput(modifier);
+	const int16 dockAlternate[] = {561, 562};
+	const Result alternate = verifyConversationChoices(7, dockAlternate, ARRAYSIZE(dockAlternate));
+	modifier.type = Common::EVENT_KEYUP;
+	trackInput(modifier);
+	if (alternate != Result::kContinue || !_state.flag(561) || !_state.flag(551))
+		return Common::Error(Common::kReadingFailed, "Optional Atlantis alternate dock line");
+	debug("Journeyman 3 optional dialogue check: Atlantis dock and alternate line");
+
+	_state.setFlag(45, 11);
+	if (enter(22, 1, 17) != Result::kContinue || collectItem(11, false) != Result::kContinue ||
+	    collectItem(12, false) != Result::kContinue || verifyWalkStep(43, 9, 17, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Optional El Dorado dialogue setup");
+	const int16 elDorado[] = {880, 884, 885, 881, 882};
+	if (verifyConversationChoices(9, elDorado, ARRAYSIZE(elDorado)) != Result::kContinue ||
+	    !_state.flag(874) || !_state.flag(875) || !_state.flag(870))
+		return Common::Error(Common::kReadingFailed, "Optional El Dorado submenu");
+	const int16 repeat[] = {882};
+	if (verifyConversationChoices(9, repeat, ARRAYSIZE(repeat)) != Result::kContinue || !_state.flag(862))
+		return Common::Error(Common::kReadingFailed, "Optional El Dorado repeated opening");
+	_state.setFlag(45, 12);
+	if (verifyConversationChoices(9, nullptr, 0) != Result::kContinue || !_state.flag(865))
+		return Common::Error(Common::kReadingFailed, "Optional El Dorado response to a different item");
+	debug("Journeyman 3 optional dialogue check: El Dorado nested menu, repeat and alternate item");
+
+	_state.setFlag(45, 18);
+	if (collectItem(17, false) != Result::kContinue || collectItem(18, false) != Result::kContinue ||
+	    enter(23, 3, 4) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Optional Shangri-La dialogue setup");
+	const int16 shangriLa[] = {795, 807, 818, 796, 809, 820, 801};
+	if (verifyConversationChoices(17, shangriLa, ARRAYSIZE(shangriLa)) != Result::kContinue ||
+	    !_state.flag(822) || !_state.flag(824) || !_state.flag(792) || _state.flag(16))
+		return Common::Error(Common::kReadingFailed, "Optional Shangri-La nested dialogue");
+	debug("Journeyman 3 optional dialogue check: Shangri-La two nested branches");
 	return Common::kNoError;
 }
 
@@ -4454,6 +4566,7 @@ Common::Error GogRuntime::verifyElDoradoArtifactReturn() {
 }
 
 Common::Error GogRuntime::runElDoradoArtifactJourney() {
+	const int delivered = _state.flag(119);
 	if (verifyWalkStep(68, 10, 11, false) != Result::kContinue ||
 	    verifyWalkStep(68, 13, 4, false) != Result::kContinue ||
 	    verifyWalkStep(68, 22, 25, false) != Result::kContinue ||
@@ -4488,8 +4601,8 @@ Common::Error GogRuntime::runElDoradoArtifactJourney() {
 	release.type = Common::EVENT_LBUTTONUP;
 	release.mouse = Common::Point(kIdentityPortrait.left + 20, kIdentityPortrait.top + 20);
 	_system.getEventManager()->pushEvent(release);
-	if (handleInput(scene, press) != Result::kContinue || _room->group != 2 || _room->key != 1 ||
-	    _node != 101 || !_state.flag(245) || _state.flag(119) != 1 || _state.flag(80) || !_state.flag(38))
+	if (handleInput(scene, press) != Result::kContinue || !verifiedArtifactDelivery(delivered) ||
+	    !_state.flag(245) || _state.flag(80) || !_state.flag(38))
 		return Common::Error(Common::kReadingFailed, Common::String::format("El Dorado artifact return, node %d, opcode %u", _node, _unsupported));
 	const auto position = Common::find_if(_timePositions.begin(), _timePositions.end(), [](const TimePosition &entry) {
 		return entry.group == 22;
@@ -5620,10 +5733,11 @@ bool GogRuntime::verifiedArtifactDelivery(int previousCount) const {
 	return previousCount == 2 ? _room->group == 3 && _node == 9 : _room->group == 2 && _node == 101;
 }
 
-Common::Error GogRuntime::verifyThreeArtifactsAndCredits() {
+Common::Error GogRuntime::verifyThreeArtifactsAndCredits(int permutation) {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
 	_unpacedNarrative = true;
+	_unpacedRoute = permutation != 0;
 	_state.setFlag(1, 1);
 	_state.setFlag(31, 21);
 	_state.setFlag(32, 22);
@@ -5635,35 +5749,41 @@ Common::Error GogRuntime::verifyThreeArtifactsAndCredits() {
 	_state.setFlag(122, 10);
 	for (int16 flag : {221, 237, 244, 246, 336, 337, 342})
 		_state.setFlag(flag, 1);
-	for (TimePosition &position : _timePositions) {
-		if (position.group == 21)
-			position = TimePosition{21, 7, 9, 0, 85, 0};
-		else if (position.group == 23)
-			position = TimePosition{23, 6, 14, 0, 0, 0};
-	}
-	if (!loadInterfacePanels() || enter(22, 1, 14) != Result::kContinue || verifyIdentityCapture(16, 237) != Result::kContinue ||
+	const TimePosition stops[] = {{21, 7, 9, 0, 85, 0}, {22, 1, 14, 0, 0, 0}, {23, 6, 14, 0, 0, 0}};
+	const int orders[][3] = {{1, 0, 2}, {0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
+	for (TimePosition &position : _timePositions)
+		if (position.group >= 21 && position.group <= 23)
+			position = stops[position.group - 21];
+	const TimePosition &first = stops[orders[permutation][0]];
+	if (!loadInterfacePanels() || enter(first.group, first.room, first.node) != Result::kContinue ||
 	    collectItem(8, false) != Result::kContinue || grantIdentity(2) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Three artifact journey setup");
 	for (int16 identity : {36, 39, 38, 40})
 		if (grantIdentity(identity) != Result::kContinue)
 			return Common::Error(Common::kReadingFailed, "Three artifact journey door identities");
 
-	const Common::Error elDorado = runElDoradoArtifactJourney();
-	if (elDorado.getCode() != Common::kNoError)
-		return elDorado;
-	if (verifyTimePanelSelection(0) != Result::kContinue || _room->group != 21 || _room->key != 7 || _node != 9)
-		return Common::Error(Common::kReadingFailed, "Three artifact journey Atlantis arrival");
-	const Common::Error atlantis = runAtlantisIslandArtifact();
-	if (atlantis.getCode() != Common::kNoError)
-		return atlantis;
-	if (verifyTimePanelSelection(2) != Result::kContinue || _room->group != 23 || _room->key != 6 || _node != 14)
-		return Common::Error(Common::kReadingFailed, "Three artifact journey Shangri-La arrival");
-	const Common::Error doors = verifyShangriLaRemainingDoors();
-	if (doors.getCode() != Common::kNoError)
-		return doors;
-	const Common::Error shangriLa = runShangriLaArtifactReturn();
-	if (shangriLa.getCode() != Common::kNoError)
-		return shangriLa;
+	for (int delivery = 0; delivery < 3; ++delivery) {
+		const int slot = orders[permutation][delivery];
+		const TimePosition &stop = stops[slot];
+		if ((delivery && verifyTimePanelSelection(slot) != Result::kContinue) ||
+		    _room->group != stop.group || _room->key != stop.room || _node != stop.node)
+			return Common::Error(Common::kReadingFailed, "Three artifact journey destination");
+		Common::Error result;
+		if (slot == 0) {
+			result = runAtlantisIslandArtifact();
+		} else if (slot == 1) {
+			if (verifyIdentityCapture(16, 237) != Result::kContinue)
+				return Common::Error(Common::kReadingFailed, "Three artifact journey temple identity");
+			result = runElDoradoArtifactJourney();
+		} else {
+			result = verifyShangriLaRemainingDoors();
+			if (result.getCode() == Common::kNoError)
+				result = runShangriLaArtifactReturn();
+		}
+		if (result.getCode() != Common::kNoError)
+			return result;
+		debug("Journeyman 3 delivery order check: %d delivered at position %d", stop.group, delivery + 1);
+	}
 	if (!_state.flag(229) || !_state.flag(245) || !_state.flag(298))
 		return Common::Error(Common::kReadingFailed, "Three artifact journey delivery flags");
 	debug("Journeyman 3 three artifact check: all three recorded deliveries led to the puzzle without restarting");
