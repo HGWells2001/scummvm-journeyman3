@@ -85,12 +85,23 @@ La modalità 70 confronta l’elenco ordinato di opzioni del motore con le condi
 | Condizioni e oggetto in mano per 25 interlocutori | 1.554 |
 | Aperture, ripetizioni e risposte al cambio di oggetto | 1.530 |
 
-L’enumerazione copre gli stati che cambiano le decisioni locali dei dialoghi, compresi stati di prova preparati. Le prove nelle scene eseguono le azioni narrative sui percorsi mirati. Le combinazioni complete delle scelte lungo un’intera partita richiedono un collaudo distinto.
+L’enumerazione della modalità 70 copre gli stati che cambiano le decisioni locali dei dialoghi, compresi stati di prova preparati. Le modalità 69 e 71 eseguono le azioni narrative nei percorsi mirati delle scene.
 
 La modalità 71 verifica cinque coppie di aperture a El Dorado, nella scena 22/1/1. Le cinque battute iniziali appartengono alla vista larga. Passando al primo piano, lo script blocca l’inventario e ripete la conversazione con lo stesso oggetto. Cambiando inquadratura lo script esce dal primo piano, riabilita l’inventario e consente di avviare un nuovo dialogo con un altro oggetto.
+
+## Sequenze di dialogo in una partita completa
+
+| Modalità | Atlantide | El Dorado | Shangri-La |
+|---|---|---|---|
+| 72 | Domanda nel sottomenu dell’oggetto 2 prima di sbloccare la scena | Raccoglie l’oggetto 14 all’inizio della conversazione, poi percorre due domande aggiuntive | Domanda al cancello dopo l’apertura e primo ramo facoltativo del palazzo |
+| 73 | Domanda facoltativa al prigioniero prima dell’apertura del passaggio | Completa le domande, sceglie la risposta alternativa e raccoglie l’oggetto 14 alla fine della conversazione | Domanda prima di aprire il cancello, risposta diversa dopo l’apertura e secondo ramo facoltativo del palazzo |
+
+Entrambe le sequenze percorrono da Nuova partita le consegne di El Dorado, Atlantide e Shangri-La. Il collaudo controlla le risposte di ogni percorso, la raccolta degli oggetti, il rompicapo finale e il ritorno alla scena informativa 2/1/310. Gli slot di controllo scritti durante la prova documentano le consegne e la sessione prosegue con lo stato in memoria.
+
+Le modalità 72 e 73 sono passate in Debug e Release. Tutte e quattro le partite hanno consegnato tre artefatti, riprodotto i 6.388 fotogrammi dei titoli e raggiunto 2/1/310. Il percorso 72 ha impiegato 2.247 secondi in Debug e 2.260 in Release. Il percorso 73 ha impiegato 2.250 secondi in Debug e 2.249 in Release. I log locali sono conservati in `work/dialogue-journeys-76e219d-v3-{debug,release}-72` e `work/dialogue-journeys-76e219d-v2-{debug,release}-73`.
 
 ## Limiti
 
 - L’audit riguarda il campione GOG inglese. CD, DVD e altre localizzazioni restano fuori da questa verifica.
-- La partita continua da Nuova partita esercita un ordine. Le sei permutazioni si verificano partendo dagli accessi preparati. Le combinazioni di stato precedenti agli accessi restano da coprire.
+- Le partite continue da Nuova partita esercitano l’ordine El Dorado, Atlantide, Shangri-La. Le sei permutazioni si verificano partendo dagli accessi preparati. Le prove continue coprono le sequenze documentate qui, mentre le combinazioni dei menu sono enumerate separatamente dalla modalità 70.
 - I test verificano avanzamento, esiti e checkpoint su SDL simulato. Il confronto visivo e audio con DirectDraw e l’esecuzione manuale restano aperti.

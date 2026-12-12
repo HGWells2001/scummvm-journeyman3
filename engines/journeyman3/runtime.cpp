@@ -4797,9 +4797,20 @@ Common::Error GogRuntime::runShangriLaPalaceDisguise(bool findClues) {
 		    "Shangri-La approach to the palace dialogue, room %d, node %d, action %u", _room->key, _node, _unsupported));
 
 	const int16 dialogue[] = {710, 724, 734, 740, 752, 711};
-	if (verifyConversationChoices(19, dialogue, ARRAYSIZE(dialogue)) != Result::kContinue ||
+	const int16 firstDetour[] = {710, 722, 732, 724, 734, 740, 752, 711};
+	const int16 secondDetour[] = {710, 723, 733, 724, 734, 740, 752, 711};
+	const Result conversation = _dialogueRoute == 1 ? verifyConversationChoices(19, firstDetour, ARRAYSIZE(firstDetour)) :
+	                            _dialogueRoute == 2 ? verifyConversationChoices(19, secondDetour, ARRAYSIZE(secondDetour)) :
+	                            verifyConversationChoices(19, dialogue, ARRAYSIZE(dialogue));
+	if (conversation != Result::kContinue ||
 	    !_state.flag(757) || !_state.flag(87))
 		return Common::Error(Common::kReadingFailed, "Shangri-La palace dialogue for identity 35");
+	if (_dialogueRoute) {
+		const int16 reply = _dialogueRoute == 1 ? 735 : 736;
+		if (!_state.flag(reply))
+			return Common::Error(Common::kReadingFailed, "Shangri-La optional palace reply");
+		debug("Journeyman 3 journey dialogue: route %u palace reply %d", _dialogueRoute, reply);
+	}
 	if (verifyWalkStep(64, 27, 11, false) != Result::kContinue ||
 	    verifyWalkStep(69, 24, 10, true) != Result::kContinue ||
 	    verifyWalkStep(69, 20, 4, true) != Result::kContinue)
@@ -4846,10 +4857,21 @@ GogRuntime::Result GogRuntime::openShangriLaVillageGate() {
 		return Result::kInvalid;
 	}
 	const int16 choices[] = {646, 670, 669, 655};
-	if (verifyConversationChoices(15, choices, ARRAYSIZE(choices)) != Result::kContinue || !_state.flag(286)) {
+	const int16 afterOpening[] = {646, 670, 669, 679, 655};
+	const int16 withQuestion[] = {646, 670, 681, 669, 680, 655};
+	const Result conversation = _dialogueRoute == 1 ? verifyConversationChoices(15, afterOpening, ARRAYSIZE(afterOpening)) :
+	                            _dialogueRoute == 2 ? verifyConversationChoices(15, withQuestion, ARRAYSIZE(withQuestion)) :
+	                            verifyConversationChoices(15, choices, ARRAYSIZE(choices));
+	if (conversation != Result::kContinue || !_state.flag(286)) {
 		debug("Journeyman 3 village gate: dialogue stopped with item %d, cues 636 = %d and 674 = %d, flag 286 = %d, remaining choices %u",
 		      _state.flag(45), _state.flag(636), _state.flag(674), _state.flag(286), _verifyDialogueChoices.size());
 		return Result::kInvalid;
+	}
+	if (_dialogueRoute) {
+		const int16 reply = _dialogueRoute == 1 ? 687 : 688;
+		if (!_state.flag(reply) || (_dialogueRoute == 2 && !_state.flag(689)))
+			return Result::kInvalid;
+		debug("Journeyman 3 journey dialogue: route %u village gate reply %d", _dialogueRoute, reply);
 	}
 	debug("Journeyman 3 village gate: the original conversation opened the village crossing");
 	return Result::kContinue;
@@ -5327,11 +5349,18 @@ Common::Error GogRuntime::verifyAtlantisRockGate() {
 		                                                                    _room->key, _node, _unsupported));
 	const int16 password[] = {511};
 	const int16 open[] = {525, 526};
+	const int16 askAndOpen[] = {523, 525, 526};
 	if ((!_state.flag(103) && verifyWalkStep(43, 6, 9, false) != Result::kContinue) ||
 	    verifyConversationChoices(6, password, ARRAYSIZE(password)) != Result::kContinue || !_state.flag(511) ||
-	    !_state.flag(214) || verifyConversationChoices(6, open, ARRAYSIZE(open)) != Result::kContinue ||
+	    !_state.flag(214) || (_dialogueRoute == 2 ? verifyConversationChoices(6, askAndOpen, ARRAYSIZE(askAndOpen)) :
+	                         verifyConversationChoices(6, open, ARRAYSIZE(open))) != Result::kContinue ||
 	    _state.flag(214) || !_state.flag(226) || _node != 9)
 		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis rock gate password, node %d, action %u", _node, _unsupported));
+	if (_dialogueRoute == 2) {
+		if (!_state.flag(527))
+			return Common::Error(Common::kReadingFailed, "Atlantis optional prisoner reply");
+		debug("Journeyman 3 journey dialogue: route 2 prisoner reply 527");
+	}
 	debug("Journeyman 3 Atlantis rock gate check: Arthur and the dock guard unlocked the prisoner's passage");
 	return Common::kNoError;
 }
@@ -6003,10 +6032,19 @@ Common::Error GogRuntime::runAtlantisIdentityJourney() {
 	    verifyWalkStep(64, 11, 9, false) != Result::kContinue || !_state.flag(185) || !_state.flag(46))
 		return Common::Error(Common::kReadingFailed, Common::String::format("Atlantis item 2 path, node %d", _node));
 	const int16 secondChoices[] = {359, 369};
-	if (verifyConversationChoices(1, secondChoices, ARRAYSIZE(secondChoices)) != Result::kContinue ||
+	const int16 secondWithQuestion[] = {359, 368, 369};
+	const Result secondConversation = _dialogueRoute == 1 ?
+	    verifyConversationChoices(1, secondWithQuestion, ARRAYSIZE(secondWithQuestion)) :
+	    verifyConversationChoices(1, secondChoices, ARRAYSIZE(secondChoices));
+	if (secondConversation != Result::kContinue ||
 	    !_state.flag(364) || !_state.flag(373) || _state.flag(185) || _state.flag(187) || _state.flag(46) ||
 	    _state.flag(14) || _state.flag(44) != 6 || _node != 9)
 		return Common::Error(Common::kReadingFailed, "Atlantis item 2 nested dialogue at node 9");
+	if (_dialogueRoute == 1) {
+		if (!_state.flag(372))
+			return Common::Error(Common::kReadingFailed, "Atlantis optional item 2 reply");
+		debug("Journeyman 3 journey dialogue: route 1 Atlantis item reply 372");
+	}
 	debug("Journeyman 3 Atlantis nested dialogue check: item 2, options 359 and 369, unlocked scene 21/1/9");
 	if (verifyWalkStep(69, 13, 10, true) != Result::kContinue ||
 	    verifyWalkStep(66, 164, 11, false) != Result::kContinue ||
@@ -6121,10 +6159,21 @@ Common::Error GogRuntime::runElDoradoDialoguePickup() {
 	if (verifyWalkStep(43, 13, 32, false) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "El Dorado dialogue pickup entry");
 	const int16 choices[] = {974, 972, 981, 991, 997, 1000, 1004, 973};
-	if (verifyConversationChoices(13, choices, ARRAYSIZE(choices)) != Result::kContinue ||
+	const int16 withQuestions[] = {974, 972, 980, 981, 990, 991, 997, 1000, 1004, 973};
+	const int16 pickupAfterQuestions[] = {972, 982, 981, 991, 997, 1000, 1005, 974, 973};
+	const Result conversation = _dialogueRoute == 1 ? verifyConversationChoices(13, withQuestions, ARRAYSIZE(withQuestions)) :
+	                            _dialogueRoute == 2 ? verifyConversationChoices(13, pickupAfterQuestions, ARRAYSIZE(pickupAfterQuestions)) :
+	                            verifyConversationChoices(13, choices, ARRAYSIZE(choices));
+	if (conversation != Result::kContinue ||
 	    !_state.flag(111) || !_state.flag(235) ||
 	    verifyWalkStep(68, 92, 31, true) != Result::kContinue || verifySelectItem(14) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "El Dorado dialogue pickup");
+	if (_dialogueRoute) {
+		const int16 reply = _dialogueRoute == 1 ? 994 : 1007;
+		if (!_state.flag(reply) || !_state.flag(_dialogueRoute == 1 ? 985 : 987))
+			return Common::Error(Common::kReadingFailed, "El Dorado optional questions around the pickup");
+		debug("Journeyman 3 journey dialogue: route %u El Dorado pickup reply %d", _dialogueRoute, reply);
+	}
 	debug("Journeyman 3 El Dorado dialogue pickup check: original item 14 selected, flag 235 set");
 	return Common::kNoError;
 }
@@ -7313,9 +7362,11 @@ void GogRuntime::saveJourneyCheckpoint(Engine &engine, int slot, const char *des
 		debug("Journeyman 3 journey checkpoint: saved artifact journey in slot %d", slot);
 }
 
-Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot, bool verifyEnd, bool playIntro) {
+Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot, bool verifyEnd,
+                               bool playIntro, uint dialogueRoute) {
 	_unpacedNarrative = unpacedNarrative;
 	_unpacedRoute = verifyEnd;
+	_dialogueRoute = dialogueRoute;
 	_useConfiguredOptions = !verifyPrefix;
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
@@ -7485,6 +7536,9 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative, Engine
 				if (finale.getCode() != Common::kNoError)
 					return finale;
 				debug("Journeyman 3 continuous journey: reached the credits from New Game");
+				if (_dialogueRoute)
+					debug("Journeyman 3 journey dialogue: route %u finished in %d/%d/%d with %d artifact deliveries",
+					      _dialogueRoute, _room->group, _room->key, _node, _state.flag(119));
 			}
 			return Common::kNoError;
 		}

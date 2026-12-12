@@ -78,7 +78,8 @@ public:
 	Common::Error verifyElDoradoDialoguePickup();
 	Common::Error verifyWalkAcrossRooms();
 	Common::Error verifyElDoradoDisguiseJourney(bool continuous, bool revisit = false);
-	Common::Error start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot, bool verifyEnd, bool playIntro = false);
+	Common::Error start(bool verifyPrefix, bool unpacedNarrative, Engine &engine, int saveSlot, bool verifyEnd,
+	                    bool playIntro = false, uint dialogueRoute = 0);
 	Common::Error verifySavedArtifactJourney(Engine &engine, int saveSlot);
 	Common::Error verifyTitleCommands(Engine &engine, bool playIntro = false);
 	Common::Error verifyTimeFlybys();
@@ -451,6 +452,7 @@ private:
 	bool _selectingAmbience = false;
 	bool _unpacedNarrative = false;
 	bool _unpacedRoute = false;
+	uint _dialogueRoute = 0;
 	bool _useConfiguredOptions = false;
 	struct DialogueInput {
 		int16 label;
