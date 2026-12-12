@@ -457,6 +457,11 @@ if (!$contextCursors.Contains($panoramaControlsReport)) {
     throw "ScummVM did not pass the panorama controls checkpoint. Log directory: $scratch"
 }
 Write-Output $panoramaControlsReport
+$dialoguePanelReport = 'Journeyman 3 dialogue panel check: long labels, panel rendering and keyboard scroll to the final option'
+if (!$contextCursors.Contains($dialoguePanelReport)) {
+    throw "ScummVM did not pass the dialogue panel checkpoint. Log directory: $scratch"
+}
+Write-Output $dialoguePanelReport
 $titleCommands = Invoke-ScummVM -TimeoutMs 180000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=55', '-d1', $target.Groups[1].Value

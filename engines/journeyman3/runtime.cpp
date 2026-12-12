@@ -1338,17 +1338,39 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 		}
 		options.remove_at(index);
 	}
-	const Graphics::Font *font = FontMan.getFontByUsage(Graphics::FontManager::kConsoleFont);
+	const Graphics::Font *font = FontMan.getFontByUsage(Graphics::FontManager::kGUIFont);
+	if (!font)
+		font = FontMan.getFontByUsage(Graphics::FontManager::kConsoleFont);
 	if (!font || (options.empty() && !pickup && !inventory && identityOptions.empty()))
 		return nullptr;
-	const int rowHeight = font->getFontHeight() + 6;
-	const int visible = MIN<int>(options.size(), 8);
+
+	const int panelWidth = 500;
+	const int padding = 8;
+	const int gutterWidth = 28;
+	const int textWidth = panelWidth - 3 * padding - gutterWidth;
+	Common::Array<Common::Array<Common::String>> lines(options.size());
+	const int lineHeight = font->getFontHeight() + 2;
+	const int maxLines = MAX(1, (kViewportHeight - 48) / lineHeight);
+	int rowLines = 1;
+	for (uint index = 0; index < options.size(); ++index) {
+		const int16 key = options[index]->label;
+		const auto label = Common::find_if(conversation.labels.begin(), conversation.labels.end(),
+		                                  [key](const ConversationLabel &entry) { return entry.key == key; });
+		if (label != conversation.labels.end())
+			font->wordWrapText(label->text, textWidth, lines[index]);
+		rowLines = MAX(rowLines, MIN<int>(lines[index].size(), maxLines));
+	}
+	const int rowHeight = rowLines * lineHeight + padding;
+	const int visible = MIN<int>(options.size(), MIN(8, (kViewportHeight - 32) / rowHeight));
 	const Graphics::PixelFormat format = _system.getScreenFormat();
-	Graphics::ManagedSurface list(420, visible * rowHeight + 8, format);
-	const Common::Point origin((kScreenWidth - list.w) / 2, kViewportBottom - list.h);
-	const Common::Rect bounds(origin.x, origin.y, origin.x + list.w, origin.y + list.h);
+	Graphics::ManagedSurface list(panelWidth, visible * rowHeight + padding * 2, format);
+	const Common::Point origin((kScreenWidth - list.w) / 2, kViewportBottom - list.h - padding);
+	const Common::Rect rows(origin.x + padding, origin.y + padding,
+	                       origin.x + panelWidth - gutterWidth, origin.y + padding + visible * rowHeight);
+	const Common::Rect scrollArea(rows.right, rows.top, origin.x + panelWidth - padding, rows.bottom);
 	int first = 0;
 	const int last = options.size() - visible;
+	int focused = -1;
 	const Node *node = findNode(*_room, _node);
 	int16 verifyItem = -1;
 	if (!_verifyDialogueChoices.empty()) {
@@ -1382,7 +1404,7 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 				return nullptr;
 			const int index = choice - options.begin();
 			first = MIN(index, last);
-			click.mouse = Common::Point(origin.x + 14, origin.y + 5 + (index - first) * rowHeight);
+			click.mouse = Common::Point(rows.left + padding, rows.top + (index - first) * rowHeight + rowHeight / 2);
 			_system.getEventManager()->pushEvent(click);
 		}
 		_verifyDialogueChoices.pop_back();
@@ -1391,13 +1413,28 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 	bool draggingPickup = false;
 	while (!Engine::shouldQuit()) {
 		if (redraw && visible) {
-			list.clear(format.RGBToColor(20, 20, 20));
+			const uint32 frame = format.RGBToColor(143, 82, 76);
+			const uint32 text = format.RGBToColor(255, 236, 218);
+			list.clear(format.RGBToColor(29, 22, 23));
+			list.frameRect(list.getBounds(), frame);
 			for (int row = 0; row < visible; ++row) {
-				const int16 key = options[first + row]->label;
-				const auto label = Common::find_if(conversation.labels.begin(), conversation.labels.end(),
-				                                  [key](const ConversationLabel &entry) { return entry.key == key; });
-				if (label != conversation.labels.end())
-					font->drawString(&list, label->text, 10, 4 + row * rowHeight, list.w - 20, format.RGBToColor(240, 240, 240));
+				const int index = first + row;
+				const int top = padding + row * rowHeight;
+				const bool active = index == focused;
+				list.fillRect(Common::Rect(padding, top, rows.right - origin.x, top + rowHeight - 1),
+				              active ? format.RGBToColor(110, 53, 49) : format.RGBToColor(53, 36, 36));
+				for (int line = 0; line < MIN<int>(lines[index].size(), rowLines); ++line)
+					font->drawString(&list, lines[index][line], padding * 2,
+					                 top + padding / 2 + line * lineHeight, textWidth, text);
+			}
+			if (last) {
+				const int center = list.w - (gutterWidth + padding) / 2;
+				const int bottom = list.h - padding - 7;
+				const uint32 muted = format.RGBToColor(104, 76, 72);
+				list.drawLine(center - 4, padding + 9, center, padding + 5, first > 0 ? text : muted);
+				list.drawLine(center, padding + 5, center + 4, padding + 9, first > 0 ? text : muted);
+				list.drawLine(center - 4, bottom - 2, center, bottom + 2, first < last ? text : muted);
+				list.drawLine(center, bottom + 2, center + 4, bottom - 2, first < last ? text : muted);
 			}
 			_system.copyRectToScreen(list.getPixels(), list.pitch, origin.x, origin.y, list.w, list.h);
 			_system.updateScreen();
@@ -1467,6 +1504,11 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 			trackInput(event);
 			if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE)
 				return nullptr;
+			const int pointedRow = rows.contains(_mouse) ? (_mouse.y - rows.top) / rowHeight : -1;
+			if (event.type == Common::EVENT_MOUSEMOVE && focused != (pointedRow < 0 ? -1 : first + pointedRow)) {
+				focused = pointedRow < 0 ? -1 : first + pointedRow;
+				redraw = true;
+			}
 			Common::Point point;
 			const bool overPickup = pickup && scenePoint(_mouse, point) && pickupLabel->pickupBounds.contains(point);
 			const bool overInventory = inventory && !_state.flag(46) && kInventoryPanel.contains(_mouse);
@@ -1486,15 +1528,25 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 				draggingPickup = true;
 				continue;
 			}
-			if (event.type == Common::EVENT_WHEELUP || event.type == Common::EVENT_WHEELDOWN) {
-				first = CLIP(first + (event.type == Common::EVENT_WHEELUP ? -1 : 1), 0, last);
+			if (visible && event.type == Common::EVENT_KEYDOWN) {
+				const Common::KeyCode key = event.kbd.keycode;
+				if ((key == Common::KEYCODE_RETURN || key == Common::KEYCODE_KP_ENTER) && focused >= 0)
+					return options[focused];
+				if (key == Common::KEYCODE_UP || key == Common::KEYCODE_DOWN) {
+					focused = focused < 0 ? first : CLIP(focused + (key == Common::KEYCODE_UP ? -1 : 1), 0, int(options.size()) - 1);
+					first = CLIP(first, MAX(0, focused - visible + 1), MIN(focused, last));
+					redraw = true;
+				}
+			}
+			const bool clickScroll = last && event.type == Common::EVENT_LBUTTONDOWN && scrollArea.contains(_mouse);
+			if (clickScroll || event.type == Common::EVENT_WHEELUP || event.type == Common::EVENT_WHEELDOWN) {
+				const bool up = clickScroll ? _mouse.y < (scrollArea.top + scrollArea.bottom) / 2 : event.type == Common::EVENT_WHEELUP;
+				first = CLIP(first + (up ? -1 : 1), 0, last);
+				focused = pointedRow < 0 ? -1 : first + pointedRow;
 				redraw = true;
 			}
-			if (event.type == Common::EVENT_LBUTTONDOWN && bounds.contains(_mouse)) {
-				const int row = _mouse.y - origin.y - 4;
-				if (row >= 0 && row < rowHeight * visible)
-					return options[first + row / rowHeight];
-			}
+			if (event.type == Common::EVENT_LBUTTONDOWN && pointedRow >= 0)
+				return options[first + pointedRow];
 		}
 		updateAmbience();
 		_system.delayMillis(10);
@@ -3864,6 +3916,36 @@ Common::Error GogRuntime::verifyContextCursors() {
 	if (handleInput(returnScene, event) != Result::kContinue || _pitch != MIN(beforeTilt + 4, 60.0))
 		return Common::Error(Common::kReadingFailed, "Panorama keyboard tilt");
 	debug("Journeyman 3 panorama controls: dragged over a cursor-only hotspot and turned with the arrow keys");
+
+	Conversation conversation{};
+	ConversationOption options[10]{};
+	Common::Array<const ConversationOption *> choices;
+	for (int16 index = 0; index < 10; ++index) {
+		ConversationLabel label{};
+		label.key = index + 1;
+		label.pickupItem = -1;
+		label.text = Common::String::format("Choice %d. This deliberately long test label wraps inside the dialogue panel "
+		                                   "and leaves enough space for the mouse and keyboard scrolling controls.", index + 1);
+		conversation.labels.push_back(label);
+		options[index].label = label.key;
+		choices.push_back(&options[index]);
+		event.kbd = Common::KeyState(Common::KEYCODE_DOWN);
+		_system.getEventManager()->pushEvent(event);
+	}
+	event.kbd = Common::KeyState(Common::KEYCODE_RETURN);
+	_system.getEventManager()->pushEvent(event);
+	Result dialogueResult = Result::kContinue;
+	if (chooseConversationOption(conversation, choices, dialogueResult) != &options[9] ||
+	    dialogueResult != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Dialogue keyboard selection");
+	screen = _system.lockScreen();
+	if (!screen)
+		return Common::Error(Common::kReadingFailed, "Dialogue panel screen");
+	const bool dialogueVisible = screen->getPixel(80, kViewportBottom - 9) == screen->format.RGBToColor(143, 82, 76);
+	_system.unlockScreen();
+	if (!dialogueVisible)
+		return Common::Error(Common::kReadingFailed, "Dialogue panel border");
+	debug("Journeyman 3 dialogue panel check: long labels, panel rendering and keyboard scroll to the final option");
 	return Common::kNoError;
 }
 

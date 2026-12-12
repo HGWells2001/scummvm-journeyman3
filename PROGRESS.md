@@ -16,6 +16,7 @@ La revisione `d84a4cd` ha collegato i filmati originali ai viaggi temporali. La 
 - La modalità 47 ha raggiunto i titoli di coda in Debug e Release partendo dal centro temporale con due consegne predisposte. Ha ottenuto le identità necessarie lungo il percorso, consegnato l’artefatto di Shangri-La e risolto l’enigma conclusivo.
 - Una partita Release ha consegnato El Dorado e Atlantide partendo da Nuova partita e ha scritto due salvataggi ScummVM. Ripartendo da ciascuno dei due salvataggi è stato possibile arrivare ai titoli. Il collaudo continuo e le suite di regressione sono stati fermati su richiesta. Il collaudo continuo era arrivato ai tunnel di Shangri-La dopo le prime due consegne.
 - Le opzioni di Arthur sono disponibili nel pannello ScummVM. Debug e Release hanno verificato la notifica, il commento automatico e la ripresa del suggerimento rimandato al giocatore.
+- Il pannello dei dialoghi manda a capo le battute lunghe, evidenzia la riga attiva e supporta la selezione con il mouse o con le frecce e Invio.
 
 - Debug e Release decodificano tutti i 167.348 fotogrammi dei 93 MOV con video e 432.249.092 campioni nelle 108 tracce audio MOV del campione GOG. La revisione `5f2575e` verifica i riferimenti a 1.814 intervalli di navigazione e dialogo nei filmati originali.
 
