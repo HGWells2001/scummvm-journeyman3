@@ -9,6 +9,7 @@ L’audit usa l’edizione GOG inglese per Windows, i dati installati e il backe
 | Integrità del campione | Firme di `Legacy.exe` e `graph.arc` conformi. Lettura di 25 archivi, 377 bitmap e 873 JPEG senza errori strutturali. |
 | Copertura dell’interprete | 25 stanze, 626 nodi, 868 regole, 1.713 interazioni e 4.832 record d’azione nelle scene. Tutti i 125 codici distinti hanno un ramo nel dispatcher o nell’interprete delle variabili. |
 | Test sintetici | Passati 14 controlli su archivi, lettura degli script e condizioni. |
+| Confronti con le routine Windows isolate | Passati 1.241.517 confronti di condizioni memorizzate, 4.608 calcolate, 113.400 passaggi di proiezione panoramica e 228 confronti sulle fermate. Verificati anche il blocco di salvataggio nativo e la dissolvenza RGB565. |
 
 La presenza di un ramo indica che il motore riconosce il codice. Il comportamento si verifica separatamente con gli hotspot, gli oggetti e gli stati di gioco che lo attivano.
 
@@ -31,6 +32,19 @@ La presenza di un ramo indica che il motore riconosce il codice. Il comportament
 | Trasversali | Cammino condizionato dall’oggetto in mano, salvataggio e ripresa, puntatori contestuali, raccolte fuori dal percorso continuo | 6, 18, 56, 57 |
 
 Le modalità mirate possono partire con una scena, un oggetto o un prerequisito già impostato. La modalità 48 usa un profilo temporaneo e conserva lo stesso stato da Nuova partita fino al finale.
+
+## Esito delle prove mirate
+
+| Build | Prove riuscite | Modalità |
+|---|---:|---|
+| Debug | 15 | 2, 6, 9, 16, 18, 22, 26, 30, 31, 40, 44, 47, 52, 56, 57 |
+| Release | 23 | 2, 6, 9, 10, 11, 16, 18, 22, 24, 26, 27, 30, 31, 34, 39, 40, 42, 44, 46, 47, 52, 56, 57 |
+
+Le 38 esecuzioni sono terminate con uscita regolare e log chiuso. I log locali sono conservati in `work/audit-puzzle-60885a6`. Le modalità 22 e 57 includono le verifiche di regressione aggiunte durante l’audit.
+
+## Partita continua
+
+Il 12 dicembre 2026 la modalità 48 sul commit `60885a6` è riuscita in Debug e Release. Ogni sessione ha riprodotto i loghi e l’introduzione, ha consegnato tutti e tre gli artefatti dallo stesso stato di gioco, ha risolto l’enigma finale e ha riprodotto i 6.388 fotogrammi dei titoli fino al ritorno a 2/1/310. Entrambi i collaudi sono usciti con codice zero. I log e i salvataggi dei due punti di controllo sono conservati nelle sottocartelle locali `partita-debug` e `partita-release`.
 
 ## Rami aggiunti al collaudo
 

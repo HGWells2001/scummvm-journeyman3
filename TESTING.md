@@ -1,5 +1,7 @@
 # Verifica
 
+L’audit sul commit `60885a6` ha ripetuto con esito positivo la modalità 48 in Debug e Release, dai loghi originali fino a 2/1/310 dopo i titoli. Le 38 prove mirate dell’audit e i controlli aggiunti per le alternative di Shangri-La sono riepilogati in [AUDIT_PUZZLE.md](AUDIT_PUZZLE.md).
+
 Il 12 dicembre 2026 la modalità 48 sul commit `531d1d5` è terminata con esito positivo in Debug e Release. In ciascuna esecuzione il test è partito da Nuova partita, ha consegnato tutti e tre gli artefatti, ha risolto l’enigma finale e ha raggiunto la scena 2/1/310 dopo i titoli. I backend video e audio erano simulati. I log e gli slot 96 e 97 sono conservati localmente in `work/playthrough-2026-12-12`.
 
 La build Release `f3e93c0` ha completato la stessa prova includendo entrambi i loghi e tutti i 3.133 fotogrammi dell’introduzione. Ha riprodotto tutti i 6.388 fotogrammi dei titoli senza salti o annullamenti. Il controllo dei punti di passaggio è terminato con codice zero. Il log e i due salvataggi sono nella sottocartella locale `release-opening`. La prova dell’installazione incompleta è passata in Debug e Release, sia con il primo archivio delle scene assente sia con il suo indice troncato.
