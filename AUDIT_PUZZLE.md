@@ -71,9 +71,23 @@ Tutti e sei gli ordini sono passati in Debug e Release. In ciascuna delle 12 ses
 
 Le modalità 64–68 sono passate in Debug e Release. Controllano il catalogo originale di 25 interlocutori, 143 menu e 407 opzioni. Selezionano tutte le 376 voci testuali e riproducono le battute associate nel contesto isolato. Per i 31 comandi speciali controllano i riferimenti e riproducono le eventuali risposte associate. Le azioni che cambiano lo stato narrativo sono escluse dal replay isolato. Il confronto dei collegamenti negli script ha trovato una profondità massima di cinque menu.
 
-La modalità 69 è passata in Debug e Release. Riapre tre conversazioni dai punti interattivi reali con lo stato necessario preparato. Verifica le risposte alternative del molo di Atlantide, un sottomenu di El Dorado con riapertura e risposta a un oggetto diverso, e due sottomenu nella stessa conversazione a Shangri-La.
+La modalità 69 è passata in Debug e Release. Riapre tre conversazioni dai punti interattivi reali con lo stato necessario preparato. Verifica le risposte alternative del molo di Atlantide, due sottomenu nella stessa conversazione a Shangri-La e, a El Dorado, la riapertura, il cambio di oggetto, l’inversione delle domande e lo sblocco dell’indizio 235.
 
 Sono passate anche la raccolta durante il dialogo di El Dorado e la selezione del loto e della mano libera durante quello di Shangri-La, rispettivamente nelle modalità 11 e 52 in Release. I log di questa verifica sono conservati localmente in `work/audit-ordini-9436177` e `work/audit-dialoghi-9436177`.
+
+## Combinazioni di stato dei dialoghi
+
+La modalità 70 confronta l’elenco ordinato di opzioni del motore con le condizioni dello script, comprese le dipendenze fra menu e sottomenu. Per ogni menu combina i valori dei flag che possono cambiare almeno una condizione. Valori con gli stessi esiti nelle condizioni contano una volta sola. Per ciascun interlocutore combina inoltre le condizioni delle regole con tutti i 21 stati ammessi per la mano, compresa la mano libera. Verifica le battute di apertura, ripetizione e cambio di oggetto e il flag che memorizza l’oggetto della prima visita.
+
+| Controllo | Casi per build |
+|---|---:|
+| Visibilità e ordine delle 407 opzioni nei 143 menu | 1.597 |
+| Condizioni e oggetto in mano per 25 interlocutori | 1.554 |
+| Aperture, ripetizioni e risposte al cambio di oggetto | 1.530 |
+
+L’enumerazione copre gli stati che cambiano le decisioni locali dei dialoghi, compresi stati di prova preparati. Le prove nelle scene eseguono le azioni narrative sui percorsi mirati. Le combinazioni complete delle scelte lungo un’intera partita richiedono un collaudo distinto.
+
+La modalità 71 verifica cinque coppie di aperture a El Dorado, nella scena 22/1/1. Le cinque battute iniziali appartengono alla vista larga. Passando al primo piano, lo script blocca l’inventario e ripete la conversazione con lo stesso oggetto. Cambiando inquadratura lo script esce dal primo piano, riabilita l’inventario e consente di avviare un nuovo dialogo con un altro oggetto.
 
 ## Limiti
 

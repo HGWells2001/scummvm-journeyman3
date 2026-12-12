@@ -47,6 +47,8 @@ public:
 	Common::Error verifyOptionalPuzzlePickups();
 	Common::Error verifyDialogueCatalog(uint shard);
 	Common::Error verifyOptionalDialogues();
+	Common::Error verifyNarrativeDialogueStates();
+	Common::Error verifyElDoradoCloseUpDialogues();
 	Common::Error verifyThreeArtifactsAndCredits(int permutation = 0);
 	bool copyTransitionThumbnail(Graphics::Surface &target) const;
 	Common::Error verifyElDoradoArtifactReturn();
@@ -158,6 +160,13 @@ private:
 	void drawArtifactMask(Graphics::ManagedSurface &buffer);
 	Result collectItem(int16 item, bool showPickup, int16 pickupSound = 1053);
 	Result playConversation(const Action &action);
+	bool matchConversationRule(const ConversationRule &rule, int16 item, bool &matches);
+	struct ConversationOpening {
+		int16 clip;
+		int16 rememberFlag;
+		bool revisit;
+	};
+	bool selectConversationOpening(const ConversationRule &rule, int16 item, ConversationOpening &opening) const;
 	Result runRoomScript(int16 group, int16 room, int16 node);
 	Result playConversationTravel();
 	Result playTravelSegments(const Room &room, int index, int16 cue);

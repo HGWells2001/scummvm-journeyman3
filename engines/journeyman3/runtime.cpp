@@ -1662,6 +1662,28 @@ GogRuntime::Result GogRuntime::playConversationTravel() {
 	return setAmbience(100, ambientFadeMillis(30));
 }
 
+bool GogRuntime::matchConversationRule(const ConversationRule &rule, int16 item, bool &matches) {
+	if (!_state.testCondition(rule.condition, matches))
+		return false;
+	matches = matches && (Common::find(rule.items.begin(), rule.items.end(), item) != rule.items.end() ||
+	                      Common::find(rule.items.begin(), rule.items.end(), 99) != rule.items.end());
+	return true;
+}
+
+bool GogRuntime::selectConversationOpening(const ConversationRule &rule, int16 item, ConversationOpening &opening) const {
+	const int16 firstClip = rule.firstClip ? rule.firstClip : _conversation.firstClip;
+	const int16 repeatClip = rule.repeatClip ? rule.repeatClip : _conversation.repeatClip;
+	if (firstClip < 0 || firstClip >= 2048)
+		return false;
+	const int16 previous = _state.flag(firstClip);
+	const bool rememberItem = firstClip && rule.items.size() > 1 && rule.revisitClip > 0;
+	if (rememberItem && previous && previous != item + 1)
+		opening = ConversationOpening{rule.revisitClip, 0, true};
+	else
+		opening = ConversationOpening{previous ? repeatClip : firstClip, rememberItem && !previous ? firstClip : int16(0), false};
+	return true;
+}
+
 GogRuntime::Result GogRuntime::playConversation(const Action &action) {
 	const int16 key = action.words[0];
 	const auto actor = Common::find_if(_room->conversations.begin(), _room->conversations.end(),
@@ -1685,25 +1707,20 @@ GogRuntime::Result GogRuntime::playConversation(const Action &action) {
 				return Result::kContinue;
 			continue;
 		}
-		bool enabled;
-		if (!_state.testCondition(rule.condition, enabled))
-			return Result::kInvalid;
 		const int16 item = _state.flag(45);
-		if (!enabled || (Common::find(rule.items.begin(), rule.items.end(), item) == rule.items.end() &&
-		                 Common::find(rule.items.begin(), rule.items.end(), 99) == rule.items.end()))
-			continue;
-		const int16 firstClip = rule.firstClip ? rule.firstClip : _conversation.firstClip;
-		const int16 repeatClip = rule.repeatClip ? rule.repeatClip : _conversation.repeatClip;
-		if (firstClip < 0 || firstClip >= 2048)
+		bool matches;
+		if (!matchConversationRule(rule, item, matches))
 			return Result::kInvalid;
-		const int16 previous = _state.flag(firstClip);
-		const bool rememberItem = firstClip && rule.items.size() > 1 && rule.revisitClip > 0;
-		if (rememberItem && previous && previous != item + 1)
-			return playConversationClip(*actor, rule.revisitClip);
-		const int16 opening = previous ? repeatClip : firstClip;
-		Result result = playConversationClip(*actor, opening);
-		if (result == Result::kContinue && rememberItem && !previous)
-			_state.setFlag(firstClip, item + 1);
+		if (!matches)
+			continue;
+		ConversationOpening opening{};
+		if (!selectConversationOpening(rule, item, opening))
+			return Result::kInvalid;
+		Result result = playConversationClip(*actor, opening.clip);
+		if (opening.revisit)
+			return result;
+		if (result == Result::kContinue && opening.rememberFlag)
+			_state.setFlag(opening.rememberFlag, item + 1);
 		if (result == Result::kContinue)
 			result = _state.runActions(rule.actions, _unsupported, this);
 		if (result == Result::kReturn)
@@ -4391,7 +4408,30 @@ Common::Error GogRuntime::verifyOptionalDialogues() {
 	_state.setFlag(45, 12);
 	if (verifyConversationChoices(9, nullptr, 0) != Result::kContinue || !_state.flag(865))
 		return Common::Error(Common::kReadingFailed, "Optional El Dorado response to a different item");
-	debug("Journeyman 3 optional dialogue check: El Dorado nested menu, repeat and alternate item");
+	if (collectItem(13, false) != Result::kContinue || collectItem(10, false) != Result::kContinue ||
+	    collectItem(14, false) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Optional El Dorado alternate inventory setup");
+	_state.setFlag(865, 0);
+	_state.setFlag(45, 13);
+	if (verifyConversationChoices(9, nullptr, 0) != Result::kContinue || !_state.flag(865))
+		return Common::Error(Common::kReadingFailed, "Optional El Dorado response to the third related item");
+	_state.setFlag(45, 10);
+	const int16 elDoradoOther[] = {878, 877, 879};
+	if (verifyConversationChoices(9, elDoradoOther, ARRAYSIZE(elDoradoOther)) != Result::kContinue ||
+	    !_state.flag(859) || !_state.flag(866) || !_state.flag(867) || _state.flag(16))
+		return Common::Error(Common::kReadingFailed, "Optional El Dorado item 10, reverse question order");
+	_state.setFlag(45, 14);
+	if (_state.flag(235))
+		return Common::Error(Common::kReadingFailed, "Optional El Dorado clue already set");
+	const int16 elDoradoClue[] = {881, 886, 883};
+	if (verifyConversationChoices(9, elDoradoClue, ARRAYSIZE(elDoradoClue)) != Result::kContinue ||
+	    !_state.flag(863) || !_state.flag(876) || !_state.flag(235) || _state.flag(16))
+		return Common::Error(Common::kReadingFailed, "Optional El Dorado item 14 clue");
+	const int16 elDoradoExit[] = {883};
+	if (verifyConversationChoices(9, elDoradoExit, ARRAYSIZE(elDoradoExit)) != Result::kContinue ||
+	    !_state.flag(864) || !_state.flag(235))
+		return Common::Error(Common::kReadingFailed, "Optional El Dorado item 14 repeated opening");
+	debug("Journeyman 3 optional dialogue check: El Dorado nested menus, repeat openings, alternate items and clue 235");
 
 	_state.setFlag(45, 18);
 	if (collectItem(17, false) != Result::kContinue || collectItem(18, false) != Result::kContinue ||

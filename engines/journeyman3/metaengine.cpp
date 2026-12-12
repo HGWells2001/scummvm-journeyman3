@@ -128,7 +128,7 @@ public:
 				playIntro = false;
 			}
 		}
-		if ((mode >= 3 && mode <= 44) || (mode >= 46 && mode <= 50) || (mode >= 52 && mode <= 69)) {
+		if ((mode >= 3 && mode <= 44) || (mode >= 46 && mode <= 50) || (mode >= 52 && mode <= 71)) {
 			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts, cursors);
 			_runtime = &runtime;
 			Common::Error result;
@@ -210,6 +210,10 @@ public:
 				result = runtime.verifyDialogueCatalog(mode - 64);
 			else if (mode == 69)
 				result = runtime.verifyOptionalDialogues();
+			else if (mode == 70)
+				result = runtime.verifyNarrativeDialogueStates();
+			else if (mode == 71)
+				result = runtime.verifyElDoradoCloseUpDialogues();
 			else
 				result = mode == 3 ? runtime.playLogoActions() : runtime.start(true, mode == 4 || mode == 48, *this, -1, mode == 48, mode == 48);
 			_runtime = nullptr;
