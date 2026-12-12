@@ -44,6 +44,7 @@ public:
 	Common::Error playLogoActions();
 	Common::Error verifyClosingCinematics();
 	Common::Error verifyContextCursors();
+	Common::Error verifyOptionalPuzzlePickups();
 	Common::Error verifyThreeArtifactsAndCredits();
 	bool copyTransitionThumbnail(Graphics::Surface &target) const;
 	Common::Error verifyElDoradoArtifactReturn();

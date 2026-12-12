@@ -4262,6 +4262,37 @@ Common::Error GogRuntime::verifyContextCursors() {
 	return Common::kNoError;
 }
 
+Common::Error GogRuntime::verifyOptionalPuzzlePickups() {
+	initGameScreen();
+	_timeOrigin = _system.getMillis();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	if (!loadInterfacePanels())
+		return Common::Error(Common::kReadingFailed, "Optional pickup test setup");
+	// These four original pickups are outside the continuous test route.
+	const struct {
+		int16 group, room, node, item;
+	} cases[] = {{22, 1, 16, 9}, {22, 3, 12, 11}, {22, 4, 16, 12}, {23, 3, 5, 17}};
+	for (const auto &test : cases) {
+		const uint previous = _inventory.size();
+		if (enter(test.group, test.room, test.node) != Result::kContinue ||
+		    verifyWalkStep(43, test.item, test.node, false) != Result::kContinue ||
+		    _state.flag(97 + test.item) != 1 || _inventory.size() != previous + 1 ||
+		    _inventory.back() != test.item)
+			return Common::Error(Common::kReadingFailed, Common::String::format(
+			    "Optional pickup %d in %d/%d/%d", test.item, test.group, test.room, test.node));
+		if (test.item == 9) {
+			// This view and the adjacent close-up lock the inventory. Return to the path.
+			if (!_state.flag(46) || verifyWalkStep(68, 44, 15, true) != Result::kContinue || _state.flag(46))
+				return Common::Error(Common::kReadingFailed, "Optional pickup inventory unlock");
+		}
+		if (verifySelectItem(test.item) != Result::kContinue || verifySelectItem(0) != Result::kContinue)
+			return Common::Error(Common::kReadingFailed, Common::String::format("Select optional pickup %d", test.item));
+		debug("Journeyman 3 optional pickup check: item %d collected and selected", test.item);
+	}
+	return Common::kNoError;
+}
+
 Common::Error GogRuntime::verifyClosingCinematics() {
 	initGameScreen();
 	_timeOrigin = _system.getMillis();
@@ -4761,6 +4792,21 @@ Common::Error GogRuntime::verifyShangriLaWheels(bool approach, bool visitBalcony
 		const Common::Error arrival = verifyShangriLaWheelApproach(visitBalcony);
 		if (arrival.getCode() != Common::kNoError)
 			return arrival;
+	} else {
+		// The stuck wheel accepts four distinct JumpSuit targets in the GOG script.
+		for (int16 captured : {14, 15, 43}) {
+			_state.setFlag(331, 1);
+			_state.setFlag(334, 1);
+			if (enter(23, 6, 23) != Result::kContinue || grantIdentity(captured) != Result::kContinue ||
+			    verifyDisguiseDrop(captured) != Result::kContinue || _state.flag(331) || _state.flag(334) ||
+			    _state.flag(332) || _node != 23)
+				return Common::Error(Common::kReadingFailed, Common::String::format(
+				    "Shangri-La alternative wheel unlock, target %d, opcode %u", captured, _unsupported));
+		}
+		debug("Journeyman 3 Shangri-La wheels check: all three alternative unlock interactions cleared the jam");
+		_state.setFlag(331, 1);
+		if (enter(23, 6, 23) != Result::kContinue)
+			return Common::Error(Common::kReadingFailed, "Shangri-La wheel setup after alternative unlocks");
 	}
 	return runShangriLaWheels(visitBalcony);
 }

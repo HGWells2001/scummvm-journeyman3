@@ -128,7 +128,7 @@ public:
 				playIntro = false;
 			}
 		}
-		if ((mode >= 3 && mode <= 44) || (mode >= 46 && mode <= 50) || (mode >= 52 && mode <= 56)) {
+		if ((mode >= 3 && mode <= 44) || (mode >= 46 && mode <= 50) || (mode >= 52 && mode <= 57)) {
 			GogRuntime runtime(root, *_system, rooms, sounds, narrativeCues, timePositions, soundPan, artifacts, cursors);
 			_runtime = &runtime;
 			Common::Error result;
@@ -202,6 +202,8 @@ public:
 				result = runtime.verifyArthurOptions(*this);
 			else if (mode == 56)
 				result = runtime.verifyContextCursors();
+			else if (mode == 57)
+				result = runtime.verifyOptionalPuzzlePickups();
 			else
 				result = mode == 3 ? runtime.playLogoActions() : runtime.start(true, mode == 4 || mode == 48, *this, -1, mode == 48, mode == 48);
 			_runtime = nullptr;

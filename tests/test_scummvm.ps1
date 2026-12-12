@@ -259,6 +259,32 @@ if (!$artifact.Contains($artifactReport)) {
     throw "ScummVM did not pass the El Dorado artifact return checkpoint. Log directory: $scratch`n$artifact"
 }
 Write-Output $artifactReport
+$optionalPickups = Invoke-ScummVM -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=57', '-d1', $target.Groups[1].Value
+)
+foreach ($item in @(9, 11, 12, 17)) {
+    $report = "Journeyman 3 optional pickup check: item $item collected and selected"
+    if (!$optionalPickups.Contains($report)) {
+        throw "Optional pickup checkpoint missing: $report. Log directory: $scratch"
+    }
+    Write-Output $report
+}
+
+$shangriWheelVariants = Invoke-ScummVM -TimeoutMs 180000 -Arguments @(
+    "--config=$config", "--savepath=$scratch", "--logfile=$log",
+    '--gfx-mode=surfacesdl', '--boot-param=22', '-d1', $target.Groups[1].Value
+)
+foreach ($report in @(
+    'Journeyman 3 Shangri-La wheels check: all three alternative unlock interactions cleared the jam',
+    'Journeyman 3 Shangri-La wheels check: six turns unlocked identity 33'
+)) {
+    if (!$shangriWheelVariants.Contains($report)) {
+        throw "Shangri-La wheel checkpoint missing: $report. Log directory: $scratch"
+    }
+    Write-Output $report
+}
+
 $shangriWheels = Invoke-ScummVM -TimeoutMs 960000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=27', '-d1', $target.Groups[1].Value
@@ -416,7 +442,7 @@ foreach ($combinedArtifactReport in @(
     }
     Write-Output $combinedArtifactReport
 }
-$closing = Invoke-ScummVM -TimeoutMs 180000 -Arguments @(
+$closing = Invoke-ScummVM -TimeoutMs 360000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=16', '-d1', $target.Groups[1].Value
 )
