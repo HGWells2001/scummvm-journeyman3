@@ -52,7 +52,7 @@ const int kViewportTop = 64;
 const int kViewportHeight = 280;
 const int kViewportBottom = kViewportTop + kViewportHeight;
 const Common::Rect kViewport(0, kViewportTop, kScreenWidth, kViewportBottom);
-const Common::Rect kItemPreview(248, 364, 423, 471);
+const Common::Rect kItemPreview(248, 364, 424, 472);
 const Common::Rect kInventoryPanel(248, 364, 425, 473);
 const int kInventoryGridLeft = 170;
 const int kInventoryColumns = 5;
@@ -265,12 +265,16 @@ void GogRuntime::updateSceneCursor() {
 		shape = kCursorPan;
 	else if (_panoramaLine)
 		shape = kCursorGrip;
+	else if (inventoryChoiceAt(_mouse) >= 0)
+		shape = kCursorPickup;
+	else if (identityChoiceAt(_mouse) >= 0)
+		shape = kCursorOpenHand;
 	else if (!_inventoryGrid.getPixels() && !_identityGrid.getPixels() && !_timeDestinations.getPixels()) {
 		if (hasViewport() && !_identities.empty() && kIdentityDropArea.contains(_mouse))
 			shape = kCursorOpenHand;
 		else if (hasViewport() && !_state.flag(46) && kInventoryPanel.contains(_mouse))
 			shape = kCursorPickup;
-		else if (hasViewport() && ((_arthurHint && kArthurHint.contains(_mouse)) ||
+		else if (hasViewport() && _state.flag(47) && ((_arthurHint && kArthurHint.contains(_mouse)) ||
 		         (_arthurComment && kArthurComment.contains(_mouse))))
 			shape = kCursorDialogue;
 		else if (const Node *node = findNode(*_room, _node)) {
@@ -1412,7 +1416,7 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 	bool redraw = true;
 	bool draggingPickup = false;
 	while (!Engine::shouldQuit()) {
-		if (redraw && visible) {
+		if (redraw && visible && !_inventoryGrid.getPixels()) {
 			const uint32 frame = format.RGBToColor(143, 82, 76);
 			const uint32 text = format.RGBToColor(255, 236, 218);
 			list.clear(format.RGBToColor(29, 22, 23));
@@ -1443,16 +1447,26 @@ const ConversationOption *GogRuntime::chooseConversationOption(const Conversatio
 		Common::Event event;
 		while (_system.getEventManager()->pollEvent(event)) {
 			if (_inventoryGrid.getPixels()) {
+				const int previousChoice = inventoryChoiceAt(_mouse);
 				trackInput(event);
 				if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE) {
 					_inventoryGrid.free();
 					return nullptr;
 				}
-				if (event.type == Common::EVENT_LBUTTONUP) {
+				if (event.type == Common::EVENT_LBUTTONUP && !kInventoryPanel.contains(_mouse)) {
+					const bool selected = inventoryChoiceAt(_mouse) >= 0;
 					result = selectInventoryItem();
 					if (verifyItem >= 0 && _state.flag(45) != verifyItem)
 						result = Result::kInvalid;
-					return result == Result::kContinue ? inventory : nullptr;
+					if (result != Result::kContinue || selected)
+						return result == Result::kContinue ? inventory : nullptr;
+					present();
+					redraw = true;
+					continue;
+				}
+				if (event.type == Common::EVENT_MOUSEMOVE && previousChoice != inventoryChoiceAt(_mouse)) {
+					present();
+					redraw = true;
 				}
 				continue;
 			}
@@ -1833,16 +1847,22 @@ GogRuntime::Result GogRuntime::openInventoryGrid() {
 	return Result::kContinue;
 }
 
-GogRuntime::Result GogRuntime::selectInventoryItem() {
-	const int x = _mouse.x - kInventoryGridLeft;
-	const int y = _mouse.y - (kViewportBottom - _inventoryGrid.h);
+int GogRuntime::inventoryChoiceAt(const Common::Point &point) const {
+	if (!_inventoryGrid.getPixels())
+		return -1;
+	const int x = point.x - kInventoryGridLeft - 1;
+	const int y = point.y - (kViewportBottom - _inventoryGrid.h) - 1;
 	const int rows = (_inventoryGrid.h - 1) / kInventoryCellHeight;
+	if (x < 0 || x >= kInventoryColumns * kInventoryCellWidth || y < 0 || point.y >= kViewportBottom)
+		return -1;
+	const uint cell = (rows - 1 - y / kInventoryCellHeight) * kInventoryColumns + x / kInventoryCellWidth;
+	return cell < _inventoryChoices.size() ? int(cell) : -1;
+}
+
+GogRuntime::Result GogRuntime::selectInventoryItem() {
+	const int cell = inventoryChoiceAt(_mouse);
 	_inventoryGrid.free();
-	if (x <= 0 || x >= kInventoryColumns * kInventoryCellWidth || y <= 0 || _mouse.y >= kViewportBottom)
-		return Result::kContinue;
-	const int row = (y - 1) / kInventoryCellHeight;
-	const uint cell = (rows - 1 - row) * kInventoryColumns + x / kInventoryCellWidth;
-	if (cell >= _inventoryChoices.size() || _inventoryChoices[cell] == _state.flag(45))
+	if (cell < 0 || _inventoryChoices[cell] == _state.flag(45))
 		return Result::kContinue;
 	if (!playEffect(1054))
 		return Result::kInvalid;
@@ -1851,6 +1871,8 @@ GogRuntime::Result GogRuntime::selectInventoryItem() {
 }
 
 bool GogRuntime::inventoryItemPoint(int16 item, Common::Point &point) const {
+	if (!_inventoryGrid.getPixels())
+		return false;
 	const auto choice = Common::find(_inventoryChoices.begin(), _inventoryChoices.end(), item);
 	if (choice == _inventoryChoices.end())
 		return false;
@@ -1861,23 +1883,37 @@ bool GogRuntime::inventoryItemPoint(int16 item, Common::Point &point) const {
 }
 
 void GogRuntime::drawInventory() {
-	const int16 item = _state.flag(45);
+	const int hovered = inventoryChoiceAt(_mouse);
+	const int16 item = hovered >= 0 ? _inventoryChoices[hovered] : _state.flag(45);
 	if (item != _inventoryPreviewItem) {
 		_inventoryPreview.free();
 		_inventoryPreviewItem = item;
-		if (item > 0 && item <= 20) {
+		if (item >= 0 && item <= 20) {
 			Common::File file;
 			ImageArchive archive;
 			if (file.open(_root.getChild("graph.arc")) && archive.readIndex(file, ImageKind::kBitmap))
 				loadGraphBitmap(archive, file, 39 + item, _system.getScreenFormat(), _inventoryPreview);
 		}
 	}
-	if (_inventoryPreview.w >= kItemPreview.width() && _inventoryPreview.h >= kItemPreview.height())
+	if ((item > 0 || !_state.flag(46)) &&
+	    _inventoryPreview.w >= kItemPreview.width() && _inventoryPreview.h >= kItemPreview.height())
 		_system.copyRectToScreen(_inventoryPreview.getPixels(), _inventoryPreview.pitch, kItemPreview.left,
 		                         kItemPreview.top, kItemPreview.width(), kItemPreview.height());
-	if (_inventoryGrid.getPixels())
+	if (_inventoryGrid.getPixels()) {
 		_system.copyRectToScreen(_inventoryGrid.getPixels(), _inventoryGrid.pitch, kInventoryGridLeft,
 		                         kViewportBottom - _inventoryGrid.h, _inventoryGrid.w, _inventoryGrid.h);
+		Common::Point center;
+		if (inventoryItemPoint(item, center))
+			drawPanelSelection(Common::Rect(center.x - 32, center.y - 24, center.x + 33, center.y + 25));
+	}
+}
+
+void GogRuntime::drawPanelSelection(const Common::Rect &cell) {
+	Graphics::Surface *screen = _system.lockScreen();
+	if (!screen)
+		return;
+	screen->frameRect(cell, screen->format.RGBToColor(255, 207, 123));
+	_system.unlockScreen();
 }
 
 GogRuntime::Result GogRuntime::captureIdentity(int16 identity, int16 guard) {
@@ -2070,6 +2106,17 @@ GogRuntime::Result GogRuntime::openIdentityGrid() {
 	}
 	_identityGrid = Common::move(grid);
 	return Result::kContinue;
+}
+
+int GogRuntime::identityChoiceAt(const Common::Point &point) const {
+	if (!_identityGrid.getPixels())
+		return -1;
+	const int x = point.x - kIdentityGridLeft - 1;
+	const int y = point.y - (kViewportBottom - _identityGrid.h) - 1;
+	if (x < 0 || x >= kIdentityColumns * kIdentityCellWidth || y < 0 || point.y >= kViewportBottom)
+		return -1;
+	const uint cell = y / kIdentityCellHeight * kIdentityColumns + x / kIdentityCellWidth;
+	return cell < _identities.size() ? int(cell) : -1;
 }
 
 GogRuntime::Result GogRuntime::startIdentityDrag(int16 identity) {
@@ -2548,7 +2595,8 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 	if (_inventoryGrid.getPixels()) {
 		if (escape)
 			_inventoryGrid.free();
-		else if (event.type == Common::EVENT_LBUTTONDOWN)
+		else if (event.type == Common::EVENT_LBUTTONDOWN ||
+		         (event.type == Common::EVENT_LBUTTONUP && inventoryChoiceAt(_mouse) >= 0))
 			return selectInventoryItem();
 		return Result::kContinue;
 	}
@@ -2582,15 +2630,14 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 	                                              ABS(_mouse.y - _identityPressPosition.y) > 4))))
 		return openIdentityGrid();
 	if (_identityGrid.getPixels()) {
+		const int cell = identityChoiceAt(_mouse);
 		if (event.type == Common::EVENT_LBUTTONDOWN) {
-			const int x = _mouse.x - kIdentityGridLeft;
-			const int y = _mouse.y - (kViewportBottom - _identityGrid.h);
-			if (x > 0 && x < kIdentityColumns * kIdentityCellWidth && y > 0 && _mouse.y < kViewportBottom) {
-				const uint cell = (y - 1) / kIdentityCellHeight * kIdentityColumns + x / kIdentityCellWidth;
-				if (cell < _identities.size())
-					return startIdentityDrag(_identities[cell]);
-			}
+			if (cell >= 0)
+				return startIdentityDrag(_identities[cell]);
 			_identityGrid.free();
+		} else if (event.type == Common::EVENT_LBUTTONUP && cell >= 0) {
+			_identityGrid.free();
+			return equipIdentity(_identities[cell]);
 		} else if (escape) {
 			_identityGrid.free();
 		}
@@ -2619,9 +2666,9 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 	if (event.type != Common::EVENT_LBUTTONDOWN)
 		return Result::kContinue;
 
-	if (hasViewport() && _arthurHint && kArthurHint.contains(_mouse))
+	if (hasViewport() && _state.flag(47) && _arthurHint && kArthurHint.contains(_mouse))
 		return startSpeech(_arthurHint);
-	if (hasViewport() && _arthurComment && kArthurComment.contains(_mouse))
+	if (hasViewport() && _state.flag(47) && _arthurComment && kArthurComment.contains(_mouse))
 		return startSpeech(_arthurComment);
 	if (hasViewport() && kInventoryPanel.contains(_mouse) && !_state.flag(46))
 		return openInventoryGrid();
@@ -3292,9 +3339,19 @@ bool GogRuntime::loadInterfacePanels() {
 	const Graphics::PixelFormat format = _system.getScreenFormat();
 	if (!loadGraphBitmap(archive, file, 30, format, top) ||
 	    !loadGraphBitmap(archive, file, 31, format, bottom) ||
+	    !loadGraphBitmap(archive, file, 33, format, _identityProjector) ||
 	    top.w != kScreenWidth || top.h != kViewportTop ||
-	    bottom.w != kScreenWidth || bottom.h != kScreenHeight - kViewportBottom)
+	    bottom.w != kScreenWidth || bottom.h != kScreenHeight - kViewportBottom ||
+	    _identityProjector.w != kIdentityPortrait.width() || _identityProjector.h < kIdentityPortrait.height())
 		return false;
+	// Legacy.exe loads 113–116 in the panel atlas. Each pair is the normal and lit icon.
+	for (uint i = 0; i < ARRAYSIZE(_arthurButtons); ++i) {
+		const Common::Rect &button = i < 2 ? kArthurComment : kArthurHint;
+		Graphics::ManagedSurface &sprite = _arthurButtons[i];
+		if (!loadGraphBitmap(archive, file, 113 + i, format, sprite) ||
+		    sprite.w != button.width() - 1 || sprite.h != button.height() - 1)
+			return false;
+	}
 	for (uint i = 0; i < ARRAYSIZE(kTimeBannerBitmaps); ++i) {
 		Graphics::ManagedSurface &label = _timeBannerLabels[i];
 		if (!loadGraphBitmap(archive, file, kTimeBannerBitmaps[i], format, label) ||
@@ -3313,13 +3370,34 @@ void GogRuntime::drawInterfacePanels() {
 		                         _bottomPanel.w, _bottomPanel.h);
 	}
 	drawInventory();
-	if (_identityPortrait.getPixels())
-		_system.copyRectToScreen(_identityPortrait.getPixels(), _identityPortrait.pitch,
+	const Graphics::ManagedSurface &portrait = _identityPortrait.getPixels() ? _identityPortrait : _identityProjector;
+	if ((_identityPortrait.getPixels() || !_identities.empty()) && portrait.getPixels())
+		_system.copyRectToScreen(portrait.getPixels(), portrait.pitch,
 		                         kIdentityPortrait.left, kIdentityPortrait.top,
 		                         kIdentityPortrait.width(), kIdentityPortrait.height());
-	if (_identityGrid.getPixels())
+	if (_state.flag(47)) {
+		const bool interactive = !_inventoryGrid.getPixels() && !_identityGrid.getPixels() &&
+		                         !_timeDestinations.getPixels() && _draggedIdentity < 0 && _inputLocks <= 0;
+		const Common::Rect buttons[] = {kArthurComment, kArthurHint};
+		const int16 speech[] = {_arthurComment, _arthurHint};
+		for (uint i = 0; i < ARRAYSIZE(buttons); ++i) {
+			const Common::Rect &button = buttons[i];
+			const Graphics::ManagedSurface &sprite = _arthurButtons[2 * i + (interactive && button.contains(_mouse))];
+			if (speech[i] && sprite.getPixels())
+				_system.copyRectToScreen(sprite.getPixels(), sprite.pitch, button.left, button.top, sprite.w, sprite.h);
+		}
+	}
+	if (_identityGrid.getPixels()) {
+		const int top = kViewportBottom - _identityGrid.h;
 		_system.copyRectToScreen(_identityGrid.getPixels(), _identityGrid.pitch, kIdentityGridLeft,
-		                         kViewportBottom - _identityGrid.h, _identityGrid.w, _identityGrid.h);
+		                         top, _identityGrid.w, _identityGrid.h);
+		const int cell = identityChoiceAt(_mouse);
+		if (cell >= 0) {
+			const int x = kIdentityGridLeft + 1 + cell % kIdentityColumns * kIdentityCellWidth;
+			const int y = top + 1 + cell / kIdentityColumns * kIdentityCellHeight;
+			drawPanelSelection(Common::Rect(x, y, x + kIdentityCellWidth, y + kIdentityCellHeight));
+		}
+	}
 	const int label = _room ? timeBannerIndex(_room->group) : -1;
 	const Graphics::ManagedSurface *banner = _timeBanner.getPixels() ? &_timeBanner :
 	    label >= 0 && !_state.flag(46) ? &_timeBannerLabels[label] : nullptr;
@@ -3946,6 +4024,39 @@ Common::Error GogRuntime::verifyContextCursors() {
 	if (!dialogueVisible)
 		return Common::Error(Common::kReadingFailed, "Dialogue panel border");
 	debug("Journeyman 3 dialogue panel check: long labels, panel rendering and keyboard scroll to the final option");
+	if (enter(21, 2, 9) != Result::kContinue || collectItem(7, false) != Result::kContinue ||
+	    grantIdentity(1002) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Lower panel test setup");
+	const Node &shore = *findNode(*_room, _node);
+	_state.setFlag(46, 0);
+	_state.setFlag(45, 0);
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = Common::Point(kInventoryPanel.left + 12, kInventoryPanel.top + 10);
+	if (handleInput(shore, event) != Result::kContinue || !inventoryItemPoint(7, event.mouse))
+		return Common::Error(Common::kReadingFailed, "Lower panel inventory grid");
+	event.type = Common::EVENT_MOUSEMOVE;
+	if (handleInput(shore, event) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Lower panel inventory hover");
+	present();
+	if (_inventoryPreviewItem != 7 || !_inventoryPreview.getPixels() || _state.flag(45) || _cursorShape != kCursorPickup)
+		return Common::Error(Common::kReadingFailed, "Lower panel preview without equipping");
+	event.type = Common::EVENT_LBUTTONUP;
+	if (handleInput(shore, event) != Result::kContinue || _inventoryGrid.getPixels() || _state.flag(45) != 7 ||
+	    verifySelectItem(0) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Lower panel inventory drag and hand selection");
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = Common::Point(kIdentityPortrait.left + 20, kIdentityPortrait.top + 20);
+	if (handleInput(shore, event) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Lower panel disguise press");
+	event.type = Common::EVENT_MOUSEMOVE;
+	event.mouse = Common::Point(kIdentityGridLeft + 30, kViewportBottom - 20);
+	if (handleInput(shore, event) != Result::kContinue || identityChoiceAt(event.mouse) != 0)
+		return Common::Error(Common::kReadingFailed, "Lower panel disguise grid");
+	event.type = Common::EVENT_LBUTTONUP;
+	if (handleInput(shore, event) != Result::kContinue || _identityGrid.getPixels() ||
+	    _state.flag(44) != 2 || !_identityPortrait.getPixels())
+		return Common::Error(Common::kReadingFailed, "Lower panel disguise selection");
+	debug("Journeyman 3 lower panel check: inventory hover and drag, clearing the hand, and disguise selection");
 	return Common::kNoError;
 }
 
@@ -6179,7 +6290,7 @@ GogRuntime::Result GogRuntime::verifyInventorySelection() {
 		if (handleInput(node, event) != Result::kContinue)
 			return Result::kInvalid;
 		present();
-		if (bool(_inventoryPreview.getPixels()) != bool(cell))
+		if (!_inventoryPreview.getPixels() || _inventoryPreviewItem != cell * 20)
 			return Result::kInvalid;
 	}
 	debug("Journeyman 3 inventory selection check: original item 20 selected and cleared");
@@ -6402,12 +6513,26 @@ Common::Error GogRuntime::verifyArthurOptions(Engine &engine) {
 	if (updateArthur() != Result::kContinue || _pendingArthurHint != 1234 || _arthurHint != 1234)
 		return Common::Error(Common::kReadingFailed, "Reloaded Arthur hint");
 	Common::Event event;
-	event.type = Common::EVENT_LBUTTONDOWN;
+	event.type = Common::EVENT_MOUSEMOVE;
 	event.mouse = Common::Point(kArthurHint.left + 5, kArthurHint.top + 5);
+	if (handleInput(*findNode(*_room, _node), event) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Arthur hint hover");
+	present();
+	const Graphics::Surface *screen = _system.lockScreen();
+	if (!screen)
+		return Common::Error(Common::kReadingFailed, "Arthur hint screen");
+	const bool visible = !memcmp(screen->getBasePtr(kArthurHint.left, kArthurHint.top + 10),
+	                             _arthurButtons[3].getBasePtr(0, 10),
+	                             _arthurButtons[3].w * screen->format.bytesPerPixel);
+	_system.unlockScreen();
+	if (!visible || _cursorShape != kCursorDialogue)
+		return Common::Error(Common::kReadingFailed, "Arthur hint button");
+	event.type = Common::EVENT_LBUTTONDOWN;
 	if (handleInput(*findNode(*_room, _node), event) != Result::kContinue ||
 	    _pendingArthurHint || !_state.flag(1234) || !mixer->isSoundHandleActive(_speechSound))
 		return Common::Error(Common::kReadingFailed, "Arthur Quiet manual comment");
 	debug("Journeyman 3 Arthur options: notification, automatic comment and saved deferred hint verified");
+	debug("Journeyman 3 Arthur panel check: hint button drawn, highlighted and clicked");
 	return Common::kNoError;
 }
 

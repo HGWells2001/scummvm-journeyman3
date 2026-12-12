@@ -169,6 +169,9 @@ private:
 	Result openInventoryGrid();
 	Result selectInventoryItem();
 	bool inventoryItemPoint(int16 item, Common::Point &point) const;
+	int inventoryChoiceAt(const Common::Point &point) const;
+	int identityChoiceAt(const Common::Point &point) const;
+	void drawPanelSelection(const Common::Rect &cell);
 	void drawInventory();
 	const SoundResource *findSound(int16 key) const;
 	Common::String soundFilename(int16 key) const;
@@ -378,9 +381,11 @@ private:
 	Graphics::ManagedSurface _bottomPanel;
 	Graphics::ManagedSurface _inventoryGrid;
 	Graphics::ManagedSurface _inventoryPreview;
-	int16 _inventoryPreviewItem = 0;
+	int16 _inventoryPreviewItem = -1;
 	Common::Array<int16> _inventoryChoices;
 	Graphics::ManagedSurface _identityPortrait;
+	Graphics::ManagedSurface _identityProjector;
+	Graphics::ManagedSurface _arthurButtons[4];
 	Graphics::ManagedSurface _identityGrid;
 	Graphics::ManagedSurface _timeBanner;
 	Graphics::ManagedSurface _timeBannerLabels[4];
