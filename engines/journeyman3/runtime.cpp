@@ -274,9 +274,11 @@ void GogRuntime::updateSceneCursor() {
 		         (_arthurComment && kArthurComment.contains(_mouse))))
 			shape = kCursorDialogue;
 		else if (const Node *node = findNode(*_room, _node)) {
-			if (const Interaction *hit = hitTest(*node))
+			const Interaction *hit = hitTest(*node);
+			const bool panoramaArea = _panorama.getPixels() && kViewport.contains(_mouse);
+			if (hit && (!panoramaArea || !hit->actions.empty()))
 				shape = interactionCursor(*hit);
-			else if (_panorama.getPixels() && kViewport.contains(_mouse))
+			else if (panoramaArea)
 				shape = kCursorPan;
 		}
 	}
@@ -2551,6 +2553,17 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 		_timePanelHeld = false;
 		_state.setFlag(37, 1);
 	}
+	if (_panorama.getPixels() && event.type == Common::EVENT_KEYDOWN && !_mouseDown &&
+	    !_identityPanelPressed && !_timePanelHeld && !_panoramaLine) {
+		const double step = 4;
+		switch (event.kbd.keycode) {
+		case Common::KEYCODE_LEFT: turnPanorama(-step, 0); break;
+		case Common::KEYCODE_RIGHT: turnPanorama(step, 0); break;
+		case Common::KEYCODE_UP: turnPanorama(0, -step); break;
+		case Common::KEYCODE_DOWN: turnPanorama(0, step); break;
+		default: break;
+		}
+	}
 	if (event.type != Common::EVENT_LBUTTONDOWN)
 		return Result::kContinue;
 
@@ -2573,10 +2586,18 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 	if (hasViewport() && kTimePanel.contains(_mouse) && !_state.flag(46))
 		return openTimeDestinations();
 	const Interaction *hit = hitTest(node);
-	if (hit)
+	const bool panoramaArea = _panorama.getPixels() && kViewport.contains(_mouse);
+	if (hit && (!panoramaArea || !hit->actions.empty()))
 		return dispatchInteraction(*hit);
-	_panning = _panorama.getPixels() && kViewport.contains(_mouse);
+	_panning = panoramaArea;
 	return Result::kContinue;
+}
+
+void GogRuntime::turnPanorama(double yaw, double pitch) {
+	_yaw = fmod(_yaw + yaw, 360.0);
+	if (_yaw < 0)
+		_yaw += 360;
+	_pitch = CLIP<double>(_pitch + pitch, -80.0, 60.0);
 }
 
 GogRuntime::Result GogRuntime::tickPanorama(const Node &node, uint32 second) {
@@ -2592,11 +2613,8 @@ GogRuntime::Result GogRuntime::tickPanorama(const Node &node, uint32 second) {
 		return Result::kContinue;
 	if (_panning) {
 		// Legacy.exe integrates the offset from the native viewport center.
-		_yaw = fmod(_yaw + (_mouse.x - kViewport.width() / 2) / 64.0, 360.0);
-		if (_yaw < 0)
-			_yaw += 360;
-		_pitch = CLIP<double>(_pitch + (_mouse.y - kViewport.top - kViewport.height() / 2) / 64.0,
-		                      -80.0, 60.0);
+		turnPanorama((_mouse.x - kViewport.width() / 2) / 64.0,
+		             (_mouse.y - kViewport.top - kViewport.height() / 2) / 64.0);
 	}
 	const Result result = hover(node);
 	return result == Result::kContinue ? updateArthur() : result;
@@ -3823,6 +3841,29 @@ Common::Error GogRuntime::verifyContextCursors() {
 	if (!menuVisible || handleInput(hub, event) != Result::kContinue || _timeDestinations.getPixels() || _node != 101)
 		return Common::Error(Common::kReadingFailed, "Time menu drag over unavailable destination");
 	debug("Journeyman 3 time menu check: era label and destination list drawn, drag to unavailable destination handled");
+	if (enter(2, 1, 100) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Panorama return scene");
+	const Node &returnScene = *findNode(*_room, _node);
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = Common::Point(448, 204);
+	const Interaction *covered = hitTest(returnScene);
+	const double initialYaw = _yaw;
+	if (!covered || !covered->actions.empty() || handleInput(returnScene, event) != Result::kContinue || !_panning ||
+	    tickPanorama(returnScene, 0) != Result::kContinue || _yaw != fmod(initialYaw + 2, 360.0))
+		return Common::Error(Common::kReadingFailed, "Panorama drag over a cursor-only hotspot");
+	event.type = Common::EVENT_LBUTTONUP;
+	if (handleInput(returnScene, event) != Result::kContinue || _panning)
+		return Common::Error(Common::kReadingFailed, "Panorama drag release");
+	const double beforeKeys = _yaw;
+	event.type = Common::EVENT_KEYDOWN;
+	event.kbd = Common::KeyState(Common::KEYCODE_RIGHT);
+	if (handleInput(returnScene, event) != Result::kContinue || _yaw != fmod(beforeKeys + 4, 360.0))
+		return Common::Error(Common::kReadingFailed, "Panorama keyboard turn");
+	const double beforeTilt = _pitch;
+	event.kbd = Common::KeyState(Common::KEYCODE_DOWN);
+	if (handleInput(returnScene, event) != Result::kContinue || _pitch != MIN(beforeTilt + 4, 60.0))
+		return Common::Error(Common::kReadingFailed, "Panorama keyboard tilt");
+	debug("Journeyman 3 panorama controls: dragged over a cursor-only hotspot and turned with the arrow keys");
 	return Common::kNoError;
 }
 

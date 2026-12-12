@@ -452,6 +452,11 @@ if (!$contextCursors.Contains($timeMenuReport)) {
     throw "ScummVM did not pass the time menu visibility checkpoint. Log directory: $scratch"
 }
 Write-Output $timeMenuReport
+$panoramaControlsReport = 'Journeyman 3 panorama controls: dragged over a cursor-only hotspot and turned with the arrow keys'
+if (!$contextCursors.Contains($panoramaControlsReport)) {
+    throw "ScummVM did not pass the panorama controls checkpoint. Log directory: $scratch"
+}
+Write-Output $panoramaControlsReport
 $titleCommands = Invoke-ScummVM -TimeoutMs 180000 -Arguments @(
     "--config=$config", "--savepath=$scratch", "--logfile=$log",
     '--gfx-mode=surfacesdl', '--boot-param=55', '-d1', $target.Groups[1].Value
