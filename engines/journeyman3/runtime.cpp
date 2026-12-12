@@ -7050,9 +7050,11 @@ Common::Error GogRuntime::start(bool verifyPrefix, bool unpacedNarrative, Engine
 		    _lightCues.size() == 4 && _pitch == 20 && _yaw == 92 && _state.flag(30) == 1 &&
 		    _inputLocks == 0 && _topPanel.w == kScreenWidth && _bottomPanel.w == kScreenWidth) {
 			const Graphics::Surface *screen = _system.lockScreen();
+			// Compare the backing panels outside the live controls and projectors.
+			const int bottomFrameRow = 12;
 			const bool composited = screen &&
 				memcmp(screen->getBasePtr(0, 32), _topPanel.getBasePtr(0, 32), kScreenWidth * 2) == 0 &&
-				memcmp(screen->getBasePtr(0, kViewportBottom + 32), _bottomPanel.getBasePtr(0, 32),
+				memcmp(screen->getBasePtr(0, kViewportBottom + bottomFrameRow), _bottomPanel.getBasePtr(0, bottomFrameRow),
 				       kScreenWidth * 2) == 0;
 			if (screen)
 				_system.unlockScreen();
