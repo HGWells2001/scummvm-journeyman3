@@ -70,7 +70,8 @@ const Common::Point kPanoramaLineOffset(12, 15);
 const Common::Rect kTimePanel(128, 40, 512, 64);
 const int kTimeListLeft = 130;
 const int kTimeListWidth = 379;
-const int kTimeDestinationHeight = 41;
+const int kTimeDestinationHeight = 40;
+const int kTimeListFullHeight = 1 + 3 * kTimeDestinationHeight;
 const uint kTimeBannerBitmaps[] = {104, 106, 108, 110};
 const Common::Rect kArthurHint(554, 364, 579, 389);
 const Common::Rect kArthurComment(530, 364, 553, 387);
@@ -269,6 +270,8 @@ void GogRuntime::updateSceneCursor() {
 		shape = kCursorPickup;
 	else if (identityChoiceAt(_mouse) >= 0)
 		shape = kCursorOpenHand;
+	else if (_timeDestinations.getPixels() && timeDestinationAvailable(timeDestinationAt(_mouse)))
+		shape = kCursorOpenHand;
 	else if (!_inventoryGrid.getPixels() && !_identityGrid.getPixels() && !_timeDestinations.getPixels()) {
 		if (hasViewport() && !_identities.empty() && kIdentityDropArea.contains(_mouse))
 			shape = kCursorOpenHand;
@@ -277,6 +280,8 @@ void GogRuntime::updateSceneCursor() {
 		else if (hasViewport() && _state.flag(47) && ((_arthurHint && kArthurHint.contains(_mouse)) ||
 		         (_arthurComment && kArthurComment.contains(_mouse))))
 			shape = kCursorDialogue;
+		else if (timePanelEnabled() && kTimePanel.contains(_mouse))
+			shape = kCursorOpenHand;
 		else if (const Node *node = findNode(*_room, _node)) {
 			const Interaction *hit = hitTest(*node);
 			const bool panoramaArea = _panorama.getPixels() && kViewport.contains(_mouse);
@@ -2151,7 +2156,7 @@ GogRuntime::Result GogRuntime::openTimeDestinations() {
 	Graphics::ManagedSurface background, unavailable;
 	const auto format = _system.getScreenFormat();
 	const bool threeDestinations = _state.flag(35) == 1;
-	const Common::Rect bounds(kTimeListWidth, threeDestinations ? 121 : 41);
+	const Common::Rect bounds(kTimeListWidth, threeDestinations ? kTimeListFullHeight : 1 + kTimeDestinationHeight);
 	if (!file.open(_root.getChild("graph.arc")) || !archive.readIndex(file, ImageKind::kBitmap) ||
 	    !loadGraphBitmap(archive, file, 315, format, background) ||
 	    !loadGraphBitmap(archive, file, 355, format, unavailable) ||
@@ -2159,23 +2164,41 @@ GogRuntime::Result GogRuntime::openTimeDestinations() {
 		return Result::kInvalid;
 	_timeDestinations.create(bounds.width(), bounds.height(), format);
 	_timeDestinations.blitFrom(background, bounds, Common::Point());
-	for (int slot = 0; slot < (threeDestinations ? 3 : 1); ++slot)
+	_timeMenuFocus = -1;
+	for (int slot = 0; slot < (threeDestinations ? 3 : 1); ++slot) {
+		const int top = 1 + slot * kTimeDestinationHeight;
+		if (!timeDestinationAvailable(slot)) {
+			const Common::Rect row(0, top, bounds.width(), top + kTimeDestinationHeight);
+			Graphics::ManagedSurface pixels(_timeDestinations, row);
+			adjustBrightness565(pixels, 62, false);
+		}
 		if (_state.flag(31 + slot) == -1)
-			_timeDestinations.blitFrom(unavailable, Common::Point(2, 2 + slot * 40));
+			_timeDestinations.blitFrom(unavailable, Common::Point(2, top + 1));
+	}
 	return Result::kContinue;
 }
 
-GogRuntime::Result GogRuntime::selectTimeDestination() {
-	const int maxY = kViewportTop + (_state.flag(35) == 1 ? 122 : 41);
+bool GogRuntime::timePanelEnabled() const {
+	return _room && hasViewport() && !_state.flag(46) && timeBannerIndex(_room->group) >= 0;
+}
+
+bool GogRuntime::timeDestinationAvailable(int slot) const {
+	if (slot < 0 || slot >= (_state.flag(35) == 1 ? 3 : 1) || _state.flag(36) || _state.flag(46))
+		return false;
+	const int16 group = _state.flag(31 + slot);
+	return group > 0 && group != _room->group;
+}
+
+int GogRuntime::timeDestinationAt(const Common::Point &point) const {
+	const Common::Rect bounds(kTimeListLeft, kViewportTop + 1, kTimeListLeft + _timeDestinations.w,
+	                         kViewportTop + _timeDestinations.h);
+	return bounds.contains(point) ? (point.y - bounds.top) / kTimeDestinationHeight : -1;
+}
+
+GogRuntime::Result GogRuntime::selectTimeDestination(int slot) {
 	_timeDestinations.free();
 	_state.setFlag(37, 1);
-	if (_mouse.y <= kViewportTop || _mouse.y >= maxY || _mouse.x <= 128 || _mouse.x >= 508 || _state.flag(36))
-		return Result::kContinue;
-	const int slot = (_mouse.y - kViewportTop) / kTimeDestinationHeight;
-	const int16 destination = _state.flag(31 + slot);
-	if (destination <= 0 || destination == _room->group)
-		return Result::kContinue;
-	return jumpToTimeZone(slot);
+	return timeDestinationAvailable(slot) ? jumpToTimeZone(slot) : Result::kContinue;
 }
 
 GogRuntime::Result GogRuntime::jumpToTimeZone(int16 slot) {
@@ -2592,6 +2615,9 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 	if (_inputLocks > 0)
 		return Result::kContinue;
 	const bool escape = event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE;
+	const bool timeKey = event.type == Common::EVENT_KEYDOWN && !event.kbdRepeat &&
+	                     event.kbd.keycode == Common::KEYCODE_t &&
+	                     !(event.kbd.flags & (Common::KBD_CTRL | Common::KBD_ALT | Common::KBD_META));
 	if (_inventoryGrid.getPixels()) {
 		if (escape)
 			_inventoryGrid.free();
@@ -2601,13 +2627,33 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 		return Result::kContinue;
 	}
 	if (_timeDestinations.getPixels()) {
-		if (escape) {
+		if (escape || timeKey || (event.type == Common::EVENT_LBUTTONDOWN && kTimePanel.contains(_mouse))) {
 			_timeDestinations.free();
 			return Result::kContinue;
 		}
+		if (event.type == Common::EVENT_MOUSEMOVE)
+			_timeMenuFocus = -1;
+		if (event.type == Common::EVENT_KEYDOWN) {
+			const int rows = _state.flag(35) == 1 ? 3 : 1;
+			const Common::KeyCode key = event.kbd.keycode;
+			if (key == Common::KEYCODE_UP || key == Common::KEYCODE_DOWN) {
+				const int step = key == Common::KEYCODE_UP ? -1 : 1;
+				int slot = _timeMenuFocus >= 0 ? _timeMenuFocus : (step > 0 ? rows - 1 : 0);
+				for (int i = 0; i < rows; ++i) {
+					slot = (slot + step + rows) % rows;
+					if (timeDestinationAvailable(slot)) {
+						_timeMenuFocus = slot;
+						break;
+					}
+				}
+			} else if ((key == Common::KEYCODE_RETURN || key == Common::KEYCODE_KP_ENTER) &&
+			           timeDestinationAvailable(_timeMenuFocus)) {
+				return selectTimeDestination(_timeMenuFocus);
+			}
+		}
 		if ((event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_LBUTTONUP) &&
 		    !kTimePanel.contains(_mouse))
-			return selectTimeDestination();
+			return selectTimeDestination(timeDestinationAt(_mouse));
 		return Result::kContinue;
 	}
 	if (_draggedIdentity >= 0) {
@@ -2645,6 +2691,8 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 	}
 	if (event.type == Common::EVENT_MOUSEMOVE && !hasViewport())
 		return hover(node);
+	if (timeKey && !_mouseDown && !_timePanelHeld && !_timeBanner.getPixels() && timePanelEnabled())
+		return openTimeDestinations();
 	if (_timePanelHeld && escape)
 		_timePanelHeld = false;
 	if (_timePanelHeld && !kTimePanel.contains(_mouse) &&
@@ -2678,11 +2726,11 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 		_identityPressPosition = _mouse;
 		return Result::kContinue;
 	}
-	if (_timeBanner.getPixels() && kTimePanel.contains(_mouse) && !_state.flag(46)) {
+	if (_timeBanner.getPixels() && kTimePanel.contains(_mouse) && timePanelEnabled()) {
 		_timePanelHeld = true;
 		return Result::kContinue;
 	}
-	if (hasViewport() && kTimePanel.contains(_mouse) && !_state.flag(46))
+	if (kTimePanel.contains(_mouse) && timePanelEnabled())
 		return openTimeDestinations();
 	const Interaction *hit = hitTest(node);
 	const bool panoramaArea = _panorama.getPixels() && kViewport.contains(_mouse);
@@ -3398,15 +3446,40 @@ void GogRuntime::drawInterfacePanels() {
 			drawPanelSelection(Common::Rect(x, y, x + kIdentityCellWidth, y + kIdentityCellHeight));
 		}
 	}
+	drawTimePanel();
+}
+
+void GogRuntime::drawTimePanel() {
 	const int label = _room ? timeBannerIndex(_room->group) : -1;
 	const Graphics::ManagedSurface *banner = _timeBanner.getPixels() ? &_timeBanner :
 	    label >= 0 && !_state.flag(46) ? &_timeBannerLabels[label] : nullptr;
 	if (banner && banner->getPixels())
 		_system.copyRectToScreen(banner->getPixels(), banner->pitch, kTimePanel.left, kTimePanel.top,
 		                         kTimePanel.width() - 1, kTimePanel.height() - 1);
-	if (_timeDestinations.getPixels())
+	const bool open = _timeDestinations.getPixels() != nullptr;
+	if (open) {
 		_system.copyRectToScreen(_timeDestinations.getPixels(), _timeDestinations.pitch, kTimeListLeft, kViewportTop,
 		                         _timeDestinations.w, _timeDestinations.h);
+		const int slot = _timeMenuFocus >= 0 ? _timeMenuFocus : timeDestinationAt(_mouse);
+		if (timeDestinationAvailable(slot)) {
+			const int top = kViewportTop + 1 + slot * kTimeDestinationHeight;
+			drawPanelSelection(Common::Rect(kTimeListLeft + 1, top, kTimeListLeft + kTimeListWidth - 1,
+			                               top + kTimeDestinationHeight));
+		}
+	}
+	if (!banner || !timePanelEnabled())
+		return;
+	Graphics::Surface *screen = _system.lockScreen();
+	if (!screen)
+		return;
+	const bool active = open || _timePanelHeld || kTimePanel.contains(_mouse);
+	const uint32 color = active ? screen->format.RGBToColor(255, 207, 123) : screen->format.RGBToColor(224, 161, 162);
+	const int x = kTimePanel.right - 13;
+	const int y = kTimePanel.top + 11;
+	const int tip = y + (open ? -3 : 3);
+	screen->drawLine(x - 4, y, x, tip, color);
+	screen->drawLine(x, tip, x + 4, y, color);
+	_system.unlockScreen();
 }
 
 PanoramaProjection GogRuntime::panoramaProjection(double fov) const {
@@ -3970,7 +4043,31 @@ Common::Error GogRuntime::verifyContextCursors() {
 	event.mouse.y = kViewportTop + 20;
 	if (!menuVisible || handleInput(hub, event) != Result::kContinue || _timeDestinations.getPixels() || _node != 101)
 		return Common::Error(Common::kReadingFailed, "Time menu drag over unavailable destination");
+	_state.setFlag(37, 0);
+	event.type = Common::EVENT_KEYDOWN;
+	event.kbd = Common::KeyState(Common::KEYCODE_t);
+	if (handleInput(hub, event) != Result::kContinue || !_timeDestinations.getPixels())
+		return Common::Error(Common::kReadingFailed, "Open time menu with the keyboard");
+	event.kbdRepeat = true;
+	if (handleInput(hub, event) != Result::kContinue || !_timeDestinations.getPixels())
+		return Common::Error(Common::kReadingFailed, "Time menu shortcut repeat");
+	event.kbdRepeat = false;
+	event.kbd = Common::KeyState(Common::KEYCODE_DOWN);
+	if (handleInput(hub, event) != Result::kContinue || _timeMenuFocus != 1)
+		return Common::Error(Common::kReadingFailed, "Skip completed time destination");
+	present();
+	screen = _system.lockScreen();
+	if (!screen)
+		return Common::Error(Common::kReadingFailed, "Focused time destination screen");
+	const uint32 highlight = screen->format.RGBToColor(255, 207, 123);
+	const bool focused = screen->getPixel(kTimeListLeft + 1, kViewportTop + kTimeDestinationHeight + 1) == highlight &&
+	                     screen->getPixel(kTimePanel.right - 13, kTimePanel.top + 8) == highlight;
+	_system.unlockScreen();
+	event.kbd = Common::KeyState(Common::KEYCODE_ESCAPE);
+	if (!focused || handleInput(hub, event) != Result::kContinue || _timeDestinations.getPixels() || _state.flag(37))
+		return Common::Error(Common::kReadingFailed, "Time menu focus and cancel");
 	debug("Journeyman 3 time menu check: era label and destination list drawn, drag to unavailable destination handled");
+	debug("Journeyman 3 upper panel check: open indicator, keyboard focus skipping completed destination, and Escape");
 	if (enter(2, 1, 100) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Panorama return scene");
 	const Node &returnScene = *findNode(*_room, _node);
@@ -6550,7 +6647,24 @@ Common::Error GogRuntime::verifyTimeFlybys() {
 		const bool intact = group == 22;
 		_state.setFlag(32, group);
 		_state.setFlag(34, intact);
-		if (verifyTimePanelSelection(1) != Result::kContinue || _room->group != group || _room->key != 1)
+		Result selection;
+		if (intact) {
+			_state.setFlag(31, -1);
+			const Node &hub = *findNode(*_room, _node);
+			Common::Event event;
+			event.type = Common::EVENT_KEYDOWN;
+			event.kbd = Common::KeyState(Common::KEYCODE_t);
+			if (handleInput(hub, event) != Result::kContinue || !_timeDestinations.getPixels())
+				return Common::Error(Common::kReadingFailed, "Time fly-through keyboard menu");
+			event.kbd = Common::KeyState(Common::KEYCODE_DOWN);
+			if (handleInput(hub, event) != Result::kContinue || _timeMenuFocus != 1)
+				return Common::Error(Common::kReadingFailed, "Time fly-through keyboard focus");
+			event.kbd = Common::KeyState(Common::KEYCODE_RETURN);
+			selection = handleInput(hub, event);
+		} else {
+			selection = verifyTimePanelSelection(1);
+		}
+		if (selection != Result::kContinue || _room->group != group || _room->key != 1)
 			return Common::Error(Common::kReadingFailed, "Time fly-through destination");
 	}
 	debug("Journeyman 3 time fly-through check: original destroyed and intact films played from the time panel");

@@ -190,7 +190,11 @@ private:
 	Result startIdentityDrag(int16 identity);
 	Result showTimeBanner();
 	Result openTimeDestinations();
-	Result selectTimeDestination();
+	Result selectTimeDestination(int slot);
+	bool timePanelEnabled() const;
+	bool timeDestinationAvailable(int slot) const;
+	int timeDestinationAt(const Common::Point &point) const;
+	void drawTimePanel();
 	Result jumpToTimeZone(int16 slot);
 	Result playTimeArrival();
 	Result playTimeDeparture(bool white = false);
@@ -427,6 +431,7 @@ private:
 	bool _mouseDown = false;
 	bool _panning = false;
 	bool _timePanelHeld = false;
+	int _timeMenuFocus = -1;
 	bool _pictureEnabled = true;
 	bool _selectingAmbience = false;
 	bool _unpacedNarrative = false;

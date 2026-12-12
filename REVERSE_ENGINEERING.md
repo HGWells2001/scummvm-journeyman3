@@ -58,7 +58,7 @@ Le azioni 160 e 161 aprono i rispettivi MOV direttamente dal disco e visualizzan
 
 ### Musica del menu e selezione delle aree
 
-La barra temporale si trova a (128, 40) e usa i membri 104, 106, 108 e 110 di `graph.arc` secondo l’epoca. Il programma originale richiama `0x418c50` al cambio dell’indicatore di passaggio sul pannello. ScummVM lascia visibile l’etichetta quando il comando è abilitato. Una volta aperto l’elenco, la riga si può scegliere rilasciando il pulsante dopo il trascinamento oppure con un secondo clic.
+La barra temporale si trova a (128, 40) e usa i membri 104, 106, 108 e 110 di `graph.arc` secondo l’epoca. Il programma originale richiama `0x418c50` al cambio dell’indicatore di passaggio sul pannello. ScummVM lascia visibile l’etichetta quando il comando è abilitato e aggiunge un indicatore grafico di apertura. Una volta aperto l’elenco, la riga si può scegliere rilasciando il pulsante dopo il trascinamento oppure con un secondo clic. T, frecce, Invio ed Esc consentono di usare il menu da tastiera.
 
 I pulsanti del nodo 2/1/50 indicano il cursore 6. La routine `0x410bf0` passa gli indici a base zero delle bitmap del cursore a `0x401620`, che legge il membro corrispondente di `graph.arc`. Per l’indice 6, le tabelle a `0x453c88` e `0x453cc0` danno il punto di clic (9, 4). ScummVM carica questa bitmap di 32 × 32 come puntatore di base e usa il bianco come chiave di trasparenza.
 
@@ -152,7 +152,7 @@ L’azione 156 blocca la visualizzazione del pannello superiore. La routine `0x4
 
 L’azione 79 legge la destinazione dal flag `31 + slot`. `0x408fe0` salva la posizione corrente dell’epoca e recupera quella della destinazione. Le posizioni iniziali provengono dai 16 byte a +16 dei record della tabella a `0x44c4a0`. Ogni posizione include stanza, nodo, inclinazione, rotazione e oggetto selezionato. Il primo salto usa il gruppo 11, stanza 1, nodo 9 e orientamento (0°, 270°). L’effetto di transizione del lettore originale resta da implementare.
 
-La selezione tramite il puntatore passa da `0x418700` per la fascia superiore. Il selettore usa la bitmap 315 e applica la 355 agli slot con valore `-1`. `0x40e880` divide la coordinata verticale relativa a Y=64 per 41 e usa il flag 35 per la dimensione dell’area. Il rilascio del primo gruppo in 11/1/22 scrive `-1` nel flag 31. Il flag 32, inizializzato dallo script di avvio, conserva il gruppo 12. Il runtime riproduce il percorso interattivo da 2/1/100 con il fondale originale, la deselezione delle righe indisponibili e l’ingresso in 12/1/28. Restano da integrare le animazioni aggiuntive delle righe previste fuori dal gruppo 2.
+La selezione tramite il puntatore passa da `0x418700` per la fascia superiore. Il selettore usa la bitmap 315 e applica la 355 agli slot con valore `-1`. `0x40e880` divide la coordinata verticale relativa a Y=64 per 41 e usa il flag 35 per la dimensione dell’area. `0x40e900` distanzia gli indicatori di completamento di 40 pixel. ScummVM usa il passo grafico di 40 pixel anche per il puntatore e per il contorno della riga, a partire da Y=65. Il rilascio del primo gruppo in 11/1/22 scrive `-1` nel flag 31. Il flag 32, inizializzato dallo script di avvio, conserva il gruppo 12. Il runtime riproduce il percorso interattivo da 2/1/100 con il fondale originale, la deselezione delle righe indisponibili e l’ingresso in 12/1/28. Restano da integrare le animazioni aggiuntive delle righe previste fuori dal gruppo 2.
 
 ## Leva, secondo travestimento e ambiente intermittente
 
