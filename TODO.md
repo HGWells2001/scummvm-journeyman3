@@ -1,6 +1,6 @@
 # Attività in ordine di dipendenza
 
-1. Concludere il percorso dall’introduzione fino ai titoli di coda in una sola esecuzione. La modalità 48 richiede ora anche i loghi e l’introduzione. Il percorso Release aveva consegnato i primi due artefatti e scritto gli slot di prova 96 e 97. La ripresa dallo slot 97 aveva completato la stessa partita fino ai titoli.
+1. Estendere il collaudo continuo a un backend reale e confrontare il percorso con l’originale. Il 12 dicembre Debug e Release hanno completato la modalità 48 da Nuova partita fino ai titoli in una sola esecuzione.
 2. Verificare la ripresa dai salvataggi prodotti durante la partita e la conservazione dei dialoghi, delle destinazioni temporali, degli oggetti e delle identità in ogni epoca.
 3. Eseguire la suite integrale in Debug e Release. Isolare il fallimento intermittente di allocazione in `graphics/surface.cpp:157` osservato su Windows. Le ripetizioni delle modalità 32 e 37 hanno superato le prove.
 4. Confrontare con l’originale la resa a schermo, la sincronizzazione audio/video, le vie alternative e le interazioni opzionali. Provare menu e controlli tramite l’interfaccia ScummVM con un backend reale.

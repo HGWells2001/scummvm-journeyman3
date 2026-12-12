@@ -18,6 +18,7 @@
 !/engines/journeyman3/configure.engine
 !/engines/journeyman3/module.mk
 !/tests/test_scummvm.ps1
+!/tests/test_incomplete_installation.ps1
 !/patches/
 !/patches/scummvm-cinepak-trailer.patch
 !/patches/scummvm-quicktime-track-enabled.patch

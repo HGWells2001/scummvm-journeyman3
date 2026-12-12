@@ -28,13 +28,20 @@ namespace Journeyman3 {
 
 namespace {
 
-Common::Error verifyImageArchive(const Common::FSNode &node, ImageKind kind, uint &total) {
-	Common::File file;
-	if (!file.open(node))
-		return Common::Error(Common::kNoGameDataFoundError, node.getPath().toString());
-	ImageArchive archive;
+Common::Error openImageArchive(const Common::Path &path, ImageKind kind, Common::File &file, ImageArchive &archive) {
+	if (!file.open(Common::FSNode(path)))
+		return Common::Error(Common::kNoGameDataFoundError, path.toString());
 	if (!archive.readIndex(file, kind))
-		return Common::Error(Common::kReadingFailed, node.getPath().toString());
+		return Common::Error(Common::kReadingFailed, path.toString());
+	return Common::kNoError;
+}
+
+Common::Error verifyImageArchive(const Common::Path &path, ImageKind kind, uint &total) {
+	Common::File file;
+	ImageArchive archive;
+	const Common::Error opened = openImageArchive(path, kind, file, archive);
+	if (opened.getCode() != Common::kNoError)
+		return opened;
 
 	Image::BitmapDecoder bmp;
 	Image::JPEGDecoder jpeg;
@@ -53,7 +60,7 @@ Common::Error verifyImageArchive(const Common::FSNode &node, ImageKind kind, uin
 		}
 		if (!decoded)
 			return Common::Error(Common::kReadingFailed, Common::String::format(
-				"%s, member %u", node.getPath().toString().c_str(), i));
+				"%s, member %u", path.toString().c_str(), i));
 	}
 	total += archive.count();
 	return Common::kNoError;
@@ -102,6 +109,12 @@ public:
 
 		const int mode = ConfMan.getInt("boot_param");
 		if (mode == 0) {
+			// A launcher entry can still point to a folder from which data was removed.
+			const Common::Error data = checkImageArchives(root.getPath(), rooms);
+			if (data.getCode() != Common::kNoError) {
+				warning("Journeyman 3: %s", data.getDesc().c_str());
+				return data;
+			}
 			int saveSlot = ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1;
 			bool playIntro = saveSlot < 0;
 			for (;;) {
@@ -221,13 +234,13 @@ public:
 			return Common::Error(Common::kUnknownError, "Journeyman 3 interpreter self-test");
 
 		uint bmps = 0, jpegs = 0;
-		Common::Error result = verifyImageArchive(root.getChild("graph.arc"), ImageKind::kBitmap, bmps);
+		Common::Error result = verifyImageArchive(root.getPath().join("graph.arc"), ImageKind::kBitmap, bmps);
 		if (result.getCode() != Common::kNoError)
 			return result;
 		for (const Room &room : rooms) {
 			if (strcmp(room.archiveTag, "XX") == 0)
 				continue;
-			result = verifyImageArchive(gogNodeArchive(root, room.archiveTag), ImageKind::kJpeg, jpegs);
+			result = verifyImageArchive(gogNodeArchivePath(root.getPath(), room.archiveTag), ImageKind::kJpeg, jpegs);
 			if (result.getCode() != Common::kNoError)
 				return result;
 		}
@@ -266,6 +279,24 @@ public:
 	}
 
 private:
+	static Common::Error checkImageArchives(const Common::Path &root, const Common::Array<Room> &rooms) {
+		Common::File graph;
+		ImageArchive images;
+		const Common::Error opened = openImageArchive(root.join("graph.arc"), ImageKind::kBitmap, graph, images);
+		if (opened.getCode() != Common::kNoError)
+			return opened;
+		for (const Room &room : rooms) {
+			if (strcmp(room.archiveTag, "XX") == 0)
+				continue;
+			Common::File file;
+			ImageArchive nodes;
+			const Common::Error checked = openImageArchive(gogNodeArchivePath(root, room.archiveTag), ImageKind::kJpeg, file, nodes);
+			if (checked.getCode() != Common::kNoError)
+				return checked;
+		}
+		return Common::kNoError;
+	}
+
 	GogRuntime *_runtime = nullptr;
 };
 

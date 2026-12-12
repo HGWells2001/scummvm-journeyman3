@@ -923,7 +923,8 @@ GogRuntime::Result GogRuntime::loadImage(const Action &action) {
 
 	Common::File file;
 	ImageArchive archive;
-	if (!file.open(gogNodeArchive(_root, _room->archiveTag)) || !archive.readIndex(file, ImageKind::kJpeg))
+	if (!file.open(Common::FSNode(gogNodeArchivePath(_root.getPath(), _room->archiveTag))) ||
+	    !archive.readIndex(file, ImageKind::kJpeg))
 		return Result::kInvalid;
 	const int index = archive.findImage(action.words[0]);
 	if (index < 0)

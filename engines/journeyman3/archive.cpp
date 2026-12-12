@@ -4,18 +4,18 @@
 
 #include "journeyman3/archive.h"
 #include "common/endian.h"
-#include "common/fs.h"
+#include "common/path.h"
 #include "common/substream.h"
 #include "common/util.h"
 #include "graphics/managed_surface.h"
 
 namespace Journeyman3 {
 
-Common::FSNode gogNodeArchive(const Common::FSNode &root, const char *roomTag) {
+Common::Path gogNodeArchivePath(const Common::Path &root, const char *roomTag) {
 	const Common::String name = Common::String::format("%snodes.arc", roomTag);
 	if (strcmp(roomTag, "TD") == 0)
-		return root.getChild("J3data").getChild(name);
-	return root.getChild("data").getChild(roomTag).getChild(name);
+		return root.join("J3data").appendComponent(name);
+	return root.join("data").appendComponent(roomTag).appendComponent(name);
 }
 
 bool ImageArchive::readIndex(Common::SeekableReadStream &file, ImageKind kind) {

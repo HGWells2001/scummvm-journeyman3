@@ -9,7 +9,7 @@
 #include "common/scummsys.h"
 
 namespace Common {
-class FSNode;
+class Path;
 class SeekableReadStream;
 }
 
@@ -31,7 +31,7 @@ struct NodeImage {
 	int16 frameRate;
 };
 
-Common::FSNode gogNodeArchive(const Common::FSNode &root, const char *roomTag);
+Common::Path gogNodeArchivePath(const Common::Path &root, const char *roomTag);
 
 class ImageArchive {
 public:
