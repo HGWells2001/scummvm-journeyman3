@@ -3725,7 +3725,10 @@ void GogRuntime::presentPanorama(double fov, int white, int black) {
 
 Common::Error GogRuntime::playGameMovie(const Common::FSNode &node, MoviePlayback &playback,
                                         const MoviePresentation &presentation) {
+	const bool cursorWasVisible = CursorMan.isVisible();
+	CursorMan.showMouse(false);
 	const Common::Error result = playMovie(node, _system, playback, presentation);
+	CursorMan.showMouse(cursorWasVisible);
 	if (result.getCode() == Common::kNoError && playback.shownFrames)
 		_movieFrameVisible = true;
 	return result;
@@ -4092,6 +4095,7 @@ Common::Error GogRuntime::verifyMovieTransitions() {
 		uint32 marker;
 		bool observed;
 		bool preserved;
+		bool cursorHidden;
 		bool read(uint32 &pixel) {
 			const Graphics::Surface *screen = system.lockScreen();
 			if (!screen)
@@ -4101,13 +4105,14 @@ Common::Error GogRuntime::verifyMovieTransitions() {
 			return true;
 		}
 		void beforeFrame(int frame) {
+			cursorHidden &= !CursorMan.isVisible();
 			if (frame == 0) {
 				uint32 pixel;
 				observed = true;
 				preserved = read(pixel) && pixel == marker;
 			}
 		}
-	} probe{_system, _system.getScreenFormat().RGBToColor(255, 0, 255), false, true};
+	} probe{_system, _system.getScreenFormat().RGBToColor(255, 0, 255), false, true, true};
 	uint32 pixel;
 	const Action enablePicture{(1 << 8) | 143, {0}};
 	_system.fillScreen(kViewport, probe.marker);
@@ -4126,6 +4131,19 @@ Common::Error GogRuntime::verifyMovieTransitions() {
 	    playback.shownFrames != 2 || !probe.observed || !probe.preserved ||
 	    !probe.read(pixel) || pixel == probe.marker)
 		return Common::Error(Common::kReadingFailed, "Full-screen movie first frame");
+	if (!probe.cursorHidden || !CursorMan.isVisible())
+		return Common::Error(Common::kReadingFailed, "Movie cursor visibility and restoration");
+
+	Common::Event skip;
+	skip.type = Common::EVENT_KEYDOWN;
+	skip.kbd = Common::KeyState(Common::KEYCODE_ESCAPE);
+	CursorMan.showMouse(false);
+	_system.getEventManager()->pushEvent(skip);
+	if (playGameMovie(logo, playback, opening).getCode() != Common::kNoError ||
+	    !playback.skipped || playback.shownFrames || CursorMan.isVisible())
+		return Common::Error(Common::kReadingFailed, "Skipped movie changed an already hidden cursor");
+	CursorMan.showMouse(true);
+	debug("Journeyman 3 movie cursor check: hidden during playback, previous visibility restored after end or skip");
 
 	const uint32 logoLastPixel = pixel;
 	if (enter(11, 1, 7) != Result::kContinue || !probe.read(pixel) || pixel != logoLastPixel)
