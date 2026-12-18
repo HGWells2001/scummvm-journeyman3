@@ -29,6 +29,7 @@ namespace Journeyman3 {
 
 class PanoramaProjection;
 struct MoviePlayback;
+struct MoviePresentation;
 struct MovieWalk;
 
 enum class ArthurMode { kNormal, kChatty, kQuiet };
@@ -215,13 +216,14 @@ private:
 	Result playTimeDeparture(bool white = false);
 	Result playTimeTransition(bool arrival, bool whiteDeparture = false);
 	Result playLogo(const Action &action);
+	Common::Error playGameMovie(const Common::FSNode &node, MoviePlayback &playback, const MoviePresentation &presentation);
 	Result playNarrative(const Action &action);
 	Result playMovieSegment(const Action &action);
 	Result walkMovieSegments(const Action &action);
 	bool mustStopWalking(const MovieSegment &segment);
 	Result alignForMovie(const MovieSegment &segment);
 	Result alignView(double pitch, double yaw);
-	Result enterMovieDestination(const MovieSegment &segment, uint index, bool beforeMovie = false);
+	Result enterMovieDestination(const MovieSegment &segment, uint index);
 	Result playMovieRange(const Room &room, const MovieSegment &first,
 	                      const MovieSegment &last, MoviePlayback &playback,
 	                      Graphics::ManagedSurface *lastFrame = nullptr, const MovieWalk *walk = nullptr,
@@ -454,6 +456,7 @@ private:
 	int _timeMenuFocus = -1;
 	bool _pictureEnabled = true;
 	bool _deferScenePresentation = false;
+	bool _movieFrameVisible = false;
 	bool _selectingAmbience = false;
 	bool _unpacedNarrative = false;
 	bool _unpacedRoute = false;

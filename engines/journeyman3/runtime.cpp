@@ -675,7 +675,7 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		const auto directory = _root.getChild("data").getChild(_room->archiveTag);
 		const Common::String movie = Common::String::format("%swheels.mov", _room->archiveTag);
 		MoviePlayback playback;
-		if (playMovie(directory.getChild(movie), _system, playback, presentation).getCode() != Common::kNoError)
+		if (playGameMovie(directory.getChild(movie), playback, presentation).getCode() != Common::kNoError)
 			return Result::kInvalid;
 		if (playback.canceled)
 			return Result::kHalt;
@@ -812,10 +812,10 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		if (result != Result::kContinue)
 			return result;
 		_pictureEnabled = code == 143;
-		if (!_pictureEnabled) {
+		if (!_pictureEnabled && !_movieFrameVisible) {
 			_system.fillScreen(_system.getScreenFormat().RGBToColor(0, 0, 0));
 			_system.updateScreen();
-		} else if (a) {
+		} else if (_pictureEnabled && a) {
 			// An immediate enable prepares rendering for the next image or movie.
 			present();
 		}
@@ -826,6 +826,7 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 			return Result::kUnsupported;
 		_system.fillScreen(_system.getScreenFormat().RGBToColor(0, 0, 0));
 		_system.updateScreen();
+		_movieFrameVisible = false;
 		return Result::kContinue;
 	case 146:
 		if (action.arity())
@@ -998,7 +999,8 @@ GogRuntime::Result GogRuntime::loadImage(const Action &action) {
 			return Result::kInvalid;
 		_overlays.push_back(Common::move(overlay));
 	}
-	present();
+	if (!_movieFrameVisible)
+		present();
 	return Result::kContinue;
 }
 
@@ -1239,7 +1241,7 @@ GogRuntime::Result GogRuntime::playConversationClip(const Conversation &conversa
 	const Common::Functor0Mem<void, GogRuntime> ambience(this, &GogRuntime::updateAmbience);
 	presentation.onTick = &ambience;
 	MoviePlayback playback;
-	const Common::Error error = playMovie(file, _system, playback, presentation);
+	const Common::Error error = playGameMovie(file, playback, presentation);
 	if (error.getCode() != Common::kNoError)
 		return Result::kInvalid;
 	if (playback.canceled)
@@ -1766,7 +1768,7 @@ GogRuntime::Result GogRuntime::playArthurMovie(int16 clip) {
 	const Common::Functor0Mem<void, GogRuntime> ambience(this, &GogRuntime::updateAmbience);
 	presentation.onTick = &ambience;
 	MoviePlayback playback;
-	const Common::Error error = playMovie(directory.getChild(name), _system, playback, presentation);
+	const Common::Error error = playGameMovie(directory.getChild(name), playback, presentation);
 	if (error.getCode() != Common::kNoError)
 		return Result::kInvalid;
 	if (playback.canceled)
@@ -1774,7 +1776,6 @@ GogRuntime::Result GogRuntime::playArthurMovie(int16 clip) {
 	if (!clip)
 		_state.setFlag(47, 1);
 	_state.setFlag(24, playback.skipped);
-	present();
 	debug("Journeyman 3 Arthur video: %s, %u/%u frames, skipped=%d",
 	      name.c_str(), playback.shownFrames, playback.totalFrames, playback.skipped);
 	return Result::kContinue;
@@ -2278,7 +2279,7 @@ GogRuntime::Result GogRuntime::jumpToTimeZone(int16 slot) {
 		presentation.top = kViewportTop;
 		presentation.preserveScreen = true;
 		MoviePlayback playback;
-		const Common::Error error = playMovie(directory.getChild(movie), _system, playback, presentation);
+		const Common::Error error = playGameMovie(directory.getChild(movie), playback, presentation);
 		if (error.getCode() != Common::kNoError)
 			return Result::kInvalid;
 		if (playback.canceled)
@@ -3096,7 +3097,7 @@ Common::Error GogRuntime::runMenu(Engine &engine) {
 				return Common::Error(Common::kReadingFailed, Common::String::format(
 				    "Scene %d/%d/%d stopped at action %u", _room->group, _room->key, _node, _unsupported));
 		}
-		if (dragFrame || (scriptTick && !_panning))
+		if (_movieFrameVisible || dragFrame || (scriptTick && !_panning))
 			present();
 		updateAmbience();
 		_system.delayMillis(_panning ? 1 : 10);
@@ -3474,6 +3475,7 @@ void GogRuntime::present(int black, int white) {
 	}
 	if (!_background.getPixels())
 		return;
+	_movieFrameVisible = false;
 	Graphics::ManagedSurface buffer;
 	buffer.copyFrom(_background);
 	const uint32 now = _system.getMillis();
@@ -3660,6 +3662,7 @@ void GogRuntime::updateLightning() {
 }
 
 void GogRuntime::presentPanorama(double fov, int white, int black) {
+	_movieFrameVisible = false;
 	Graphics::ManagedSurface &source = _panoramaComposite;
 	if (source.w != _panorama.w || source.h != _panorama.h || source.format != _panorama.format)
 		source.create(_panorama.w, _panorama.h, _panorama.format);
@@ -3720,6 +3723,14 @@ void GogRuntime::presentPanorama(double fov, int white, int black) {
 	_system.updateScreen();
 }
 
+Common::Error GogRuntime::playGameMovie(const Common::FSNode &node, MoviePlayback &playback,
+                                        const MoviePresentation &presentation) {
+	const Common::Error result = playMovie(node, _system, playback, presentation);
+	if (result.getCode() == Common::kNoError && playback.shownFrames)
+		_movieFrameVisible = true;
+	return result;
+}
+
 GogRuntime::Result GogRuntime::playLogo(const Action &action) {
 	if (action.arity())
 		return Result::kInvalid;
@@ -3727,7 +3738,7 @@ GogRuntime::Result GogRuntime::playLogo(const Action &action) {
 	const char *name = opcode == 160 ? "RedOrb.mov" : "Presto.mov";
 	MoviePlayback playback;
 	const auto directory = _root.getChild("data").getChild("QT");
-	const Common::Error error = playMovie(directory.getChild(name), _system, playback);
+	const Common::Error error = playGameMovie(directory.getChild(name), playback, MoviePresentation());
 	_state.setFlag(24, playback.skipped || error.getCode() != Common::kNoError);
 	if (error.getCode() != Common::kNoError) {
 		warning("Journeyman 3: %s", error.getDesc().c_str());
@@ -3796,7 +3807,7 @@ GogRuntime::Result GogRuntime::alignView(double pitch, double yaw) {
 	return Result::kContinue;
 }
 
-GogRuntime::Result GogRuntime::enterMovieDestination(const MovieSegment &segment, uint index, bool beforeMovie) {
+GogRuntime::Result GogRuntime::enterMovieDestination(const MovieSegment &segment, uint index) {
 	int16 node = segment.end.node;
 	if (!node) {
 		if (index >= _movieFallbackNodes.size())
@@ -3805,7 +3816,7 @@ GogRuntime::Result GogRuntime::enterMovieDestination(const MovieSegment &segment
 	}
 	const int16 room = segment.end.room ? segment.end.room : _movieFallbackRoom;
 	const bool previousDeferral = _deferScenePresentation;
-	_deferScenePresentation |= beforeMovie;
+	_deferScenePresentation = true;
 	Result result = enter(_room->group, room ? room : _room->key, node);
 	if (result == Result::kContinue)
 		result = setAmbience(100, 15 * 1000 / 30);
@@ -3843,7 +3854,7 @@ GogRuntime::Result GogRuntime::playMovieRange(const Room &room, const MovieSegme
 	presentation.onTick = &ambience;
 	presentation.onFirstFrame = windowed ? &panels : nullptr;
 	presentation.onFrame = onFrame;
-	const Common::Error error = playMovie(directory.getChild(name), _system, playback, presentation);
+	const Common::Error error = playGameMovie(directory.getChild(name), playback, presentation);
 	if (presentation.enableAlternateAudio)
 		_state.setFlag(26, 0);
 	if (error.getCode() != Common::kNoError) {
@@ -3905,7 +3916,7 @@ GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
 			return alignment;
 	}
 	if (enterBefore) {
-		const Result result = enterMovieDestination(segment, 0, true);
+		const Result result = enterMovieDestination(segment, 0);
 		if (result != Result::kContinue)
 			return result;
 	}
@@ -3953,7 +3964,6 @@ GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
 		if (reorientation != Result::kContinue)
 			return reorientation;
 	}
-	present();
 	debug("Journeyman 3 action %u: %s%s.mov, segment %d, range %u-%u, %u/%u frames, skipped=%d",
 	      action.code(), source.archiveTag, segment.key >= 1000 ? "anim" : "walk",
 	      segment.key, segment.firstFrame, segment.lastFrame, playback.shownFrames,
@@ -4001,7 +4011,7 @@ GogRuntime::Result GogRuntime::walkMovieSegments(const Action &action) {
 		return alignment;
 	const int initialDestination = action.code() == 69 ? start : action.code() == 70 ? end : -1;
 	if (initialDestination >= 0) {
-		const Result arrival = enterMovieDestination(source.movieSegments[initialDestination], initialDestination - start, true);
+		const Result arrival = enterMovieDestination(source.movieSegments[initialDestination], initialDestination - start);
 		if (arrival != Result::kContinue)
 			return arrival;
 	}
@@ -4024,7 +4034,6 @@ GogRuntime::Result GogRuntime::walkMovieSegments(const Action &action) {
 	}
 	if (_panorama.getPixels())
 		segmentView(destination, true, _pitch, _yaw);
-	present();
 	debug("Journeyman 3 action %u: %s, segments %d-%d, range %u-%u, %u/%u frames, scene %d/%d/%d",
 	      action.code(), source.archiveTag, firstKey, lastKey, first.firstFrame, last.lastFrame,
 	      playback.shownFrames, playback.totalFrames, _room->group, _room->key, _node);
@@ -4059,7 +4068,7 @@ GogRuntime::Result GogRuntime::playNarrative(const Action &action) {
 	presentation.captions = &captions;
 	presentation.unpaced = _unpacedNarrative;
 	MoviePlayback playback;
-	const Common::Error error = playMovie(directory.getChild(name), _system, playback, presentation);
+	const Common::Error error = playGameMovie(directory.getChild(name), playback, presentation);
 	_state.setFlag(24, playback.skipped || error.getCode() != Common::kNoError);
 	if (error.getCode() != Common::kNoError) {
 		warning("Journeyman 3: %s", error.getDesc().c_str());
@@ -4113,10 +4122,17 @@ Common::Error GogRuntime::verifyMovieTransitions() {
 	opening.onFrame = &beforeFrame;
 	MoviePlayback playback;
 	const auto logo = _root.getChild("data").getChild("QT").getChild("RedOrb.mov");
-	if (playMovie(logo, _system, playback, opening).getCode() != Common::kNoError ||
+	if (playGameMovie(logo, playback, opening).getCode() != Common::kNoError ||
 	    playback.shownFrames != 2 || !probe.observed || !probe.preserved ||
 	    !probe.read(pixel) || pixel == probe.marker)
 		return Common::Error(Common::kReadingFailed, "Full-screen movie first frame");
+
+	const uint32 logoLastPixel = pixel;
+	if (enter(11, 1, 7) != Result::kContinue || !probe.read(pixel) || pixel != logoLastPixel)
+		return Common::Error(Common::kReadingFailed, "Scene loading replaced the last full-screen frame");
+	present();
+	if (!probe.read(pixel) || pixel != _panoramaView.getPixel(320, 204 - kViewportTop))
+		return Common::Error(Common::kReadingFailed, "Scene after the full-screen movie");
 
 	const Room &atlantis = *_room;
 	const int index = movieSegmentIndex(atlantis, 1006);
@@ -4124,7 +4140,7 @@ Common::Error GogRuntime::verifyMovieTransitions() {
 		return Common::Error(Common::kReadingFailed, "Atlantis movie transition record");
 	const MovieSegment &segment = atlantis.movieSegments[index];
 	_system.fillScreen(kViewport, probe.marker);
-	if (enterMovieDestination(segment, 0, true) != Result::kContinue || _node != 207 ||
+	if (enterMovieDestination(segment, 0) != Result::kContinue || _node != 207 ||
 	    !probe.read(pixel) || pixel != probe.marker)
 		return Common::Error(Common::kReadingFailed, "Atlantis showed the destination before playback");
 	_unpacedRoute = true;
@@ -4132,7 +4148,14 @@ Common::Error GogRuntime::verifyMovieTransitions() {
 	    playback.shownFrames != uint(segment.lastFrame - segment.firstFrame + 1) ||
 	    !probe.read(pixel) || pixel == probe.marker)
 		return Common::Error(Common::kReadingFailed, "Atlantis movie first frame");
-	debug("Journeyman 3 movie transition check: full-screen first frame and Atlantis destination held until playback");
+	const uint32 atlantisLastPixel = pixel;
+	if (enter(11, 1, 7) != Result::kContinue || hover(*findNode(*_room, _node)) != Result::kContinue ||
+	    _node != 207 || !_movieFrameVisible || !probe.read(pixel) || pixel != atlantisLastPixel)
+		return Common::Error(Common::kReadingFailed, "Atlantis movie ending shows an intermediate scene");
+	present();
+	if (_movieFrameVisible || !probe.read(pixel) || pixel != _panoramaView.getPixel(320, 204 - kViewportTop))
+		return Common::Error(Common::kReadingFailed, "Atlantis panorama after the movie");
+	debug("Journeyman 3 movie transition check: full-screen and Atlantis first and last movie frames held at the scene boundaries");
 	return Common::kNoError;
 }
 
