@@ -815,7 +815,8 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 		if (!_pictureEnabled) {
 			_system.fillScreen(_system.getScreenFormat().RGBToColor(0, 0, 0));
 			_system.updateScreen();
-		} else {
+		} else if (a) {
+			// An immediate enable prepares rendering for the next image or movie.
 			present();
 		}
 		return Result::kContinue;
@@ -3458,7 +3459,7 @@ int GogRuntime::overlayFrame(Overlay &overlay, uint32 now) {
 }
 
 void GogRuntime::present(int black, int white) {
-	if (!_pictureEnabled) {
+	if (!_pictureEnabled || _deferScenePresentation) {
 		const uint32 now = _system.getMillis();
 		for (Overlay &overlay : _overlays) {
 			if (overlay.oneShot)
@@ -3795,7 +3796,7 @@ GogRuntime::Result GogRuntime::alignView(double pitch, double yaw) {
 	return Result::kContinue;
 }
 
-GogRuntime::Result GogRuntime::enterMovieDestination(const MovieSegment &segment, uint index) {
+GogRuntime::Result GogRuntime::enterMovieDestination(const MovieSegment &segment, uint index, bool beforeMovie) {
 	int16 node = segment.end.node;
 	if (!node) {
 		if (index >= _movieFallbackNodes.size())
@@ -3803,8 +3804,13 @@ GogRuntime::Result GogRuntime::enterMovieDestination(const MovieSegment &segment
 		node = _movieFallbackNodes[index];
 	}
 	const int16 room = segment.end.room ? segment.end.room : _movieFallbackRoom;
-	const Result result = enter(_room->group, room ? room : _room->key, node);
-	return result == Result::kContinue ? setAmbience(100, 15 * 1000 / 30) : result;
+	const bool previousDeferral = _deferScenePresentation;
+	_deferScenePresentation |= beforeMovie;
+	Result result = enter(_room->group, room ? room : _room->key, node);
+	if (result == Result::kContinue)
+		result = setAmbience(100, 15 * 1000 / 30);
+	_deferScenePresentation = previousDeferral;
+	return result;
 }
 
 GogRuntime::Result GogRuntime::playMovieRange(const Room &room, const MovieSegment &first,
@@ -3833,7 +3839,9 @@ GogRuntime::Result GogRuntime::playMovieRange(const Room &room, const MovieSegme
 	presentation.enableAlternateAudio = _state.flag(25);
 	_state.setFlag(25, 0);
 	const Common::Functor0Mem<void, GogRuntime> ambience(this, &GogRuntime::updateAmbience);
+	const Common::Functor0Mem<void, GogRuntime> panels(this, &GogRuntime::drawInterfacePanels);
 	presentation.onTick = &ambience;
+	presentation.onFirstFrame = windowed ? &panels : nullptr;
 	presentation.onFrame = onFrame;
 	const Common::Error error = playMovie(directory.getChild(name), _system, playback, presentation);
 	if (presentation.enableAlternateAudio)
@@ -3897,7 +3905,7 @@ GogRuntime::Result GogRuntime::playMovieSegment(const Action &action) {
 			return alignment;
 	}
 	if (enterBefore) {
-		const Result result = enterMovieDestination(segment, 0);
+		const Result result = enterMovieDestination(segment, 0, true);
 		if (result != Result::kContinue)
 			return result;
 	}
@@ -3993,7 +4001,7 @@ GogRuntime::Result GogRuntime::walkMovieSegments(const Action &action) {
 		return alignment;
 	const int initialDestination = action.code() == 69 ? start : action.code() == 70 ? end : -1;
 	if (initialDestination >= 0) {
-		const Result arrival = enterMovieDestination(source.movieSegments[initialDestination], initialDestination - start);
+		const Result arrival = enterMovieDestination(source.movieSegments[initialDestination], initialDestination - start, true);
 		if (arrival != Result::kContinue)
 			return arrival;
 	}
@@ -4061,6 +4069,71 @@ GogRuntime::Result GogRuntime::playNarrative(const Action &action) {
 	      id, name.c_str(), playback.shownFrames, playback.totalFrames, playback.captionFrames,
 	      playback.skipped, playback.canceled);
 	return playback.canceled ? Result::kHalt : Result::kContinue;
+}
+
+Common::Error GogRuntime::verifyMovieTransitions() {
+	initGameScreen();
+	_state.setFlag(1, 1);
+	_state.setFlag(44, -1);
+	if (!loadInterfacePanels() || enter(11, 1, 7) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Movie transition setup");
+
+	struct OpeningPixel {
+		OSystem &system;
+		uint32 marker;
+		bool observed;
+		bool preserved;
+		bool read(uint32 &pixel) {
+			const Graphics::Surface *screen = system.lockScreen();
+			if (!screen)
+				return false;
+			pixel = screen->getPixel(320, 204);
+			system.unlockScreen();
+			return true;
+		}
+		void beforeFrame(int frame) {
+			if (frame == 0) {
+				uint32 pixel;
+				observed = true;
+				preserved = read(pixel) && pixel == marker;
+			}
+		}
+	} probe{_system, _system.getScreenFormat().RGBToColor(255, 0, 255), false, true};
+	uint32 pixel;
+	const Action enablePicture{(1 << 8) | 143, {0}};
+	_system.fillScreen(kViewport, probe.marker);
+	if (executeHostAction(enablePicture, _state) != Result::kContinue ||
+	    !probe.read(pixel) || pixel != probe.marker)
+		return Common::Error(Common::kReadingFailed, "Immediate video enable repainted the scene");
+
+	MoviePresentation opening;
+	opening.unpaced = true;
+	opening.lastFrame = 1;
+	const Common::Functor1Mem<int, void, OpeningPixel> beforeFrame(&probe, &OpeningPixel::beforeFrame);
+	opening.onFrame = &beforeFrame;
+	MoviePlayback playback;
+	const auto logo = _root.getChild("data").getChild("QT").getChild("RedOrb.mov");
+	if (playMovie(logo, _system, playback, opening).getCode() != Common::kNoError ||
+	    playback.shownFrames != 2 || !probe.observed || !probe.preserved ||
+	    !probe.read(pixel) || pixel == probe.marker)
+		return Common::Error(Common::kReadingFailed, "Full-screen movie first frame");
+
+	const Room &atlantis = *_room;
+	const int index = movieSegmentIndex(atlantis, 1006);
+	if (index < 0)
+		return Common::Error(Common::kReadingFailed, "Atlantis movie transition record");
+	const MovieSegment &segment = atlantis.movieSegments[index];
+	_system.fillScreen(kViewport, probe.marker);
+	if (enterMovieDestination(segment, 0, true) != Result::kContinue || _node != 207 ||
+	    !probe.read(pixel) || pixel != probe.marker)
+		return Common::Error(Common::kReadingFailed, "Atlantis showed the destination before playback");
+	_unpacedRoute = true;
+	if (playMovieRange(atlantis, segment, segment, playback) != Result::kContinue ||
+	    playback.shownFrames != uint(segment.lastFrame - segment.firstFrame + 1) ||
+	    !probe.read(pixel) || pixel == probe.marker)
+		return Common::Error(Common::kReadingFailed, "Atlantis movie first frame");
+	debug("Journeyman 3 movie transition check: full-screen first frame and Atlantis destination held until playback");
+	return Common::kNoError;
 }
 
 Common::Error GogRuntime::playLogoActions() {

@@ -42,6 +42,7 @@ public:
 	~GogRuntime() override;
 
 	Common::Error playLogoActions();
+	Common::Error verifyMovieTransitions();
 	Common::Error verifyClosingCinematics();
 	Common::Error verifyContextCursors();
 	Common::Error verifyOptionalPuzzlePickups();
@@ -220,7 +221,7 @@ private:
 	bool mustStopWalking(const MovieSegment &segment);
 	Result alignForMovie(const MovieSegment &segment);
 	Result alignView(double pitch, double yaw);
-	Result enterMovieDestination(const MovieSegment &segment, uint index);
+	Result enterMovieDestination(const MovieSegment &segment, uint index, bool beforeMovie = false);
 	Result playMovieRange(const Room &room, const MovieSegment &first,
 	                      const MovieSegment &last, MoviePlayback &playback,
 	                      Graphics::ManagedSurface *lastFrame = nullptr, const MovieWalk *walk = nullptr,
@@ -452,6 +453,7 @@ private:
 	bool _timePanelHeld = false;
 	int _timeMenuFocus = -1;
 	bool _pictureEnabled = true;
+	bool _deferScenePresentation = false;
 	bool _selectingAmbience = false;
 	bool _unpacedNarrative = false;
 	bool _unpacedRoute = false;

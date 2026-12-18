@@ -374,11 +374,6 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 		return invalidMedia(node);
 	const uint32 startTime = movie.getTime();
 	const uint32 wallStart = system.getMillis();
-	if (!presentation.preserveScreen) {
-		system.fillScreen(target.RGBToColor(0, 0, 0));
-		system.updateScreen();
-	}
-
 	Graphics::ManagedSurface captionShade;
 	bool captionWasVisible = false;
 	bool walkButtonHeld = walk && walk->buttonHeld;
@@ -446,6 +441,13 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 		const int height = MIN<int>(system.getHeight() - top, display->h);
 		const int x = presentation.left < 0 ? (system.getWidth() - width) / 2 : left;
 		const int y = presentation.top < 0 ? (system.getHeight() - height) / 2 : presentation.top;
+		if (!playback.shownFrames) {
+			// Publish the cleared margins and the first decoded image together.
+			if (!presentation.preserveScreen)
+				system.fillScreen(target.RGBToColor(0, 0, 0));
+			if (presentation.onFirstFrame)
+				(*presentation.onFirstFrame)();
+		}
 		if (width > 0 && height > 0)
 			system.copyRectToScreen(display->getBasePtr((display->w - width) / 2, (display->h - height) / 2),
 			                        display->pitch, x, y, width, height);

@@ -75,6 +75,7 @@ struct MoviePresentation {
 	bool allowAudioOnly = false;
 	const MovieWalk *walk = nullptr;
 	const Common::Functor0<void> *onTick = nullptr;
+	const Common::Functor0<void> *onFirstFrame = nullptr;
 	const Common::Functor1<int, void> *onFrame = nullptr;
 };
 
