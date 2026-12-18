@@ -46,17 +46,45 @@ public:
 		return true;
 	}
 
-	bool selectAudio(uint alternateTrack) {
+	bool selectAudio(uint alternateTrack, int firstFrame, int lastFrame) {
+		Audio::Timestamp start, end;
+		if (firstFrame >= 0 && lastFrame >= firstFrame) {
+			// QuickTimeDecoder registers video after the audio tracks.
+			const auto *video = static_cast<const VideoTrack *>(getTrack(_audioTracks.size()));
+			start = video->getFrameTime(firstFrame);
+			end = video->getFrameTime(lastFrame + 1);
+		}
 		uint disabledTracks = 0;
 		for (uint i = 0; i < _audioTracks.size(); ++i) {
-			const bool originallyEnabled = _audioTracks[i]->getParent()->enabled;
+			const auto &source = *_audioTracks[i]->getParent();
+			const bool originallyEnabled = source.enabled;
 			const bool enableAlternate = !originallyEnabled && ++disabledTracks == alternateTrack;
-			auto *track = static_cast<Video::VideoDecoder::AudioTrack *>(getTrack(i));
-			track->setMute(!originallyEnabled && !enableAlternate);
-			if (enableAlternate)
+			auto *track = static_cast<AudioTrack *>(getTrack(i));
+			// Seeking into an empty QuickTime edit can advance the shared decoder
+			// to later audio. Keep tracks with no media in this clip silent.
+			bool hasMedia = source.editList.empty() || start < 0 || end <= start;
+			for (const auto &edit : source.editList) {
+				if (edit.mediaTime < 0)
+					continue;
+				const Audio::Timestamp editStart(0, edit.timeOffset, getTimeScale());
+				const Audio::Timestamp editEnd = editStart.addFrames(edit.trackDuration);
+				hasMedia |= start < editEnd && end > editStart;
+			}
+			track->setMute((!originallyEnabled && !enableAlternate) || !hasMedia);
+			if (enableAlternate && hasMedia)
 				debug("Journeyman 3 movie alternate audio: track %u", i);
 		}
 		return alternateTrack <= disabledTracks;
+	}
+
+	bool verifySuitAudio() {
+		if (_audioTracks.size() != 2 || !selectAudio(0, 711, 785))
+			return false;
+		auto *materialization = static_cast<AudioTrack *>(getTrack(0));
+		auto *laterScene = static_cast<AudioTrack *>(getTrack(1));
+		if (materialization->getMute() || !laterScene->getMute() || !selectAudio(0, 1322, 1880))
+			return false;
+		return materialization->getMute() && !laterScene->getMute();
 	}
 };
 
@@ -302,11 +330,6 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 		return invalidMedia(node);
 	if (!movie.getFrameCount())
 		return presentation.allowAudioOnly && movie.getAudioTrackCount() ? Common::kNoError : invalidMedia(node);
-	const uint alternateAudioTrack = presentation.alternateAudioTrack;
-	const bool selectedAudio = movie.selectAudio(alternateAudioTrack ? alternateAudioTrack : uint(presentation.enableAlternateAudio));
-	if (alternateAudioTrack && !selectedAudio)
-		return invalidMedia(node);
-
 	playback = MoviePlayback();
 	const uint32 frameCount = movie.getFrameCount();
 	playback.totalFrames = frameCount;
@@ -344,6 +367,11 @@ Common::Error playMovie(const Common::FSNode &node, OSystem &system, MoviePlayba
 		if (uint(lastFrame + 1) < frameCount)
 			movie.setEndFrame(lastFrame);
 	}
+	const uint alternateAudioTrack = presentation.alternateAudioTrack;
+	const bool selectedAudio = movie.selectAudio(alternateAudioTrack ? alternateAudioTrack : uint(presentation.enableAlternateAudio),
+	                                              firstFrame, lastFrame);
+	if (alternateAudioTrack && !selectedAudio)
+		return invalidMedia(node);
 	const uint32 startTime = movie.getTime();
 	const uint32 wallStart = system.getMillis();
 	if (!presentation.preserveScreen) {
@@ -462,6 +490,12 @@ Common::Error verifyGogMedia(const Common::FSNode &root, const Common::Array<Roo
                             MediaSummary &summary, bool decodeAllFrames) {
 	if (!testCinepakTrailer())
 		return Common::Error(Common::kReadingFailed, "Cinepak trailer self-test");
+	const auto suitMovie = root.getChild("data").getChild("AS").getChild("ASanim.mov");
+	Common::ScopedPtr<Common::SeekableReadStream> suitFile(suitMovie.createReadStream());
+	GogMovieDecoder suit;
+	if (!suitFile || !suit.loadStream(suitFile.release()) || !suit.verifySuitAudio())
+		return Common::Error(Common::kReadingFailed, "Atlantis suit materialization audio");
+	debug("Journeyman 3 suit audio check: materialization track only, later track restored at its authored edit");
 	const Common::Error result = verifyDirectory(root.getChild("data"), false, summary, decodeAllFrames);
 	if (result.getCode() != Common::kNoError)
 		return result;
