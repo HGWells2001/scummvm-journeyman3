@@ -5,9 +5,11 @@
 #include "journeyman3/media.h"
 #include "audio/audiostream.h"
 #include "audio/decoders/aiff.h"
+#include "common/endian.h"
 #include "common/events.h"
 #include "common/file.h"
 #include "common/fs.h"
+#include "common/hash-ptr.h"
 #include "common/hash-str.h"
 #include "common/memstream.h"
 #include "common/ptr.h"
@@ -22,8 +24,93 @@ namespace Journeyman3 {
 
 namespace {
 
-class GogMovieDecoder : public Video::QuickTimeDecoder {
+constexpr uint32 kCinepak = MKTAG('c', 'v', 'i', 'd');
+constexpr uint32 kMovie = MKTAG('m', 'o', 'o', 'v');
+constexpr uint32 kTrack = MKTAG('t', 'r', 'a', 'k');
+constexpr uint32 kTrackHeader = MKTAG('t', 'k', 'h', 'd');
+
+struct MovieAtom {
+	uint32 type;
+	int64 data;
+	int64 end;
+};
+
+bool readMovieAtom(Common::SeekableReadStream &stream, int64 start, int64 limit, MovieAtom &atom) {
+	if (limit - start < 8 || !stream.seek(start))
+		return false;
+	uint64 size = stream.readUint32BE();
+	atom.type = stream.readUint32BE();
+	if (size == 1) {
+		if (limit - start < 16)
+			return false;
+		size = stream.readUint64BE();
+	} else if (size == 0) {
+		size = limit - start;
+	}
+	atom.data = stream.pos();
+	if (size < uint64(atom.data - start) || size > uint64(limit - start) || stream.err() || stream.eos())
+		return false;
+	atom.end = start + size;
+	return true;
+}
+
+class GogMovieStream : public Common::SeekableReadStream {
 public:
+	explicit GogMovieStream(Common::SeekableReadStream *source) : _source(source) {}
+
+	uint32 read(void *data, uint32 size) override {
+		const int64 offset = size >= 20 && !_cinepakSamples.empty() ? pos() : -1;
+		const uint32 count = _source->read(data, size);
+		if (offset < 0 || count != size || size > 0xffffff ||
+		    _cinepakSamples.getValOrDefault(offset) != size)
+			return count;
+
+		byte *frame = static_cast<byte *>(data);
+		const uint32 length = READ_BE_UINT24(frame + 1);
+		// The trailer follows the last strip. Include it in the declared
+		// sample length so Cinepak does not look for a Sega frame prefix.
+		if (length >= 10 && size - 10 == length && !memcmp(frame + length, "AqNcQsfTup", 10))
+			WRITE_BE_UINT24(frame + 1, size);
+		return count;
+	}
+
+	bool eos() const override { return _source->eos(); }
+	bool err() const override { return _source->err(); }
+	void clearErr() override { _source->clearErr(); }
+	int64 pos() const override { return _source->pos(); }
+	int64 size() const override { return _source->size(); }
+	bool seek(int64 offset, int whence = SEEK_SET) override { return _source->seek(offset, whence); }
+
+	void registerCinepakSample(int64 offset, uint32 size) { _cinepakSamples[offset] = size; }
+
+private:
+	Common::ScopedPtr<Common::SeekableReadStream> _source;
+	Common::HashMap<int64, uint32> _cinepakSamples;
+};
+
+class GogMovieDecoder : public Video::QuickTimeDecoder {
+	using MovieTrack = Common::QuickTimeParser::Track;
+
+public:
+	bool loadStream(Common::SeekableReadStream *source) override {
+		_enabledTracks.clear();
+		_trackHeaders.clear();
+		Common::ScopedPtr<GogMovieStream> stream(new GogMovieStream(source));
+		readTrackHeaders(*stream);
+		if (!stream->seek(0))
+			return false;
+		// Comparing stream identity also excludes positions in decompressed metadata.
+		_headerStream = stream.get();
+		const bool loaded = Video::QuickTimeDecoder::loadStream(stream.release());
+		_headerStream = nullptr;
+		_trackHeaders.clear();
+		if (loaded)
+			for (const MovieTrack *track : Common::QuickTimeParser::_tracks)
+				if (track->codecType == CODEC_TYPE_VIDEO)
+					registerCinepakSamples(*static_cast<GogMovieStream *>(_fd), *track);
+		return loaded;
+	}
+
 	bool verifyAudioTracks(MediaSummary &summary) {
 		int16 buffer[4096];
 		for (auto *track : _audioTracks) {
@@ -57,7 +144,7 @@ public:
 		uint disabledTracks = 0;
 		for (uint i = 0; i < _audioTracks.size(); ++i) {
 			const auto &source = *_audioTracks[i]->getParent();
-			const bool originallyEnabled = source.enabled;
+			const bool originallyEnabled = _enabledTracks.getValOrDefault(&source, true);
 			const bool enableAlternate = !originallyEnabled && ++disabledTracks == alternateTrack;
 			auto *track = static_cast<AudioTrack *>(getTrack(i));
 			// Seeking into an empty QuickTime edit can advance the shared decoder
@@ -86,6 +173,86 @@ public:
 			return false;
 		return materialization->getMute() && !laterScene->getMute();
 	}
+
+protected:
+	SampleDesc *readSampleDesc(MovieTrack *track, uint32 format, uint32 size) override {
+		if (_fd == _headerStream && track->codecType == CODEC_TYPE_AUDIO) {
+			// Match the enclosing trak even if ScummVM drops unsupported tracks.
+			const int64 position = _fd->pos();
+			for (const TrackHeader &header : _trackHeaders)
+				if (position >= header.start && position < header.end) {
+					_enabledTracks[track] = header.enabled;
+					break;
+				}
+		}
+		return Video::QuickTimeDecoder::readSampleDesc(track, format, size);
+	}
+
+private:
+	struct TrackHeader {
+		int64 start;
+		int64 end;
+		bool enabled;
+	};
+
+	void readTrackHeaders(Common::SeekableReadStream &stream) {
+		MovieAtom movie, track, header;
+		int64 offset = 0;
+		while (readMovieAtom(stream, offset, stream.size(), movie)) {
+			offset = movie.end;
+			if (movie.type != kMovie)
+				continue;
+			int64 trackOffset = movie.data;
+			while (readMovieAtom(stream, trackOffset, movie.end, track)) {
+				trackOffset = track.end;
+				if (track.type != kTrack)
+					continue;
+				int64 headerOffset = track.data;
+				while (readMovieAtom(stream, headerOffset, track.end, header)) {
+					headerOffset = header.end;
+					if (header.type == kTrackHeader && header.end - header.data >= 4) {
+						const bool enabled = (stream.readUint32BE() & 1) != 0;
+						_trackHeaders.push_back({track.data, track.end, enabled});
+						break;
+					}
+				}
+			}
+			break;
+		}
+	}
+
+	void registerCinepakSamples(GogMovieStream &stream, const MovieTrack &track) {
+		bool hasCinepak = false;
+		for (const SampleDesc *desc : track.sampleDescs)
+			hasCinepak |= desc && desc->getCodecTag() == kCinepak;
+		if (!hasCinepak || !track.chunkOffsets || !track.sampleToChunkCount ||
+		    (!track.sampleSize && !track.sampleSizes))
+			return;
+
+		const int64 streamSize = stream.size();
+		uint32 entry = 0;
+		uint32 sample = 0;
+		for (uint32 chunk = 0; chunk < track.chunkCount && sample < track.sampleCount; ++chunk) {
+			if (entry + 1 < track.sampleToChunkCount && chunk == track.sampleToChunk[entry + 1].first)
+				++entry;
+			const SampleToChunkEntry &layout = track.sampleToChunk[entry];
+			const SampleDesc *desc = layout.id && layout.id <= track.sampleDescs.size()
+			                         ? track.sampleDescs[layout.id - 1] : nullptr;
+			int64 offset = track.chunkOffsets[chunk];
+			for (uint32 i = 0; i < layout.count && sample < track.sampleCount; ++i, ++sample) {
+				const uint32 size = track.sampleSize ? track.sampleSize : track.sampleSizes[sample];
+				if (size > streamSize - offset)
+					return;
+				if (desc && desc->getCodecTag() == kCinepak && size >= 20 && size <= 0xffffff)
+					stream.registerCinepakSample(offset, size);
+				offset += size;
+			}
+		}
+	}
+
+	Common::SeekableReadStream *_headerStream = nullptr;
+	Common::Array<TrackHeader> _trackHeaders;
+	Common::HashMap<const MovieTrack *, bool> _enabledTracks;
 };
 
 bool testCinepakTrailer() {
@@ -111,9 +278,15 @@ bool testCinepakTrailer() {
 	    expected->getPixel(0, 0) == expected->getPixel(3, 3))
 		return false;
 
-	Common::MemoryReadStream padded(packet, sizeof(packet));
+	GogMovieStream compatible(new Common::MemoryReadStream(packet, sizeof(packet)));
+	if (compatible.readUint32BE() != frameSize || !compatible.seek(0))
+		return false;
+	compatible.registerCinepakSample(0, sizeof(packet));
+	Common::ScopedPtr<Common::SeekableReadStream> padded(compatible.readStream(sizeof(packet)));
+	if (padded->readUint32BE() != sizeof(packet) || !padded->seek(0))
+		return false;
 	Common::MemoryReadStream withSegaHeader(sega, sizeof(sega));
-	Common::SeekableReadStream *variants[] = {&padded, &withSegaHeader};
+	Common::SeekableReadStream *variants[] = {padded.get(), &withSegaHeader};
 	for (Common::SeekableReadStream *variant : variants) {
 		Image::CinepakDecoder decoder;
 		const Graphics::Surface *actual = decoder.decodeFrame(*variant);
@@ -223,7 +396,7 @@ Common::Error verifyMovieRanges(const Common::FSNode &node, const Common::Array<
 	Common::ScopedPtr<Common::SeekableReadStream> file(node.createReadStream());
 	if (!file)
 		return invalidMedia(node);
-	Video::QuickTimeDecoder movie;
+	GogMovieDecoder movie;
 	if (!movie.loadStream(file.release()))
 		return invalidMedia(node);
 	const int frames = movie.getFrameCount();
