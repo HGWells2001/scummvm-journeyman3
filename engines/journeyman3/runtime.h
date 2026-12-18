@@ -404,6 +404,7 @@ private:
 	Graphics::ManagedSurface _identityPortrait;
 	Graphics::ManagedSurface _identityProjector;
 	Graphics::ManagedSurface _arthurButtons[4];
+	Graphics::ManagedSurface _arthurPortrait;
 	Graphics::ManagedSurface _identityGrid;
 	Graphics::ManagedSurface _timeBanner;
 	Graphics::ManagedSurface _timeBannerLabels[4];

@@ -77,6 +77,7 @@ const int kTimePreviewHeight = 38;
 const uint kTimeBannerBitmaps[] = {104, 106, 108, 110};
 const Common::Rect kArthurHint(554, 364, 579, 389);
 const Common::Rect kArthurComment(530, 364, 553, 387);
+const Common::Rect kArthurPortrait(496, 388, 600, 460);
 const uint kArtifactMaskSize = 460;
 const uint kArtifactRowBytes = (kArtifactMaskSize + 7) / 8;
 const uint kArtifactReference = 317;
@@ -3478,9 +3479,11 @@ bool GogRuntime::loadInterfacePanels() {
 	if (!loadGraphBitmap(archive, file, 30, format, top) ||
 	    !loadGraphBitmap(archive, file, 31, format, bottom) ||
 	    !loadGraphBitmap(archive, file, 33, format, _identityProjector) ||
+	    !loadGraphBitmap(archive, file, 38, format, _arthurPortrait) ||
 	    top.w != kScreenWidth || top.h != kViewportTop ||
 	    bottom.w != kScreenWidth || bottom.h != kScreenHeight - kViewportBottom ||
-	    _identityProjector.w != kIdentityPortrait.width() || _identityProjector.h < kIdentityPortrait.height())
+	    _identityProjector.w != kIdentityPortrait.width() || _identityProjector.h < kIdentityPortrait.height() ||
+	    _arthurPortrait.w != kArthurPortrait.width() || _arthurPortrait.h != kArthurPortrait.height())
 		return false;
 	// Legacy.exe loads 113–116 in the panel atlas. Each pair is the normal and lit icon.
 	for (uint i = 0; i < ARRAYSIZE(_arthurButtons); ++i) {
@@ -3517,6 +3520,10 @@ void GogRuntime::drawInterfacePanels() {
 		                         kIdentityPortrait.left, kIdentityPortrait.top,
 		                         kIdentityPortrait.width(), kIdentityPortrait.height());
 	if (_state.flag(47)) {
+		// The original panel blits member 38 at (496, 388) after Arthur is activated.
+		if (_arthurPortrait.getPixels())
+			_system.copyRectToScreen(_arthurPortrait.getPixels(), _arthurPortrait.pitch, kArthurPortrait.left,
+			                         kArthurPortrait.top, _arthurPortrait.w, _arthurPortrait.h);
 		const bool interactive = !_inventoryGrid.getPixels() && !_identityGrid.getPixels() &&
 		                         !_timeDestinations.getPixels() && _draggedIdentity < 0 && _inputLocks <= 0;
 		const Common::Rect buttons[] = {kArthurComment, kArthurHint};
@@ -6925,6 +6932,21 @@ Common::Error GogRuntime::verifyArthurOptions(Engine &engine) {
 	_state.setFlag(44, -1);
 	if (!loadInterfacePanels() || enter(21, 2, 9) != Result::kContinue)
 		return Common::Error(Common::kReadingFailed, "Arthur options test setup");
+	const auto portraitMatches = [&](const Graphics::Surface &expected, int x, int y) {
+		present();
+		const Graphics::Surface *screen = _system.lockScreen();
+		if (!screen)
+			return false;
+		bool matches = true;
+		for (int row = 0; row < kArthurPortrait.height() && matches; ++row) {
+			matches = !memcmp(screen->getBasePtr(kArthurPortrait.left, kArthurPortrait.top + row),
+			                  expected.getBasePtr(x, y + row), kArthurPortrait.width() * screen->format.bytesPerPixel);
+		}
+		_system.unlockScreen();
+		return matches;
+	};
+	if (!portraitMatches(_bottomPanel, kArthurPortrait.left, kArthurPortrait.top - kViewportBottom))
+		return Common::Error(Common::kReadingFailed, "Arthur inactive portrait area");
 	Common::Event cancel;
 	cancel.type = Common::EVENT_KEYDOWN;
 	cancel.kbd = Common::KeyState(Common::KEYCODE_ESCAPE, Common::ASCII_ESCAPE);
@@ -6969,6 +6991,8 @@ Common::Error GogRuntime::verifyArthurOptions(Engine &engine) {
 		return restored;
 	if (updateArthur() != Result::kContinue || _pendingArthurHint != 1234 || _arthurHint != 1234)
 		return Common::Error(Common::kReadingFailed, "Reloaded Arthur hint");
+	if (!portraitMatches(_arthurPortrait, 0, 0))
+		return Common::Error(Common::kReadingFailed, "Reloaded Arthur portrait");
 	Common::Event event;
 	event.type = Common::EVENT_MOUSEMOVE;
 	event.mouse = Common::Point(kArthurHint.left + 5, kArthurHint.top + 5);
@@ -6990,6 +7014,7 @@ Common::Error GogRuntime::verifyArthurOptions(Engine &engine) {
 		return Common::Error(Common::kReadingFailed, "Arthur Quiet manual comment");
 	debug("Journeyman 3 Arthur options: notification, automatic comment and saved deferred hint verified");
 	debug("Journeyman 3 Arthur panel check: hint button drawn, highlighted and clicked");
+	debug("Journeyman 3 Arthur portrait check: empty before activation and visible after save restoration");
 	return Common::kNoError;
 }
 
