@@ -190,7 +190,7 @@ private:
 	Common::String soundFilename(int16 key) const;
 	Audio::RewindableAudioStream *openSound(const Common::FSNode &directory, int16 key, bool lowerCase) const;
 	bool playEffect(int16 key);
-	Result startSpeech(int16 key);
+	Result startSpeech(int16 key, bool optionalHint = false);
 	void refreshSpeechState();
 	Result waitForCondition(int16 condition);
 	Result playArthurMovie(int16 clip);
@@ -435,6 +435,7 @@ private:
 	Audio::SoundHandle _speechSound;
 	Audio::SoundHandle _arthurCueSound;
 	int16 _speechKey = 0;
+	bool _speechIsHint = false;
 	uint _arthurRuleDepth = 0;
 	int16 _arthurHint = 0;
 	int16 _arthurComment = 0;

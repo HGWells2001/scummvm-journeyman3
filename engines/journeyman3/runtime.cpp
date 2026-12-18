@@ -752,7 +752,8 @@ GogRuntime::Result GogRuntime::executeHostAction(const Action &action, ScriptSta
 	case 131:
 		if (action.arity() != 1 || a < 0 || a >= 2048)
 			return Result::kInvalid;
-		if (state.flag(a) || (code == 130 && _system.getMixer()->isSoundHandleActive(_speechSound)))
+		if (state.flag(a) || (code == 130 && (!_speechIsHint || _arthurRuleDepth) &&
+		                      _system.getMixer()->isSoundHandleActive(_speechSound)))
 			return Result::kContinue;
 		if (arthurMode() == ArthurMode::kQuiet) {
 			_pendingArthurHint = a;
@@ -1132,13 +1133,13 @@ bool GogRuntime::playEffect(int16 key) {
 	return true;
 }
 
-GogRuntime::Result GogRuntime::startSpeech(int16 key) {
+GogRuntime::Result GogRuntime::startSpeech(int16 key, bool optionalHint) {
 	if (!key)
 		return Result::kContinue;
 	if (!_room || _room->dialogueDirectory.empty() || key < 0 || key >= 2048)
 		return Result::kInvalid;
 	Audio::Mixer *mixer = _system.getMixer();
-	if (_speechKey == key && mixer->isSoundHandleActive(_speechSound))
+	if (_speechKey == key && _speechIsHint == optionalHint && mixer->isSoundHandleActive(_speechSound))
 		return Result::kContinue;
 	const auto directory = _root.getChild("data").getChild(_room->dialogueDirectory);
 	Audio::RewindableAudioStream *sound = openSound(directory, key, false);
@@ -1147,6 +1148,7 @@ GogRuntime::Result GogRuntime::startSpeech(int16 key) {
 	mixer->stopHandle(_speechSound);
 	mixer->playStream(Audio::Mixer::kSpeechSoundType, &_speechSound, sound);
 	_speechKey = key;
+	_speechIsHint = optionalHint;
 	if (_pendingArthurHint == key)
 		_pendingArthurHint = 0;
 	_state.setFlag(key, 1);
@@ -1157,7 +1159,8 @@ GogRuntime::Result GogRuntime::startSpeech(int16 key) {
 }
 
 void GogRuntime::refreshSpeechState() {
-	_state.setCombinedState(_system.getMixer()->isSoundHandleActive(_speechSound), 0);
+	// A hint requested through the JumpSuit can play while the scene runs.
+	_state.setCombinedState(!_speechIsHint && _system.getMixer()->isSoundHandleActive(_speechSound), 0);
 }
 
 GogRuntime::Result GogRuntime::waitForCondition(int16 condition) {
@@ -1210,6 +1213,7 @@ GogRuntime::Result GogRuntime::playConversationAudio(Audio::SeekableAudioStream 
 	mixer->stopHandle(_speechSound);
 	mixer->playStream(Audio::Mixer::kSpeechSoundType, &_speechSound, clip);
 	_speechKey = 0;
+	_speechIsHint = false;
 	return waitForCondition(27);
 }
 
@@ -2628,7 +2632,7 @@ GogRuntime::Result GogRuntime::updateArthur() {
 	const ArthurMode mode = arthurMode();
 	if (mode == ArthurMode::kChatty && _arthurAutoHintAvailable) {
 		_arthurAutoHintAvailable = false;
-		return startSpeech(_arthurHint);
+		return startSpeech(_arthurHint, true);
 	}
 	if (mode == ArthurMode::kNormal && !previousHint && ConfMan.getBool("arthur_comment_cue")) {
 		Audio::RewindableAudioStream *cue = openSound(_root.getChild("J3data"), 1008, true);
@@ -2756,9 +2760,9 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 		return Result::kContinue;
 
 	if (hasViewport() && _state.flag(47) && _arthurHint && kArthurHint.contains(_mouse))
-		return startSpeech(_arthurHint);
+		return startSpeech(_arthurHint, true);
 	if (hasViewport() && _state.flag(47) && _arthurComment && kArthurComment.contains(_mouse))
-		return startSpeech(_arthurComment);
+		return startSpeech(_arthurComment, true);
 	if (hasViewport() && kInventoryPanel.contains(_mouse) && !_state.flag(46))
 		return openInventoryGrid();
 	if (hasViewport() && !_identities.empty() && kIdentityDropArea.contains(_mouse)) {
@@ -3325,6 +3329,7 @@ Common::Error GogRuntime::readSave(Common::SeekableReadStream &stream) {
 	_timeBanner.free();
 	_inventoryPreviewItem = -1;
 	_speechKey = 0;
+	_speechIsHint = false;
 	_randomSeed = randomSeed;
 	_timeOrigin = _system.getMillis();
 	_lastScriptSecond = 0;
@@ -7060,9 +7065,40 @@ Common::Error GogRuntime::verifyArthurOptions(Engine &engine) {
 	if (handleInput(*findNode(*_room, _node), event) != Result::kContinue ||
 	    _pendingArthurHint || !_state.flag(1234) || !mixer->isSoundHandleActive(_speechSound))
 		return Common::Error(Common::kReadingFailed, "Arthur Quiet manual comment");
+	bool scriptedSpeech;
+	if (!_state.testCondition(27, scriptedSpeech) || scriptedSpeech || waitForCondition(27) != Result::kContinue ||
+	    !mixer->isSoundHandleActive(_speechSound))
+		return Common::Error(Common::kReadingFailed, "Arthur hint blocked the scene");
+	const Node &scene = *findNode(*_room, _node);
+	event.type = Common::EVENT_LBUTTONUP;
+	if (handleInput(scene, event) != Result::kContinue)
+		return Common::Error(Common::kReadingFailed, "Arthur hint button release");
+	const double beforeTurn = _yaw;
+	event.type = Common::EVENT_KEYDOWN;
+	event.kbd = Common::KeyState(Common::KEYCODE_RIGHT);
+	if (handleInput(scene, event) != Result::kContinue || _yaw != fmod(beforeTurn + 4, 360.0) ||
+	    !mixer->isSoundHandleActive(_speechSound))
+		return Common::Error(Common::kReadingFailed, "Panorama controls during Arthur hint");
+	const double beforeDrag = _yaw;
+	event.type = Common::EVENT_LBUTTONDOWN;
+	event.mouse = Common::Point(448, 204);
+	if (handleInput(scene, event) != Result::kContinue || !_panning)
+		return Common::Error(Common::kReadingFailed, "Panorama drag start during Arthur hint");
+	advancePanoramaDrag(1.0 / 30);
+	event.type = Common::EVENT_LBUTTONUP;
+	if (handleInput(scene, event) != Result::kContinue || _panning || _yaw != fmod(beforeDrag + 2, 360.0) ||
+	    !mixer->isSoundHandleActive(_speechSound))
+		return Common::Error(Common::kReadingFailed, "Panorama drag during Arthur hint");
+	ConfMan.setInt("arthur_comments", int(ArthurMode::kNormal), domain);
+	_state.setFlag(1223, 0);
+	const Action scriptedCue{(1 << 8) | 130, {1223}};
+	if (executeHostAction(scriptedCue, _state) != Result::kContinue || !_state.testCondition(27, scriptedSpeech) ||
+	    !scriptedSpeech || _speechKey != 1223)
+		return Common::Error(Common::kReadingFailed, "Scripted speech did not take precedence over Arthur hint");
 	debug("Journeyman 3 Arthur options: notification, automatic comment and saved deferred hint verified");
 	debug("Journeyman 3 Arthur panel check: hint button drawn, highlighted and clicked");
 	debug("Journeyman 3 Arthur portrait check: empty before activation and visible after save restoration");
+	debug("Journeyman 3 Arthur hint playback: scene waits bypassed, camera still moves, scripted voice takes precedence");
 	return Common::kNoError;
 }
 
