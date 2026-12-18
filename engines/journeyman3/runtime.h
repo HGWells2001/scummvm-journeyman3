@@ -324,6 +324,7 @@ private:
 	Common::Error runMenu(Engine &engine);
 	void trackInput(const Common::Event &event);
 	void turnPanorama(double yaw, double pitch);
+	void advancePanoramaDrag(double seconds);
 	bool waitForInputOrTime(uint32 millis, bool waitForMouseRelease);
 	bool hasViewport() const;
 	int overlayFrame(Overlay &overlay, uint32 now);

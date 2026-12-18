@@ -2788,6 +2788,15 @@ void GogRuntime::turnPanorama(double yaw, double pitch) {
 	_pitch = CLIP<double>(_pitch + pitch, -80.0, 60.0);
 }
 
+void GogRuntime::advancePanoramaDrag(double seconds) {
+	if (_panning) {
+		// Keep the original angular speed at 30 Hz, independent of presentation cadence.
+		const double scale = seconds * 30.0 / 64.0;
+		turnPanorama((_mouse.x - kViewport.width() / 2) * scale,
+		             (_mouse.y - kViewport.top - kViewport.height() / 2) * scale);
+	}
+}
+
 GogRuntime::Result GogRuntime::tickPanorama(const Node &node, uint32 second) {
 	if (_lastScriptSecond != second) {
 		_lastScriptSecond = second;
@@ -2799,11 +2808,6 @@ GogRuntime::Result GogRuntime::tickPanorama(const Node &node, uint32 second) {
 	if (_identityPanelPressed || _identityGrid.getPixels() || _draggedIdentity >= 0 || _timeDestinations.getPixels() ||
 	    _inventoryGrid.getPixels())
 		return Result::kContinue;
-	if (_panning) {
-		// Legacy.exe integrates the offset from the native viewport center.
-		turnPanorama((_mouse.x - kViewport.width() / 2) / 64.0,
-		             (_mouse.y - kViewport.top - kViewport.height() / 2) / 64.0);
-	}
 	const Result result = hover(node);
 	return result == Result::kContinue ? updateArthur() : result;
 }
@@ -3033,6 +3037,13 @@ GogRuntime::Result GogRuntime::runMenuCommand(Engine &engine) {
 
 Common::Error GogRuntime::runMenu(Engine &engine) {
 	uint32 lastPanoramaTick = 0;
+	uint32 lastDragFrame = 0;
+	uint32 lastDragUpdate = 0;
+	const auto advanceDragTo = [&](uint32 now) {
+		// Avoid a large turn if the window or renderer was stalled.
+		advancePanoramaDrag(MIN<uint32>(now - lastDragUpdate, 50) / 1000.0);
+		lastDragUpdate = now;
+	};
 	while (!Engine::shouldQuit()) {
 		Common::Event event;
 		for (;;) {
@@ -3044,6 +3055,10 @@ Common::Error GogRuntime::runMenu(Engine &engine) {
 			const Node *node = _room ? findNode(*_room, _node) : nullptr;
 			if (!node)
 				return Common::Error(Common::kReadingFailed, "Current node");
+			const bool wasPanning = _panning;
+			if (wasPanning && _inputLocks <= 0 &&
+			    (event.type == Common::EVENT_MOUSEMOVE || event.type == Common::EVENT_LBUTTONUP))
+				advanceDragTo(_system.getMillis());
 			const Result result = handleInput(*node, event);
 			if (result == Result::kHalt)
 				return Common::kNoError;
@@ -3052,10 +3067,19 @@ Common::Error GogRuntime::runMenu(Engine &engine) {
 				    "Scene %d/%d/%d stopped at action %u", _room->group, _room->key, _node, _unsupported));
 			if (runMenuCommand(engine) == Result::kHalt)
 				return Common::kNoError;
-			present();
+			if (!wasPanning && _panning)
+				lastDragFrame = lastDragUpdate = _system.getMillis();
+			if (!_panning || event.type != Common::EVENT_MOUSEMOVE)
+				present();
 		}
 		const uint32 now = _system.getMillis();
-		if (hasViewport() && _inputLocks <= 0 && now - lastPanoramaTick >= 33) {
+		const bool dragFrame = _panning && _inputLocks <= 0 && now - lastDragFrame >= 16;
+		if (dragFrame) {
+			advanceDragTo(now);
+			lastDragFrame = now;
+		}
+		const bool scriptTick = hasViewport() && _inputLocks <= 0 && now - lastPanoramaTick >= 33;
+		if (scriptTick) {
 			lastPanoramaTick = now;
 			const Node *node = _room ? findNode(*_room, _node) : nullptr;
 			if (!node)
@@ -3066,10 +3090,11 @@ Common::Error GogRuntime::runMenu(Engine &engine) {
 			if (result != Result::kContinue)
 				return Common::Error(Common::kReadingFailed, Common::String::format(
 				    "Scene %d/%d/%d stopped at action %u", _room->group, _room->key, _node, _unsupported));
-			present();
 		}
+		if (dragFrame || (scriptTick && !_panning))
+			present();
 		updateAmbience();
-		_system.delayMillis(10);
+		_system.delayMillis(_panning ? 1 : 10);
 	}
 	return Common::kNoError;
 }
@@ -4186,13 +4211,24 @@ Common::Error GogRuntime::verifyContextCursors() {
 	event.mouse = Common::Point(448, 204);
 	const Interaction *covered = hitTest(returnScene);
 	const double initialYaw = _yaw;
-	if (!covered || !covered->actions.empty() || handleInput(returnScene, event) != Result::kContinue || !_panning ||
-	    tickPanorama(returnScene, 0) != Result::kContinue || _yaw != fmod(initialYaw + 2, 360.0))
+	if (!covered || !covered->actions.empty() || handleInput(returnScene, event) != Result::kContinue || !_panning)
 		return Common::Error(Common::kReadingFailed, "Panorama drag over a cursor-only hotspot");
+	for (int elapsed : {16, 17, 15, 19, 33})
+		advancePanoramaDrag(elapsed / 1000.0);
+	const double smoothYaw = _yaw;
+	_yaw = initialYaw;
+	for (int frame = 0; frame < 3; ++frame)
+		advancePanoramaDrag(1.0 / 30);
+	if (fabs(_yaw - smoothYaw) > 0.001 || fabs(_yaw - fmod(initialYaw + 6, 360.0)) > 0.001 ||
+	    tickPanorama(returnScene, 0) != Result::kContinue || fabs(_yaw - smoothYaw) > 0.001)
+		return Common::Error(Common::kReadingFailed, "Panorama drag timing");
 	event.type = Common::EVENT_LBUTTONUP;
 	if (handleInput(returnScene, event) != Result::kContinue || _panning)
 		return Common::Error(Common::kReadingFailed, "Panorama drag release");
 	const double beforeKeys = _yaw;
+	advancePanoramaDrag(0.016);
+	if (_yaw != beforeKeys)
+		return Common::Error(Common::kReadingFailed, "Panorama drag continues after release");
 	event.type = Common::EVENT_KEYDOWN;
 	event.kbd = Common::KeyState(Common::KEYCODE_RIGHT);
 	if (handleInput(returnScene, event) != Result::kContinue || _yaw != fmod(beforeKeys + 4, 360.0))
@@ -4202,6 +4238,7 @@ Common::Error GogRuntime::verifyContextCursors() {
 	if (handleInput(returnScene, event) != Result::kContinue || _pitch != MIN(beforeTilt + 4, 60.0))
 		return Common::Error(Common::kReadingFailed, "Panorama keyboard tilt");
 	debug("Journeyman 3 panorama controls: dragged over a cursor-only hotspot and turned with the arrow keys");
+	debug("Journeyman 3 panorama drag timing: steady and uneven frames cover the same angle and stop on release");
 
 	Conversation conversation{};
 	ConversationOption options[10]{};
@@ -6448,6 +6485,7 @@ GogRuntime::Result GogRuntime::verifyPanoramaPickup(const Node &panorama, const 
 	bool crossedSeam = false;
 	for (uint i = 0; i < 90; ++i) {
 		const double previousYaw = _yaw;
+		advancePanoramaDrag(1.0 / 30);
 		if (tickPanorama(panorama, 10) != Result::kContinue)
 			return Result::kInvalid;
 		crossedSeam |= _yaw < previousYaw;
@@ -6460,18 +6498,22 @@ GogRuntime::Result GogRuntime::verifyPanoramaPickup(const Node &panorama, const 
 	if (handleInput(panorama, event) != Result::kContinue)
 		return Result::kInvalid;
 	const double previousYaw = _yaw;
-	for (uint i = 0; i < 24; ++i)
+	for (uint i = 0; i < 24; ++i) {
+		advancePanoramaDrag(1.0 / 30);
 		if (tickPanorama(panorama, 10) != Result::kContinue)
 			return Result::kInvalid;
+	}
 	if (_pitch != 60 || _yaw != previousYaw)
 		return Result::kInvalid;
 
 	event.mouse.y = kViewport.top + kViewport.height() / 2 - 128;
 	if (handleInput(panorama, event) != Result::kContinue)
 		return Result::kInvalid;
-	for (uint i = 0; i < 20; ++i)
+	for (uint i = 0; i < 20; ++i) {
+		advancePanoramaDrag(1.0 / 30);
 		if (tickPanorama(panorama, 10) != Result::kContinue)
 			return Result::kInvalid;
+	}
 	if (_pitch != initialPitch)
 		return Result::kInvalid;
 
@@ -6548,9 +6590,11 @@ GogRuntime::Result GogRuntime::verifyArthurConversation() {
 	event.mouse = Common::Point(620, kViewport.top + kViewport.height() / 2);
 	if (handleInput(approach, event) != Result::kContinue || !_panning)
 		return Result::kInvalid;
-	for (uint i = 0; i < 18; ++i)
+	for (uint i = 0; i < 18; ++i) {
+		advancePanoramaDrag(1.0 / 30);
 		if (tickPanorama(approach, 10) != Result::kContinue)
 			return Result::kInvalid;
+	}
 	event.type = Common::EVENT_LBUTTONUP;
 	if (handleInput(approach, event) != Result::kContinue)
 		return Result::kInvalid;
@@ -6580,9 +6624,11 @@ GogRuntime::Result GogRuntime::verifyFirstIdentity() {
 	event.mouse = Common::Point(620, kViewport.top + kViewport.height() / 2);
 	if (handleInput(startNode, event) != Result::kContinue || !_panning)
 		return Result::kInvalid;
-	for (uint i = 0; i < 19; ++i)
+	for (uint i = 0; i < 19; ++i) {
+		advancePanoramaDrag(1.0 / 30);
 		if (tickPanorama(startNode, 10) != Result::kContinue)
 			return Result::kInvalid;
+	}
 	event.type = Common::EVENT_LBUTTONUP;
 	if (handleInput(startNode, event) != Result::kContinue)
 		return Result::kInvalid;
@@ -6608,9 +6654,11 @@ GogRuntime::Result GogRuntime::verifyFirstIdentity() {
 	event.mouse = Common::Point(kViewport.width() / 2, kViewport.bottom - 1);
 	if (handleInput(arrival, event) != Result::kContinue || !_panning)
 		return Result::kInvalid;
-	for (uint i = 0; i < 24; ++i)
+	for (uint i = 0; i < 24; ++i) {
+		advancePanoramaDrag(1.0 / 30);
 		if (tickPanorama(arrival, 10) != Result::kContinue)
 			return Result::kInvalid;
+	}
 	event.type = Common::EVENT_LBUTTONUP;
 	if (handleInput(arrival, event) != Result::kContinue)
 		return Result::kInvalid;
