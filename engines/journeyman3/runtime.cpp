@@ -2661,6 +2661,11 @@ GogRuntime::Result GogRuntime::handleInput(const Node &node, const Common::Event
 	trackInput(event);
 	if (_inputLocks > 0)
 		return Result::kContinue;
+	if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_F5 && !event.kbdRepeat &&
+	    !(event.kbd.flags & (Common::KBD_CTRL | Common::KBD_ALT | Common::KBD_SHIFT | Common::KBD_META))) {
+		_menuCommand = MenuCommand::kScummVM;
+		return Result::kContinue;
+	}
 	const bool escape = event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE;
 	const bool timeKey = event.type == Common::EVENT_KEYDOWN && !event.kbdRepeat &&
 	                     event.kbd.keycode == Common::KEYCODE_t &&
@@ -2993,6 +2998,12 @@ GogRuntime::Result GogRuntime::runMenuCommand(Engine &engine) {
 	release.type = Common::EVENT_LBUTTONUP;
 	release.mouse = _mouse;
 	trackInput(release);
+	if (command == MenuCommand::kScummVM) {
+		_atMenuPoll = true;
+		engine.openMainMenuDialog();
+		_atMenuPoll = false;
+		return Engine::shouldQuit() ? Result::kHalt : Result::kContinue;
+	}
 	const PauseToken pause = engine.pauseEngine();
 	if (command == MenuCommand::kTitle) {
 		_atMenuPoll = true;
@@ -7117,6 +7128,16 @@ Common::Error GogRuntime::verifyArthurOptions(Engine &engine) {
 	Common::Event cancel;
 	cancel.type = Common::EVENT_KEYDOWN;
 	cancel.kbd = Common::KeyState(Common::KEYCODE_ESCAPE, Common::ASCII_ESCAPE);
+	Common::Event menu;
+	menu.type = Common::EVENT_KEYDOWN;
+	menu.kbd = Common::KeyState(Common::KEYCODE_F5, Common::ASCII_F5);
+	if (handleInput(*findNode(*_room, _node), menu) != Result::kContinue || _menuCommand != MenuCommand::kScummVM)
+		return Common::Error(Common::kReadingFailed, "F5 did not request the ScummVM menu");
+	_system.getEventManager()->pushEvent(cancel);
+	if (runMenuCommand(engine) != Result::kContinue || engine.isPaused() || _atMenuPoll ||
+	    _room->group != 21 || _room->key != 2 || _node != 9)
+		return Common::Error(Common::kReadingFailed, "ScummVM menu did not resume the scene after Escape");
+	debug("Journeyman 3 ScummVM menu check: F5 opened the global menu and Escape resumed the panorama");
 	_system.getEventManager()->pushEvent(cancel);
 	_menuCommand = MenuCommand::kOptions;
 	if (runMenuCommand(engine) != Result::kContinue)

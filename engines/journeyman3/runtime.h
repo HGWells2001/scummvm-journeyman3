@@ -322,7 +322,7 @@ private:
 	Result dragPanoramaLine(Common::Point anchor, int16 target, int16 minPitch, int16 maxPitch);
 	void queuePanoramaLineTestMove();
 	const Interaction *hitTest(const Node &node, int16 disguise = -1, bool portraitDrag = true);
-	enum class MenuCommand { kNone, kQuit, kLoad, kOptions, kTitle };
+	enum class MenuCommand { kNone, kQuit, kLoad, kOptions, kTitle, kScummVM };
 	Result runMenuCommand(Engine &engine);
 	Common::Error runMenu(Engine &engine);
 	void trackInput(const Common::Event &event);
